@@ -1,0 +1,61 @@
+# Third-party components and data
+
+SkyCore's original Rust code is GPL-3.0-only. The items below are independent
+upstream components, adaptations, or data sources and retain their own terms.
+This document records attribution boundaries; it does not relicense upstream
+work or grant rights to Minecraft, Hypixel, or downloaded game assets.
+
+## Code and runtime
+
+| Component | Use | License / attribution |
+| --- | --- | --- |
+| [Horizon](https://github.com/horizon-rust/horizon) | Native engine, mod API, pinned SDK | Follow Horizon's repository license and notices. SkyCore targets commit [`7ec3f5b46c2cd06bff377e8080bffef3e7edff19`](https://github.com/horizon-rust/horizon/commit/7ec3f5b46c2cd06bff377e8080bffef3e7edff19). Horizon is not bundled here. |
+| [Odin](https://github.com/odtheking/Odin) | Dungeon room, terminal, device and inventory behavior references | BSD-3-Clause; see the upstream [license](https://github.com/odtheking/Odin/blob/main/LICENSE). |
+| [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) | Room, puzzle and waypoint behavior references and selected data | LGPL-3.0-or-later; see the upstream repository and notices. |
+| [Skysoft](https://github.com/1KuMo/Skysoft) | Item List, protection and valuation behavior references | Preserve the license and notices distributed with the referenced release. Skysoft is not bundled as a JAR. |
+| [NoammAddons](https://github.com/Noamm9/NoammAddons) | Puzzle layouts and solver behavior references | Preserve the upstream license and attribution. NoammAddons is not a runtime dependency. |
+| [Stella](https://github.com/skuqre/Stella) | Route/waypoint behavior references | Preserve the upstream LGPL notices. |
+| [networth-calculator](https://github.com/AzureAaron/networth-calculator) | Item valuation concepts and application-value data | Apache-2.0; see the upstream [license](https://github.com/AzureAaron/networth-calculator/blob/master/LICENSE). |
+
+These are references and adaptations, not copied JARs. Any substantially
+derived or separately distributed component must continue to carry the
+applicable upstream notice and license.
+
+## Bundled data
+
+The JSON files under `data/skyblock_core/` are not all original code:
+
+- dungeon room, waypoint, puzzle, and route data retain the provenance
+  documented in `docs/PORT_MAP.md`;
+- item and recipe metadata comes from public SkyBlock data projects, including
+  [SkyblockAPI/Repo](https://github.com/SkyblockAPI/Repo), and remains subject
+  to its upstream terms and attribution requirements;
+- `item_variants.json` is generated only from permitted non-Mojang metadata by
+  `tools/import_skysoft_catalog.py`; it does not include textures, classes,
+  JARs, or Minecraft assets;
+- `skysoft_protection.json` and `slot_bindings.json` in this repository are
+  neutral defaults, not a user's profile or protected-item list.
+
+Before redistributing a changed dataset, check the current upstream license and
+update this file. Do not assume that the repository's GPL applies to a
+third-party dataset merely because the JSON is committed here.
+
+## External services and game materials
+
+SkyCore can query public market/catalogue endpoints described in
+[`docs/INSTALLATION.md`](docs/INSTALLATION.md) and `src/economy.rs`. Their
+responses are external, mutable data and are not vendored or guaranteed by
+this project. Service names and logos belong to their respective owners.
+
+Minecraft, Mojang, Microsoft, Hypixel, and all game assets are external
+properties. SkyCore does not include a Minecraft client, resource pack,
+account data, server data, or proprietary JAR.
+
+## Notice handling
+
+When adding an upstream port or generated data:
+
+1. identify the exact upstream project, commit/release, and source path;
+2. record its license and required notice here;
+3. keep modifications separable and avoid copying unnecessary assets;
+4. run `python3 tools/check_repo.py` and review the complete diff.

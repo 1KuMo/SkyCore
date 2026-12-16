@@ -1,0 +1,108 @@
+{
+  "terminals": {
+    "rubix_left_only": false,
+    "melody": true
+  },
+  "devices": {
+    "simon_says": true,
+    "arrow_align": true,
+    "arrows_device": true
+  },
+  "economy": {
+    "enabled": true,
+    "item_list": true,
+    "chest_profit": true,
+    "croesus_profit": true,
+    "include_essence": true,
+    "include_kismet": false,
+    "columns": 9,
+    "rows": 0,
+    "npc_sell_price": true,
+    "bazaar_sell_price": true,
+    "bazaar_buy_price": true
+  },
+  "spirit_leap": {
+    "enabled": true,
+    "scale": 1.0
+  },
+  "inventory_features": {
+    "item_protection": true,
+    "slot_bindings": true
+  },
+  "core_aliases": {},
+  "dungeon_splits": {
+    "x": 200,
+    "y": 4,
+    "scale": 1.0,
+    "minimal": true,
+    "draw_border": true,
+    "draw_title": true,
+    "rounded_corners": true,
+    "background_opacity": 0.8
+  },
+  "dungeon_map": {
+    "x": 2,
+    "y": 2,
+    "scale": 1.4,
+    "fancy": true,
+    "show_self_head": true,
+    "show_room_labels": true,
+    "hide_checkmarks": true,
+    "show_outline": true
+  },
+  "dungeon_features": {
+    "room_analysis": true,
+    "starred_mobs": true,
+    "secrets": true,
+    "terminal_solvers": true,
+    "alerts": true,
+    "run_timers": true,
+    "minimap": true,
+    "highlight_secret_bats": true,
+    "highlight_hidden_mobs": true
+  },
+  "puzzle_solvers": {
+    "blaze": true,
+    "three_weirdos": true,
+    "tic_tac_toe": true,
+    "boulder": true,
+    "creeper_beams": true,
+    "quiz": true,
+    "ice_fill": true,
+    "ice_path": false,
+    "water_board": true,
+    "teleport_maze": true
+  },
+  "render_filters": {
+    "explosion_particles": true,
+    "lightning": true,
+    "falling_blocks": true,
+    "xp_orbs": true,
+    "fire_overlay": true,
+    "dead_mobs": true
+  },
+  "entity_glow": {
+    "dungeon_star_mobs": true,
+    "strict_dungeon_stars": true,
+    "slayer_bosses": true,
+    "player_class_glow": true,
+    "colors": {
+      "tank": "0xFF0000FF",
+      "damage_decoder": "0xFF8800FF",
+      "berserk": "0xFF00FFFF",
+      "healer": "0x00FF00FF",
+      "mage": "0x8800FFFF"
+    }
+  },
+  "waypoints": {
+    "enabled": true,
+    "toggle_key": "key.keyboard.u",
+    "mode": "secrets",
+    "auto_hide_found": true,
+    "filter_categories": ["CHEST", "ITEM", "ESSENCE", "BAT", "CRYPT", "PRINCE", "REDSTONE_KEY", "ETHERWARP"],
+    "render_radius": 128.0,
+    "test_waypoint_at_spawn": false,
+    "only_in_valid_zones": true,
+    "through_walls": true
+  }
+}

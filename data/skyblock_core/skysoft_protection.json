@@ -1,0 +1,8 @@
+{
+  "profile": "default",
+  "slot_locks_enabled": false,
+  "locked_slots": [],
+  "protect_items_enabled": true,
+  "allow_dungeon_ultimates": true,
+  "protected_item_uuids": []
+}

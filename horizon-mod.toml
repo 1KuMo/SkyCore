@@ -1,0 +1,77 @@
+id = "skyblock_core"
+name = "SkyCore"
+version = "0.1.0"
+description = "SkyBlock dungeon helpers, visual solvers, inventory tools and market information for Horizon."
+authors = ["toad"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+# Read the same received map storage as the held-map renderer. API map_data
+# incorrectly requires a logical server in the official pinned prebuild.
+[[native.mixin]]
+id = "client_map_snapshot"
+target = "horizon_client::game::maps::Game<'_>::remote_map_item_data"
+kind = "HEAD"
+helper = "src/mixins/map_snapshot.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "p", ty = "&horizon_protocol::packets::play::MapItemData", value = "p" },
+]
+
+# Odin/Noamm hide falling-block entities. Suppress only their model submission,
+# leaving all client entities, passengers, physics and packets unchanged.
+[[native.mixin]]
+id = "hide_falling_block_models"
+target = "horizon_client::game::falling_blocks::Game<'_>::falling_model_vertices"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/hide_falling_blocks.rs"
+
+# Read actual formatted sidebar rows to identify F1..F7/M1..M7.
+[[native.mixin]]
+id = "dungeon_splits_sidebar"
+target = "horizon_client::game::scoreboard::Game<'_>::draw_scoreboard"
+kind = "HEAD"
+helper = "src/mixins/splits_sidebar.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
+
+# Passive authoritative device observations, before local prediction can mask
+# a received button/lantern transition. Includes SectionBlocksUpdate entries.
+[[native.mixin]]
+id = "device_blocks"
+target = "horizon_client::game::remote::Game<'_>::server_block"
+kind = "HEAD"
+helper = "src/mixins/device_blocks.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "pos", ty = "[i32; 3]", value = "pos" },
+    { name = "state", ty = "i32", value = "state" },
+]
+
+# Protect the actual held stack before remote-drop prediction. For a manually
+# requested dungeon ultimate only, send the normal single-drop intent without
+# removing the protected stack on the client. Never allow Ctrl-Q on it.
+[[native.mixin]]
+id = "protected_remote_drop"
+target = "horizon_client::game::remote::Game<'_>::remote_drop"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/protected_drop.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "all", ty = "bool", value = "all" },
+]
+
+# Passive item-frame/map observer. No interaction, packet or world mutation.
+[[native.mixin]]
+id = "tic_tac_toe_frames"
+target = "horizon_client::game::scoreboard::Game<'_>::draw_scoreboard"
+kind = "HEAD"
+helper = "src/mixins/tic_tac_toe.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]

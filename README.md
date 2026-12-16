@@ -1,0 +1,174 @@
+# SkyCore ૮₍ ´˶• ᴥ •˶` ₎ა
+
+**A personal Hypixel SkyBlock toolkit, written in Rust for [Horizon](https://github.com/horizon-rust/horizon).**
+
+Dungeon overlays, puzzle and terminal helpers, inventory tools, and market information — without rebuilding a Java modpack.
+
+> **Experimental, source-first project.** SkyCore is a **native Horizon mod**, not a Fabric/Forge mod or a `.jar`. Some features have only been tested against local fixtures, not exhaustively on Hypixel. Read the [feature status](docs/PORT_MAP.md) and [limitations](#limitations--safety) before using it.
+
+## Why this exists
+
+My PC is not particularly powerful, and a large SkyBlock Java modpack can feel heavy. Horizon's Rust implementation of Minecraft felt dramatically more responsive on my setup: a substantial performance improvement, smoother interactions, and much less friction while playing. SkyCore brings the SkyBlock helpers I use into that environment.
+
+That is a personal experience, **not a benchmark or a guaranteed FPS multiplier**. Your hardware, settings, resource packs, and scene will affect the result. The Minecraft engine and its performance work belong to [Horizon and its contributors](https://github.com/horizon-rust/horizon); SkyCore is the companion mod, not the engine.
+
+## Features
+
+| Area | Included |
+| --- | --- |
+| Dungeon navigation | Received-map HUD, room detection, secret waypoints, door and starred-mob highlights |
+| Dungeon puzzles | Blaze, Three Weirdos, Quiz, Boulder, Creeper Beams, Ice Fill, Water Board, Tic-Tac-Toe and teleport-maze helpers |
+| F7/M7 terminals | Starts With, Select All Colors, Numbers, Panes, Rubix and Melody |
+| F7/M7 devices | Simon Says, Arrow Align and Arrows Device / I4 |
+| Run information | Dungeon splits, boss phases, selected alerts and cooldowns |
+| Inventory | Local Item List with search, Info / Recipes / Uses, favorites, slot protection and bindings |
+| Spirit Leap | Class-based menu with manual keyboard/mouse selection |
+| Economy | Dungeon-chest and Croesus profit, Lowest BIN / estimated item value, selectable Bazaar price lines |
+| Visual filtering | Configurable particles, falling-block models and other visual clutter |
+
+These are ports/adaptations of selected behaviors, **not complete replacements for every feature of the original mods**. In particular, terminal hints use the normal server slots, not Odin's custom GUI. Sources and credits: [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## Compatibility
+
+| Component | Pinned / tested |
+| --- | --- |
+| Minecraft | **26.3** |
+| Horizon engine / SDK | [`7ec3f5b46c2cd06bff377e8080bffef3e7edff19`](https://github.com/horizon-rust/horizon/commit/7ec3f5b46c2cd06bff377e8080bffef3e7edff19) |
+| Native internals catalog | `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` |
+| Development Rust | **1.99.1**, matching the tested native toolchain |
+| Runtime platform tested | Linux x86-64 |
+
+The exact pins live in [`horizon-mod.toml`](horizon-mod.toml) and [`rust-toolchain.toml`](rust-toolchain.toml). **Do not assume that another Nightly, SDK, platform, or Java mod loader is compatible.** Windows/macOS have not been validated for SkyCore.
+
+## Installation
+
+You need a legitimate Minecraft: Java Edition account, the **Horizon launcher**, and a compatible native build environment. SkyCore does not include Minecraft, account credentials, an engine binary, or a precompiled mod.
+
+### 1. Prepare Horizon
+
+Install the launcher from [Horizon](https://github.com/horizon-rust/horizon), sign in, and prepare its Minecraft resources using its normal setup.
+
+The tested base identifies itself as **Nightly 2026-12-13 · 7ec3f5b**. At the time this guide was written, upstream's `nightly` release pointed to that commit:
+
+```bash
+horizon-launcher install nightly
+horizon-launcher versions --installed
+horizon-launcher instance create SkyCore
+```
+
+**`nightly` is a moving alias, not a reproducibility pin.** Verify that the installed base matches the full commit above. If it has moved, stop: obtain the matching official base/SDK or wait for a tested SkyCore compatibility update. Do not edit the manifest to a newer hash just to make a build start.
+
+### 2. Get the project
+
+```bash
+git clone https://github.com/1KuMo/SkyCore.git
+cd SkyCore
+```
+
+For a reproducible update or bug report, record `git rev-parse HEAD`. All mod source and required bundled datasets are in the repository; the old Java mods are not runtime dependencies.
+
+### 3. Build the native mod
+
+On Debian/Ubuntu, the mod's HTTPS dependency needs OpenSSL development files and a compiler/linker:
+
+```bash
+sudo apt-get install build-essential pkg-config libssl-dev python3 git
+```
+
+Python **3.11+** is required for the helper scripts. Install Horizon's own native Rust toolchain, then explicitly grant native-code trust:
+
+```bash
+horizon-launcher rust install
+python3 tools/build_native.py --instance SkyCore --trust-native-code
+```
+
+If the launcher is not on your `PATH`, add `--launcher /path/to/horizon-launcher`. The build wrapper uses the official `native-build` pipeline. It does **not** substitute a plain `cargo build`.
+
+> Native code runs with your user permissions. Review the project before granting trust. Building selects a native version for the named instance.
+
+### 4. Launch the built version
+
+Use the **exact native version printed by your build**, for example:
+
+```bash
+horizon-launcher play --instance SkyCore --version native-7ec3f5b-YOUR_BUILD_ID
+```
+
+`YOUR_BUILD_ID` is a placeholder, not a downloadable release. Starting the base Nightly instead will not load the compiled mod.
+
+See the [installation and troubleshooting guide](docs/INSTALLATION.md) for SDK problems, configuration, updates, and uninstalling.
+
+## Configuration & controls
+
+Defaults are in [`data/skyblock_core/config.json`](data/skyblock_core/config.json). The internal mod ID remains **`skyblock_core`** so existing instance data remains compatible.
+
+For personal settings, use the instance override:
+
+```text
+<instance-game-directory>/horizon-mod-data/skyblock_core/skyblock_core/config.json
+```
+
+Copy the bundled configuration there and change the switches you need. Restart the game after editing it. Keep personal profiles, item UUIDs and bindings **out of the source tree**.
+
+Common default controls:
+
+| Context | Control |
+| --- | --- |
+| Waypoints | `U` toggles visibility |
+| Item List | `Tab` focuses search; right-click clears it |
+| Item details | Click an item or press `I` while hovering |
+| Favorites | `A` over an Item List entry |
+| Item List visibility | Numpad decimal |
+| Local detail viewer | `Esc` returns without clicking the server menu |
+| Inventory | `L` slot lock / `O` slot-binding interaction |
+
+Key behavior is context-sensitive. Item List editing consumes typing before inventory shortcuts. Public defaults contain **no protected item UUIDs or preconfigured personal slot bindings**.
+
+## Limitations & safety
+
+- **Use at your own risk on Hypixel.** Visual assistance is not a promise of server approval or protection against bans. Check the current server rules.
+- Solvers do not automatically click terminals, move your character, aim or shoot. Protection features can block unsafe actions; explicit manual Leap selection can send the requested menu click.
+- A missing or ambiguous observation should result in no suggestion, not an invented answer. Device sequence hints may remain unavailable if you join halfway through a phase.
+- Market prices need public HTTPS services. No API key is required. Failed refreshes preserve cached data; estimates can be stale or explicitly partial. They are not financial guarantees.
+- Legacy attributes/prestige and some upgrade valuation cases are not fully covered. A unit-test pass is not equivalent to a successful Hypixel run.
+- No historical graphs, auction purchasing, custom Odin terminal UI, or Java-mod compatibility layer is included.
+
+## Development
+
+```bash
+# Fetch the exact source SDK into the ignored .horizon/ directory.
+python3 tools/bootstrap_sdk.py
+
+cargo fmt --check
+cargo test --locked
+bash tools/test_geometry.sh
+python3 tools/check_repo.py
+git diff --check
+```
+
+These tests do not start Minecraft or need an account. A native build is a **separate required validation** for runtime changes.
+
+- [Developer guide](docs/DEVELOPMENT.md)
+- [Contributor guide](CONTRIBUTING.md)
+- [Instructions for future agents](AGENTS.md)
+- [Feature status and known limits](docs/PORT_MAP.md)
+- [Licenses and upstream acknowledgements](THIRD_PARTY.md)
+- [Report a bug](https://github.com/1KuMo/SkyCore/issues/new/choose)
+
+## License & credits
+
+SkyCore's code is distributed under **[GPL-3.0-only](LICENSE)**. Third-party components and datasets retain their own licenses; **not every bundled dataset is GPL or suitable for commercial redistribution**. See [THIRD_PARTY.md](THIRD_PARTY.md), especially the item metadata attribution.
+
+Thank you to Horizon, Odin, Skyblocker, Skysoft, NoammAddons, Stella, SkyHanni, AzureAaron's networth-calculator, and the community-maintained data projects that make these helpers possible. SkyCore is an independent personal project, not an official release of any of them, Mojang, Microsoft or Hypixel.
+
+> **Note:** I used AI to help develop SkyCore and organize this documentation. Much of the code was built through an iterative, AI-assisted workflow, so it should be treated as experimental rather than production-grade. This is a personal convenience project, shaped around my own setup and the goal of enjoying SkyBlock on a modest PC, and shared in the hope that it may be useful to others. Contributions, careful testing, and constructive feedback are warmly welcomed!
+
+```text
+ /\_/\  
+( o.o ) 
+ > ^ <  
+           ____  __    __   ____
+          (_  _)/  \  / _\ (    \
+            )( (  O )/    \ ) D (
+           (__) \__/ \_/\_/(____/
+```

@@ -1,0 +1,8025 @@
+{
+  "schema": 2,
+  "source": "skyblocker-6.12.0-beta.2 assets/skyblocker/dungeons/catacombs",
+  "fidelity": "relative coordinates and categories converted; rooms matched by normalized name",
+  "count": 740,
+  "rooms": [
+    {
+      "name": "Admin",
+      "cores": [
+        518379920
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Admin:0",
+          "x": 15,
+          "y": 95,
+          "z": 29,
+          "category": "FAIRYSOUL",
+          "source_category": "fairysoul",
+          "name": "Fairy Soul behind Crypt"
+        }
+      ]
+    },
+    {
+      "name": "Altar",
+      "cores": [
+        1591923028,
+        1958840063,
+        -1927723170
+      ],
+      "shape": "L",
+      "waypoints": [
+        {
+          "id": "skyblocker:Altar:0",
+          "x": 19,
+          "y": 83,
+          "z": 43,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Altar:1",
+          "x": 14,
+          "y": 71,
+          "z": 48,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        },
+        {
+          "id": "skyblocker:Altar:2",
+          "x": 25,
+          "y": 87,
+          "z": 22,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Altar:3",
+          "x": 51,
+          "y": 80,
+          "z": 45,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Altar:4",
+          "x": 51,
+          "y": 88,
+          "z": 45,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Altar:5",
+          "x": 25,
+          "y": 94,
+          "z": 19,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Altar:6",
+          "x": 17,
+          "y": 93,
+          "z": 27,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "4 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Altar:7",
+          "x": 30,
+          "y": 58,
+          "z": 38,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "5 - Entrance"
+        },
+        {
+          "id": "skyblocker:Altar:8",
+          "x": 36,
+          "y": 55,
+          "z": 35,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "5 - Bat"
+        },
+        {
+          "id": "skyblocker:Altar:9",
+          "x": 11,
+          "y": 44,
+          "z": 39,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "6 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Andesite",
+      "cores": [
+        -1701988142
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Andesite:0",
+          "x": 3,
+          "y": 71,
+          "z": 20,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1/2 - Superboom"
+        },
+        {
+          "id": "skyblocker:Andesite:1",
+          "x": 6,
+          "y": 69,
+          "z": 22,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "1 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Andesite:2",
+          "x": 1,
+          "y": 69,
+          "z": 28,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Archway",
+      "cores": [
+        259768244,
+        1440685825
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Archway:0",
+          "x": 11,
+          "y": 70,
+          "z": 5,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Archway:1",
+          "x": 1,
+          "y": 70,
+          "z": 2,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Archway:2",
+          "x": 4,
+          "y": 70,
+          "z": 19,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2/3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Archway:3",
+          "x": 7,
+          "y": 82,
+          "z": 26,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        },
+        {
+          "id": "skyblocker:Archway:4",
+          "x": 24,
+          "y": 89,
+          "z": 16,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Archway:5",
+          "x": 53,
+          "y": 89,
+          "z": 13,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "3 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Arrow Trap",
+      "cores": [
+        313879976
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Arrow Trap:0",
+          "x": 15,
+          "y": 70,
+          "z": 23,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever behind Crypt"
+        },
+        {
+          "id": "skyblocker:Arrow Trap:1",
+          "x": 15,
+          "y": 71,
+          "z": 23,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Arrow Trap:2",
+          "x": 14,
+          "y": 69,
+          "z": 4,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Atlas",
+      "cores": [
+        -190201621,
+        1910997131,
+        740650704,
+        -2080722918
+      ],
+      "shape": "2x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Atlas:0",
+          "x": 54,
+          "y": 79,
+          "z": 41,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1/2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Atlas:1",
+          "x": 55,
+          "y": 76,
+          "z": 26,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Atlas:2",
+          "x": 60,
+          "y": 90,
+          "z": 33,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever"
+        },
+        {
+          "id": "skyblocker:Atlas:3",
+          "x": 7,
+          "y": 81,
+          "z": 24,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Atlas:4",
+          "x": 11,
+          "y": 82,
+          "z": 31,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Atlas:5",
+          "x": 13,
+          "y": 82,
+          "z": 31,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "2 - Stonk"
+        },
+        {
+          "id": "skyblocker:Atlas:6",
+          "x": 50,
+          "y": 65,
+          "z": 9,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Atlas:7",
+          "x": 36,
+          "y": 57,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Atlas:8",
+          "x": 40,
+          "y": 79,
+          "z": 6,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Atlas:9",
+          "x": 38,
+          "y": 78,
+          "z": 4,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "4 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Atlas:10",
+          "x": 8,
+          "y": 81,
+          "z": 51,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "5 - Entrance"
+        },
+        {
+          "id": "skyblocker:Atlas:11",
+          "x": 16,
+          "y": 81,
+          "z": 53,
+          "category": "AOTV",
+          "source_category": "aotv",
+          "name": "5 - AOTV"
+        },
+        {
+          "id": "skyblocker:Atlas:12",
+          "x": 31,
+          "y": 78,
+          "z": 52,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Atlas:13",
+          "x": 7,
+          "y": 70,
+          "z": 55,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "6 - Bat"
+        }
+      ]
+    },
+    {
+      "name": "Balcony",
+      "cores": [
+        1765345183,
+        2133731337
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Balcony:0",
+          "x": 26,
+          "y": 72,
+          "z": 15,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Balcony:1",
+          "x": 27,
+          "y": 69,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Balcony:2",
+          "x": 30,
+          "y": 69,
+          "z": 17,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Balcony:3",
+          "x": 4,
+          "y": 59,
+          "z": 20,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Balcony:4",
+          "x": 3,
+          "y": 57,
+          "z": 27,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "2 - Bat"
+        },
+        {
+          "id": "skyblocker:Balcony:5",
+          "x": 51,
+          "y": 52,
+          "z": 24,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3/4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Balcony:6",
+          "x": 32,
+          "y": 52,
+          "z": 6,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3/4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Balcony:7",
+          "x": 15,
+          "y": 49,
+          "z": 6,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance Water"
+        },
+        {
+          "id": "skyblocker:Balcony:8",
+          "x": 13,
+          "y": 51,
+          "z": 7,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "3 - Item"
+        },
+        {
+          "id": "skyblocker:Balcony:9",
+          "x": 20,
+          "y": 42,
+          "z": 28,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Banners",
+      "cores": [
+        -1092023380
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Banners:0",
+          "x": 22,
+          "y": 72,
+          "z": 15,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance behind Painting"
+        },
+        {
+          "id": "skyblocker:Banners:1",
+          "x": 27,
+          "y": 72,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Basement",
+      "cores": [
+        1491050733
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Basement:0",
+          "x": 11,
+          "y": 68,
+          "z": 19,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Basement:1",
+          "x": 5,
+          "y": 66,
+          "z": 25,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "1 - Wither Essence"
+        }
+      ]
+    },
+    {
+      "name": "Beams",
+      "cores": [
+        -1764045332
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Beams:0",
+          "x": 4,
+          "y": 82,
+          "z": 11,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Beams:1",
+          "x": 7,
+          "y": 81,
+          "z": 2,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Beams:2",
+          "x": 12,
+          "y": 93,
+          "z": 25,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Beams:3",
+          "x": 9,
+          "y": 92,
+          "z": 25,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Big Red Flag",
+      "cores": [
+        -807913351
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Big Red Flag:0",
+          "x": 26,
+          "y": 78,
+          "z": 16,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1/2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Big Red Flag:1",
+          "x": 21,
+          "y": 75,
+          "z": 23,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Big Red Flag:2",
+          "x": 26,
+          "y": 75,
+          "z": 25,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        },
+        {
+          "id": "skyblocker:Big Red Flag:3",
+          "x": 17,
+          "y": 70,
+          "z": 8,
+          "category": "PRINCE",
+          "source_category": "prince",
+          "name": "Prince"
+        }
+      ]
+    },
+    {
+      "name": "Black Flag",
+      "cores": [
+        -1779299819
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Black Flag:0",
+          "x": 24,
+          "y": 81,
+          "z": 3,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Black Flag:1",
+          "x": 27,
+          "y": 80,
+          "z": 3,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Black Flag:2",
+          "x": 19,
+          "y": 80,
+          "z": 25,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Black Flag:3",
+          "x": 28,
+          "y": 80,
+          "z": 25,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Black Flag:4",
+          "x": 22,
+          "y": 59,
+          "z": 27,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "3 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Blood",
+      "cores": [
+        1898104308,
+        698844034
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Blue Skulls",
+      "cores": [
+        -1410316771
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Blue Skulls:0",
+          "x": 4,
+          "y": 77,
+          "z": 21,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Blue Skulls:1",
+          "x": 25,
+          "y": 75,
+          "z": 27,
+          "category": "PEARL",
+          "source_category": "pearl",
+          "name": "1 - Pearl"
+        },
+        {
+          "id": "skyblocker:Blue Skulls:2",
+          "x": 27,
+          "y": 77,
+          "z": 29,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Boulder",
+      "cores": [
+        -1129249963,
+        1047612794,
+        1280589896,
+        -609854937
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Bridges",
+      "cores": [
+        1024359556,
+        454887921
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Bridges:0",
+          "x": 43,
+          "y": 65,
+          "z": 24,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Bridges:1",
+          "x": 54,
+          "y": 59,
+          "z": 28,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever"
+        },
+        {
+          "id": "skyblocker:Bridges:2",
+          "x": 3,
+          "y": 82,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Bridges:3",
+          "x": 55,
+          "y": 81,
+          "z": 17,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        },
+        {
+          "id": "skyblocker:Bridges:4",
+          "x": 48,
+          "y": 94,
+          "z": 11,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "3 - Superboom"
+        },
+        {
+          "id": "skyblocker:Bridges:5",
+          "x": 48,
+          "y": 94,
+          "z": 4,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        },
+        {
+          "id": "skyblocker:Bridges:6",
+          "x": 19,
+          "y": 64,
+          "z": 15,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4/5/6 - Entrance"
+        },
+        {
+          "id": "skyblocker:Bridges:7",
+          "x": 53,
+          "y": 53,
+          "z": 13,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "4 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Bridges:8",
+          "x": 53,
+          "y": 52,
+          "z": 17,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "5 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Bridges:9",
+          "x": 41,
+          "y": 52,
+          "z": 21,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "6 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Buttons",
+      "cores": [
+        -493713078,
+        -1578136054,
+        1033549564,
+        112871973
+      ],
+      "shape": "2x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Buttons:0",
+          "x": 16,
+          "y": 68,
+          "z": 31,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Buttons:1",
+          "x": 53,
+          "y": 55,
+          "z": 31,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Buttons:2",
+          "x": 56,
+          "y": 70,
+          "z": 52,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "2 - Superboom"
+        },
+        {
+          "id": "skyblocker:Buttons:3",
+          "x": 57,
+          "y": 69,
+          "z": 60,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Buttons:4",
+          "x": 56,
+          "y": 72,
+          "z": 21,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Buttons:5",
+          "x": 42,
+          "y": 81,
+          "z": 57,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "3 - Lever behind Crypt"
+        },
+        {
+          "id": "skyblocker:Buttons:6",
+          "x": 41,
+          "y": 81,
+          "z": 57,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3 - Stonk"
+        },
+        {
+          "id": "skyblocker:Buttons:7",
+          "x": 56,
+          "y": 81,
+          "z": 2,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Buttons:8",
+          "x": 58,
+          "y": 70,
+          "z": 36,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "4 - Lever behind Lava"
+        },
+        {
+          "id": "skyblocker:Buttons:9",
+          "x": 29,
+          "y": 74,
+          "z": 18,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Buttons:10",
+          "x": 29,
+          "y": 74,
+          "z": 14,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "4 - Stonk"
+        },
+        {
+          "id": "skyblocker:Buttons:11",
+          "x": 31,
+          "y": 73,
+          "z": 13,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Buttons:12",
+          "x": 16,
+          "y": 81,
+          "z": 50,
+          "category": "DEFAULT",
+          "source_category": "default",
+          "name": "5 - Button Puzzle"
+        },
+        {
+          "id": "skyblocker:Buttons:13",
+          "x": 2,
+          "y": 81,
+          "z": 50,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Buttons:14",
+          "x": 57,
+          "y": 79,
+          "z": 34,
+          "category": "AOTV",
+          "source_category": "aotv",
+          "name": "3 - AOTV"
+        }
+      ]
+    },
+    {
+      "name": "Cage",
+      "cores": [
+        -407233803
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Cage:0",
+          "x": 4,
+          "y": 71,
+          "z": 23,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Cage:1",
+          "x": 11,
+          "y": 72,
+          "z": 18,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Cage:2",
+          "x": 12,
+          "y": 72,
+          "z": 20,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Cages",
+      "cores": [
+        -1164795630
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Cages:0",
+          "x": 6,
+          "y": 85,
+          "z": 2,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever"
+        },
+        {
+          "id": "skyblocker:Cages:1",
+          "x": 7,
+          "y": 58,
+          "z": 11,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Cages:2",
+          "x": 28,
+          "y": 98,
+          "z": 5,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Carpets",
+      "cores": [
+        238642395,
+        -76292695
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Carpets:0",
+          "x": 15,
+          "y": 85,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Cathedral",
+      "cores": [
+        -1530782553,
+        -1999467696,
+        950592972,
+        -508170344
+      ],
+      "shape": "2x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Cathedral:0",
+          "x": 45,
+          "y": 60,
+          "z": 42,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Cathedral:1",
+          "x": 38,
+          "y": 59,
+          "z": 36,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Cathedral:2",
+          "x": 31,
+          "y": 82,
+          "z": 9,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "2 - Superboom"
+        },
+        {
+          "id": "skyblocker:Cathedral:3",
+          "x": 28,
+          "y": 82,
+          "z": 3,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Cathedral:4",
+          "x": 59,
+          "y": 86,
+          "z": 4,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        },
+        {
+          "id": "skyblocker:Cathedral:5",
+          "x": 39,
+          "y": 73,
+          "z": 14,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "4 - Bat"
+        },
+        {
+          "id": "skyblocker:Cathedral:6",
+          "x": 9,
+          "y": 70,
+          "z": 23,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "5 - Under Crypt"
+        },
+        {
+          "id": "skyblocker:Cathedral:7",
+          "x": 19,
+          "y": 60,
+          "z": 7,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Cathedral:8",
+          "x": 33,
+          "y": 93,
+          "z": 49,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "6 - Item"
+        },
+        {
+          "id": "skyblocker:Cathedral:9",
+          "x": 21,
+          "y": 90,
+          "z": 44,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "7 - Item"
+        },
+        {
+          "id": "skyblocker:Cathedral:10",
+          "x": 48,
+          "y": 59,
+          "z": 24,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "8 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Catwalk",
+      "cores": [
+        -1556782371,
+        -2024953154,
+        1179970013
+      ],
+      "shape": "1x3",
+      "waypoints": [
+        {
+          "id": "skyblocker:Catwalk:0",
+          "x": 24,
+          "y": 51,
+          "z": 20,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Catwalk:1",
+          "x": 24,
+          "y": 50,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Catwalk:2",
+          "x": 24,
+          "y": 50,
+          "z": 12,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Catwalk:3",
+          "x": 85,
+          "y": 51,
+          "z": 21,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Catwalk:4",
+          "x": 89,
+          "y": 49,
+          "z": 18,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Catwalk:5",
+          "x": 80,
+          "y": 50,
+          "z": 6,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "3 - Item"
+        },
+        {
+          "id": "skyblocker:Catwalk:6",
+          "x": 78,
+          "y": 50,
+          "z": 9,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3/4 - Stonk"
+        },
+        {
+          "id": "skyblocker:Catwalk:7",
+          "x": 80,
+          "y": 50,
+          "z": 8,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "4 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Catwalk:8",
+          "x": 84,
+          "y": 63,
+          "z": 14,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Catwalk:9",
+          "x": 83,
+          "y": 62,
+          "z": 13,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "5 - Stonk"
+        },
+        {
+          "id": "skyblocker:Catwalk:10",
+          "x": 24,
+          "y": 63,
+          "z": 27,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "6 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Cell",
+      "cores": [
+        1560740373
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Cell:0",
+          "x": 12,
+          "y": 70,
+          "z": 20,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Cell:1",
+          "x": 10,
+          "y": 70,
+          "z": 20,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Cell:2",
+          "x": 10,
+          "y": 69,
+          "z": 22,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Chains",
+      "cores": [
+        -448181487
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Chains:0",
+          "x": 19,
+          "y": 70,
+          "z": 6,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Chains:1",
+          "x": 27,
+          "y": 69,
+          "z": 10,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Chains:2",
+          "x": 7,
+          "y": 84,
+          "z": 15,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Chains:3",
+          "x": 6,
+          "y": 78,
+          "z": 3,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Chains:4",
+          "x": 17,
+          "y": 86,
+          "z": 14,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Chambers",
+      "cores": [
+        -27291325,
+        -2119802509,
+        -546080393
+      ],
+      "shape": "L",
+      "waypoints": [
+        {
+          "id": "skyblocker:Chambers:0",
+          "x": 25,
+          "y": 82,
+          "z": 16,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Chambers:1",
+          "x": 4,
+          "y": 82,
+          "z": 15,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Chambers:2",
+          "x": 15,
+          "y": 83,
+          "z": 2,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Chambers:3",
+          "x": 37,
+          "y": 81,
+          "z": 60,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Chambers:4",
+          "x": 33,
+          "y": 83,
+          "z": 57,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "2 - Bat"
+        },
+        {
+          "id": "skyblocker:Chambers:5",
+          "x": 55,
+          "y": 79,
+          "z": 38,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Chambers:6",
+          "x": 8,
+          "y": 69,
+          "z": 38,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3 - Stonk"
+        },
+        {
+          "id": "skyblocker:Chambers:7",
+          "x": 55,
+          "y": 71,
+          "z": 37,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "3 - Lever"
+        },
+        {
+          "id": "skyblocker:Chambers:8",
+          "x": 4,
+          "y": 70,
+          "z": 27,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Chambers:9",
+          "x": 7,
+          "y": 69,
+          "z": 40,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Chambers:10",
+          "x": 51,
+          "y": 67,
+          "z": 49,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4 - Entrance Water"
+        },
+        {
+          "id": "skyblocker:Chambers:11",
+          "x": 53,
+          "y": 57,
+          "z": 47,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Chambers:12",
+          "x": 11,
+          "y": 70,
+          "z": 57,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "5 - Superboom"
+        },
+        {
+          "id": "skyblocker:Chambers:13",
+          "x": 4,
+          "y": 69,
+          "z": 57,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Chambers:14",
+          "x": 19,
+          "y": 91,
+          "z": 37,
+          "category": "PRINCE",
+          "source_category": "prince",
+          "name": "Prince"
+        }
+      ]
+    },
+    {
+      "name": "Cobble Wall Pillar",
+      "cores": [
+        -170648742
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Cobble Wall Pillar:0",
+          "x": 20,
+          "y": 69,
+          "z": 23,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever"
+        },
+        {
+          "id": "skyblocker:Cobble Wall Pillar:1",
+          "x": 19,
+          "y": 70,
+          "z": 9,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1/2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Cobble Wall Pillar:2",
+          "x": 28,
+          "y": 60,
+          "z": 12,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Cobble Wall Pillar:3",
+          "x": 12,
+          "y": 61,
+          "z": 17,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Creeper Beams",
+      "cores": [
+        1264110624,
+        866773091,
+        -1655263707
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Criss-Cross",
+      "cores": [
+        -1879625096
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Crypt",
+      "cores": [
+        1113194131,
+        1376295224
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Crypt:0",
+          "x": 34,
+          "y": 66,
+          "z": 15,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Under Crypt"
+        },
+        {
+          "id": "skyblocker:Crypt:1",
+          "x": 13,
+          "y": 60,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Crypt:2",
+          "x": 56,
+          "y": 87,
+          "z": 11,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Crypt:3",
+          "x": 44,
+          "y": 86,
+          "z": 26,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Crypt:4",
+          "x": 35,
+          "y": 92,
+          "z": 21,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Crypt:5",
+          "x": 46,
+          "y": 88,
+          "z": 16,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "3 - Item"
+        },
+        {
+          "id": "skyblocker:Crypt:6",
+          "x": 31,
+          "y": 82,
+          "z": 22,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4/5 - Entrance"
+        },
+        {
+          "id": "skyblocker:Crypt:7",
+          "x": 15,
+          "y": 86,
+          "z": 20,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4/5 - Entrance"
+        },
+        {
+          "id": "skyblocker:Crypt:8",
+          "x": 2,
+          "y": 81,
+          "z": 16,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Crypt:9",
+          "x": 15,
+          "y": 89,
+          "z": 6,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "5 - Superboom"
+        },
+        {
+          "id": "skyblocker:Crypt:10",
+          "x": 19,
+          "y": 89,
+          "z": 2,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Deathmite",
+      "cores": [
+        706341009,
+        2089865315,
+        -414187054
+      ],
+      "shape": "1x3",
+      "waypoints": [
+        {
+          "id": "skyblocker:Deathmite:0",
+          "x": 83,
+          "y": 89,
+          "z": 24,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1/2 - Entrance Water"
+        },
+        {
+          "id": "skyblocker:Deathmite:1",
+          "x": 84,
+          "y": 91,
+          "z": 26,
+          "category": "AOTV",
+          "source_category": "aotv",
+          "name": "1/2 - AOTV"
+        },
+        {
+          "id": "skyblocker:Deathmite:2",
+          "x": 81,
+          "y": 93,
+          "z": 26,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "1 - Bat"
+        },
+        {
+          "id": "skyblocker:Deathmite:3",
+          "x": 83,
+          "y": 92,
+          "z": 27,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Deathmite:4",
+          "x": 67,
+          "y": 82,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest behind Lava"
+        },
+        {
+          "id": "skyblocker:Deathmite:5",
+          "x": 66,
+          "y": 82,
+          "z": 15,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3 - Stonk"
+        },
+        {
+          "id": "skyblocker:Deathmite:6",
+          "x": 53,
+          "y": 70,
+          "z": 15,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "4 - Lever"
+        },
+        {
+          "id": "skyblocker:Deathmite:7",
+          "x": 10,
+          "y": 70,
+          "z": 15,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "4 - Stonk"
+        },
+        {
+          "id": "skyblocker:Deathmite:8",
+          "x": 12,
+          "y": 69,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Deathmite:9",
+          "x": 69,
+          "y": 68,
+          "z": 2,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "5 - Entrance Ladder"
+        },
+        {
+          "id": "skyblocker:Deathmite:10",
+          "x": 69,
+          "y": 60,
+          "z": 10,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Deathmite:11",
+          "x": 88,
+          "y": 70,
+          "z": 10,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "6 - Superboom"
+        },
+        {
+          "id": "skyblocker:Deathmite:12",
+          "x": 88,
+          "y": 69,
+          "z": 7,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "6 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Default",
+      "cores": [
+        -1637527174,
+        -1199831932
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Diagonal",
+      "cores": [
+        516895741,
+        476976104,
+        -959823640
+      ],
+      "shape": "1x3",
+      "waypoints": [
+        {
+          "id": "skyblocker:Diagonal:0",
+          "x": 11,
+          "y": 68,
+          "z": 21,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance Ladder"
+        },
+        {
+          "id": "skyblocker:Diagonal:1",
+          "x": 11,
+          "y": 60,
+          "z": 9,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Diagonal:2",
+          "x": 36,
+          "y": 71,
+          "z": 2,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Diagonal:3",
+          "x": 32,
+          "y": 71,
+          "z": 3,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "2 - Bat"
+        },
+        {
+          "id": "skyblocker:Diagonal:4",
+          "x": 69,
+          "y": 69,
+          "z": 13,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Diagonal:5",
+          "x": 69,
+          "y": 60,
+          "z": 29,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Diagonal:6",
+          "x": 85,
+          "y": 78,
+          "z": 11,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Diagonal:7",
+          "x": 90,
+          "y": 77,
+          "z": 14,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Diagonal:8",
+          "x": 86,
+          "y": 78,
+          "z": 14,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "4 - Stonk"
+        },
+        {
+          "id": "skyblocker:Diagonal:9",
+          "x": 31,
+          "y": 68,
+          "z": 3,
+          "category": "FAIRYSOUL",
+          "source_category": "fairysoul",
+          "name": "Fairy Soul"
+        }
+      ]
+    },
+    {
+      "name": "Dino Site",
+      "cores": [
+        -678116754,
+        -970680134,
+        1735273877
+      ],
+      "shape": "L",
+      "waypoints": []
+    },
+    {
+      "name": "Dip",
+      "cores": [
+        -1373895553
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Dip:0",
+          "x": 19,
+          "y": 79,
+          "z": 26,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever behind Crypt"
+        },
+        {
+          "id": "skyblocker:Dip:1",
+          "x": 21,
+          "y": 80,
+          "z": 17,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Dip:2",
+          "x": 18,
+          "y": 78,
+          "z": 16,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Dip:3",
+          "x": 2,
+          "y": 78,
+          "z": 24,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Dome",
+      "cores": [
+        -1468156116,
+        291108944
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Dome:0",
+          "x": 26,
+          "y": 70,
+          "z": 23,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "1 - Bat"
+        },
+        {
+          "id": "skyblocker:Dome:1",
+          "x": 24,
+          "y": 73,
+          "z": 10,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Dome:2",
+          "x": 24,
+          "y": 75,
+          "z": 21,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever"
+        },
+        {
+          "id": "skyblocker:Dome:3",
+          "x": 25,
+          "y": 76,
+          "z": 22,
+          "category": "AOTV",
+          "source_category": "aotv",
+          "name": "2 - AOTV"
+        },
+        {
+          "id": "skyblocker:Dome:4",
+          "x": 23,
+          "y": 78,
+          "z": 25,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "2 - Stonk"
+        },
+        {
+          "id": "skyblocker:Dome:5",
+          "x": 26,
+          "y": 78,
+          "z": 27,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Doors",
+      "cores": [
+        -811830702,
+        551939185
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Doors:0",
+          "x": 5,
+          "y": 87,
+          "z": 28,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Doors:1",
+          "x": 38,
+          "y": 59,
+          "z": 27,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "2 - Under Crypt"
+        },
+        {
+          "id": "skyblocker:Doors:2",
+          "x": 31,
+          "y": 51,
+          "z": 17,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Doors:3",
+          "x": 56,
+          "y": 59,
+          "z": 15,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "3 - Superboom"
+        },
+        {
+          "id": "skyblocker:Doors:4",
+          "x": 57,
+          "y": 59,
+          "z": 15,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3 - Stonk"
+        },
+        {
+          "id": "skyblocker:Doors:5",
+          "x": 61,
+          "y": 59,
+          "z": 15,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "3 - Lever"
+        },
+        {
+          "id": "skyblocker:Doors:6",
+          "x": 48,
+          "y": 59,
+          "z": 15,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat or Item"
+        },
+        {
+          "id": "skyblocker:Doors:7",
+          "x": 45,
+          "y": 59,
+          "z": 15,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "4/5 - Lever"
+        },
+        {
+          "id": "skyblocker:Doors:8",
+          "x": 50,
+          "y": 59,
+          "z": 1,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "4/5 - Lever"
+        },
+        {
+          "id": "skyblocker:Doors:9",
+          "x": 43,
+          "y": 59,
+          "z": 15,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "4/5 - Lever"
+        },
+        {
+          "id": "skyblocker:Doors:10",
+          "x": 8,
+          "y": 58,
+          "z": 17,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Doors:11",
+          "x": 8,
+          "y": 59,
+          "z": 18,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "4 - Stonk"
+        },
+        {
+          "id": "skyblocker:Doors:12",
+          "x": 8,
+          "y": 58,
+          "z": 13,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Doors:13",
+          "x": 8,
+          "y": 59,
+          "z": 18,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "5 - Stonk"
+        },
+        {
+          "id": "skyblocker:Doors:14",
+          "x": 38,
+          "y": 60,
+          "z": 27,
+          "category": "PRINCE",
+          "source_category": "prince",
+          "name": "Prince"
+        }
+      ]
+    },
+    {
+      "name": "Double Diamond",
+      "cores": [
+        1857926981
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Double Diamond:0",
+          "x": 6,
+          "y": 70,
+          "z": 10,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Double Diamond:1",
+          "x": 6,
+          "y": 69,
+          "z": 6,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "1 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Double Diamond:2",
+          "x": 24,
+          "y": 65,
+          "z": 23,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        },
+        {
+          "id": "skyblocker:Double Diamond:3",
+          "x": 26,
+          "y": 86,
+          "z": 17,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Double Diamond:4",
+          "x": 10,
+          "y": 83,
+          "z": 19,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3 - Stonk"
+        },
+        {
+          "id": "skyblocker:Double Diamond:5",
+          "x": 24,
+          "y": 88,
+          "z": 26,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "3 - Lever"
+        },
+        {
+          "id": "skyblocker:Double Diamond:6",
+          "x": 11,
+          "y": 82,
+          "z": 19,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Dragon",
+      "cores": [
+        -1334473473
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Drop",
+      "cores": [
+        -1779237820
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Drop:0",
+          "x": 25,
+          "y": 77,
+          "z": 2,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Drop:1",
+          "x": 21,
+          "y": 78,
+          "z": 2,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Drop:2",
+          "x": 9,
+          "y": 60,
+          "z": 15,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "2 - Superboom"
+        },
+        {
+          "id": "skyblocker:Drop:3",
+          "x": 5,
+          "y": 59,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Dueces",
+      "cores": [
+        -697416341
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Dueces:0",
+          "x": 17,
+          "y": 70,
+          "z": 2,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1/2 - Superboom"
+        },
+        {
+          "id": "skyblocker:Dueces:1",
+          "x": 9,
+          "y": 70,
+          "z": 5,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Dueces:2",
+          "x": 13,
+          "y": 71,
+          "z": 9,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "2 - Bat"
+        },
+        {
+          "id": "skyblocker:Dueces:3",
+          "x": 2,
+          "y": 77,
+          "z": 15,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3 - Stonk"
+        },
+        {
+          "id": "skyblocker:Dueces:4",
+          "x": 11,
+          "y": 80,
+          "z": 15,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "3 - Superboom (not the chest in front)"
+        },
+        {
+          "id": "skyblocker:Dueces:5",
+          "x": 2,
+          "y": 78,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Duncan",
+      "cores": [
+        -1999038851
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Duncan:0",
+          "x": 12,
+          "y": 89,
+          "z": 7,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        }
+      ]
+    },
+    {
+      "name": "End",
+      "cores": [
+        -531914593
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:End:0",
+          "x": 6,
+          "y": 63,
+          "z": 18,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:End:1",
+          "x": 6,
+          "y": 63,
+          "z": 2,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "1 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:End:2",
+          "x": 7,
+          "y": 84,
+          "z": 5,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever"
+        },
+        {
+          "id": "skyblocker:End:3",
+          "x": 15,
+          "y": 70,
+          "z": 10,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "2 - Stonk"
+        },
+        {
+          "id": "skyblocker:End:4",
+          "x": 15,
+          "y": 69,
+          "z": 6,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Entrance",
+      "cores": [
+        -16485885,
+        -47045487,
+        77375583
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Fairy",
+      "cores": [
+        -645035252
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Flags",
+      "cores": [
+        -55302423,
+        -611463932,
+        -2069105515,
+        908422074
+      ],
+      "shape": "2x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Flags:0",
+          "x": 55,
+          "y": 89,
+          "z": 46,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1/2/3 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Flags:1",
+          "x": 52,
+          "y": 77,
+          "z": 20,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1/2/3 - Alternate Entrance"
+        },
+        {
+          "id": "skyblocker:Flags:2",
+          "x": 59,
+          "y": 87,
+          "z": 41,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Flags:3",
+          "x": 55,
+          "y": 73,
+          "z": 36,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "2 - Bat"
+        },
+        {
+          "id": "skyblocker:Flags:4",
+          "x": 54,
+          "y": 68,
+          "z": 23,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "3 - Item"
+        },
+        {
+          "id": "skyblocker:Flags:5",
+          "x": 20,
+          "y": 109,
+          "z": 34,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4/5 - Entrance"
+        },
+        {
+          "id": "skyblocker:Flags:6",
+          "x": 14,
+          "y": 108,
+          "z": 41,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Flags:7",
+          "x": 14,
+          "y": 108,
+          "z": 27,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Flags:8",
+          "x": 11,
+          "y": 97,
+          "z": 7,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "6 - Chest"
+        },
+        {
+          "id": "skyblocker:Flags:9",
+          "x": 27,
+          "y": 72,
+          "z": 48,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "7 - Entrance"
+        },
+        {
+          "id": "skyblocker:Flags:10",
+          "x": 37,
+          "y": 67,
+          "z": 58,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "7 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Gold",
+      "cores": [
+        992885012,
+        35550104
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Gold:0",
+          "x": 50,
+          "y": 74,
+          "z": 18,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Gold:1",
+          "x": 11,
+          "y": 70,
+          "z": 15,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Gold:2",
+          "x": 14,
+          "y": 69,
+          "z": 13,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "1 - Wither Essence"
+        }
+      ]
+    },
+    {
+      "name": "Golden Oasis",
+      "cores": [
+        178277726
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Golden Oasis:0",
+          "x": 12,
+          "y": 71,
+          "z": 8,
+          "category": "REDSTONE_KEY",
+          "source_category": "key",
+          "name": "1 - Redstone Skull (right click)"
+        },
+        {
+          "id": "skyblocker:Golden Oasis:1",
+          "x": 29,
+          "y": 71,
+          "z": 25,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever"
+        },
+        {
+          "id": "skyblocker:Golden Oasis:2",
+          "x": 9,
+          "y": 71,
+          "z": 3,
+          "category": "REDSTONE_KEY",
+          "source_category": "key",
+          "name": "1 - Place Skull"
+        },
+        {
+          "id": "skyblocker:Golden Oasis:3",
+          "x": 28,
+          "y": 69,
+          "z": 25,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2/3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Golden Oasis:4",
+          "x": 13,
+          "y": 63,
+          "z": 25,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Golden Oasis:5",
+          "x": 12,
+          "y": 63,
+          "z": 23,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Grand Library",
+      "cores": [
+        -1142842273,
+        648931278
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Grand Library:0",
+          "x": 47,
+          "y": 77,
+          "z": 2,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1/2 - Lever"
+        },
+        {
+          "id": "skyblocker:Grand Library:1",
+          "x": 60,
+          "y": 77,
+          "z": 15,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1/2 - Lever"
+        },
+        {
+          "id": "skyblocker:Grand Library:2",
+          "x": 47,
+          "y": 77,
+          "z": 28,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1/2 - Lever"
+        },
+        {
+          "id": "skyblocker:Grand Library:3",
+          "x": 59,
+          "y": 94,
+          "z": 3,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1/2 - Lever"
+        },
+        {
+          "id": "skyblocker:Grand Library:4",
+          "x": 47,
+          "y": 88,
+          "z": 28,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1/2 - Lever"
+        },
+        {
+          "id": "skyblocker:Grand Library:5",
+          "x": 47,
+          "y": 63,
+          "z": 15,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1/2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Grand Library:6",
+          "x": 31,
+          "y": 58,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Grand Library:7",
+          "x": 27,
+          "y": 56,
+          "z": 19,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        },
+        {
+          "id": "skyblocker:Grand Library:8",
+          "x": 23,
+          "y": 93,
+          "z": 2,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Grand Library:9",
+          "x": 7,
+          "y": 82,
+          "z": 11,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Grand Library:10",
+          "x": 6,
+          "y": 80,
+          "z": 3,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "4 - Wither Essence"
+        }
+      ]
+    },
+    {
+      "name": "Granite",
+      "cores": [
+        -41110951
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Granite:0",
+          "x": 17,
+          "y": 70,
+          "z": 25,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1/2 - Entrance Water"
+        },
+        {
+          "id": "skyblocker:Granite:1",
+          "x": 13,
+          "y": 61,
+          "z": 29,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "1 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Granite:2",
+          "x": 14,
+          "y": 61,
+          "z": 24,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Grass Ruin",
+      "cores": [
+        -1049958927,
+        438605094,
+        2015882449,
+        -1847986179
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Grass Ruin:0",
+          "x": 46,
+          "y": 81,
+          "z": 24,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Grass Ruin:1",
+          "x": 46,
+          "y": 80,
+          "z": 24,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Grass Ruin:2",
+          "x": 48,
+          "y": 81,
+          "z": 24,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "1 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Grass Ruin:3",
+          "x": 16,
+          "y": 106,
+          "z": 17,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Grass Ruin:4",
+          "x": 11,
+          "y": 107,
+          "z": 10,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Grass Ruin:5",
+          "x": 31,
+          "y": 82,
+          "z": 28,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "3 - Lever 1"
+        },
+        {
+          "id": "skyblocker:Grass Ruin:6",
+          "x": 31,
+          "y": 64,
+          "z": 17,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance 1"
+        },
+        {
+          "id": "skyblocker:Grass Ruin:7",
+          "x": 34,
+          "y": 58,
+          "z": 14,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance 2"
+        },
+        {
+          "id": "skyblocker:Grass Ruin:8",
+          "x": 31,
+          "y": 53,
+          "z": 24,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "3 - Lever 2"
+        },
+        {
+          "id": "skyblocker:Grass Ruin:9",
+          "x": 3,
+          "y": 55,
+          "z": 14,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Grass Ruin:10",
+          "x": 58,
+          "y": 95,
+          "z": 15,
+          "category": "PRINCE",
+          "source_category": "prince",
+          "name": "Prince"
+        }
+      ]
+    },
+    {
+      "name": "Gravel",
+      "cores": [
+        -1149900195,
+        -558347945,
+        1422441247,
+        244770880
+      ],
+      "shape": "1x3",
+      "waypoints": [
+        {
+          "id": "skyblocker:Gravel:0",
+          "x": 63,
+          "y": 69,
+          "z": 26,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever"
+        },
+        {
+          "id": "skyblocker:Gravel:1",
+          "x": 35,
+          "y": 69,
+          "z": 11,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Gravel:2",
+          "x": 33,
+          "y": 70,
+          "z": 11,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Gravel:3",
+          "x": 69,
+          "y": 82,
+          "z": 14,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2/3 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Gravel:4",
+          "x": 68,
+          "y": 87,
+          "z": 14,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        },
+        {
+          "id": "skyblocker:Gravel:5",
+          "x": 66,
+          "y": 87,
+          "z": 14,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "3 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Gravel:6",
+          "x": 82,
+          "y": 74,
+          "z": 3,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4/5 Entrance"
+        },
+        {
+          "id": "skyblocker:Gravel:7",
+          "x": 88,
+          "y": 69,
+          "z": 8,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "4 - Item"
+        },
+        {
+          "id": "skyblocker:Gravel:8",
+          "x": 92,
+          "y": 69,
+          "z": 3,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "5 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Gravel:9",
+          "x": 35,
+          "y": 84,
+          "z": 9,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "6 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Gravel:10",
+          "x": 37,
+          "y": 89,
+          "z": 12,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "6 - Bat"
+        }
+      ]
+    },
+    {
+      "name": "Hall",
+      "cores": [
+        -442394410
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Hallway",
+      "cores": [
+        -1326659171,
+        1051405699,
+        -1454277723,
+        1020848351
+      ],
+      "shape": "1x4",
+      "waypoints": [
+        {
+          "id": "skyblocker:Hallway:0",
+          "x": 29,
+          "y": 75,
+          "z": 5,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Hallway:1",
+          "x": 28,
+          "y": 69,
+          "z": 3,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Hallway:2",
+          "x": 92,
+          "y": 76,
+          "z": 20,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever"
+        },
+        {
+          "id": "skyblocker:Hallway:3",
+          "x": 74,
+          "y": 70,
+          "z": 3,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Hallway:4",
+          "x": 52,
+          "y": 70,
+          "z": 5,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "2 - Stonk"
+        },
+        {
+          "id": "skyblocker:Hallway:5",
+          "x": 54,
+          "y": 69,
+          "z": 5,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Hallway:6",
+          "x": 83,
+          "y": 81,
+          "z": 1,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Hallway:7",
+          "x": 85,
+          "y": 85,
+          "z": 6,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Higher Blaze",
+      "cores": [
+        -1752027278,
+        -1477567187
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Ice Fill",
+      "cores": [
+        -1871216735,
+        72131612,
+        -1404774853
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Ice Path",
+      "cores": [
+        -145184586
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Jumping Skulls",
+      "cores": [
+        205151025
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Jumping Skulls:0",
+          "x": 26,
+          "y": 62,
+          "z": 23,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "King Midas",
+      "cores": [
+        -1916395486
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Knight",
+      "cores": [
+        -1519890056
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Knight:0",
+          "x": 3,
+          "y": 70,
+          "z": 9,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1/2 - Lever"
+        },
+        {
+          "id": "skyblocker:Knight:1",
+          "x": 25,
+          "y": 69,
+          "z": 29,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest (click both sides)"
+        },
+        {
+          "id": "skyblocker:Knight:2",
+          "x": 24,
+          "y": 69,
+          "z": 29,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest (click both sides)"
+        },
+        {
+          "id": "skyblocker:Knight:3",
+          "x": 7,
+          "y": 70,
+          "z": 25,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        }
+      ]
+    },
+    {
+      "name": "Lava Pit",
+      "cores": [
+        -695235565
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Lava Ravine",
+      "cores": [
+        1131013667,
+        2036450719,
+        -854539536
+      ],
+      "shape": "L",
+      "waypoints": [
+        {
+          "id": "skyblocker:Lava Ravine:0",
+          "x": 27,
+          "y": 68,
+          "z": 57,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Lava Ravine:1",
+          "x": 27,
+          "y": 68,
+          "z": 57,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Lava Ravine:2",
+          "x": 23,
+          "y": 67,
+          "z": 57,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Lava Ravine:3",
+          "x": 42,
+          "y": 87,
+          "z": 47,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Lava Ravine:4",
+          "x": 58,
+          "y": 86,
+          "z": 47,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Lava Ravine:5",
+          "x": 27,
+          "y": 73,
+          "z": 31,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Lava Ravine:6",
+          "x": 16,
+          "y": 51,
+          "z": 32,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "3 - Item"
+        },
+        {
+          "id": "skyblocker:Lava Ravine:7",
+          "x": 8,
+          "y": 84,
+          "z": 42,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "4/5 - Lever"
+        },
+        {
+          "id": "skyblocker:Lava Ravine:8",
+          "x": 8,
+          "y": 84,
+          "z": 40,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "4/5 - Stonk"
+        },
+        {
+          "id": "skyblocker:Lava Ravine:9",
+          "x": 29,
+          "y": 88,
+          "z": 7,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Lava Ravine:10",
+          "x": 29,
+          "y": 88,
+          "z": 9,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Lava Ravine:11",
+          "x": 8,
+          "y": 67,
+          "z": 34,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "6 - Entrance Ladder"
+        },
+        {
+          "id": "skyblocker:Lava Ravine:12",
+          "x": 12,
+          "y": 63,
+          "z": 35,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "6 - Bat"
+        }
+      ]
+    },
+    {
+      "name": "Layers",
+      "cores": [
+        965792061,
+        -923498250,
+        161195688,
+        -91111782
+      ],
+      "shape": "L",
+      "waypoints": [
+        {
+          "id": "skyblocker:Layers:0",
+          "x": 35,
+          "y": 68,
+          "z": 57,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance Ladder"
+        },
+        {
+          "id": "skyblocker:Layers:1",
+          "x": 35,
+          "y": 59,
+          "z": 51,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Layers:2",
+          "x": 7,
+          "y": 96,
+          "z": 56,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        },
+        {
+          "id": "skyblocker:Layers:3",
+          "x": 8,
+          "y": 91,
+          "z": 32,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "3 - Lever"
+        },
+        {
+          "id": "skyblocker:Layers:4",
+          "x": 47,
+          "y": 69,
+          "z": 47,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Layers:5",
+          "x": 45,
+          "y": 70,
+          "z": 47,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3 - Stonk"
+        },
+        {
+          "id": "skyblocker:Layers:6",
+          "x": 47,
+          "y": 79,
+          "z": 42,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "4 - Superboom"
+        },
+        {
+          "id": "skyblocker:Layers:7",
+          "x": 47,
+          "y": 78,
+          "z": 35,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "4 - Item"
+        },
+        {
+          "id": "skyblocker:Layers:8",
+          "x": 54,
+          "y": 78,
+          "z": 56,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Layers:9",
+          "x": 9,
+          "y": 70,
+          "z": 26,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "6 - Superboom"
+        },
+        {
+          "id": "skyblocker:Layers:10",
+          "x": 13,
+          "y": 69,
+          "z": 26,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "6 - Chest"
+        },
+        {
+          "id": "skyblocker:Layers:11",
+          "x": 14,
+          "y": 70,
+          "z": 24,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "6 - Stonk"
+        },
+        {
+          "id": "skyblocker:Layers:12",
+          "x": 25,
+          "y": 70,
+          "z": 28,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "7 - Item"
+        },
+        {
+          "id": "skyblocker:Layers:13",
+          "x": 5,
+          "y": 77,
+          "z": 2,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "8 - Lever"
+        },
+        {
+          "id": "skyblocker:Layers:14",
+          "x": 5,
+          "y": 78,
+          "z": 2,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "8 - Stonk"
+        },
+        {
+          "id": "skyblocker:Layers:15",
+          "x": 5,
+          "y": 69,
+          "z": 2,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "8 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Leaves",
+      "cores": [
+        643669164
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Leaves:0",
+          "x": 15,
+          "y": 82,
+          "z": 15,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Leaves:1",
+          "x": 14,
+          "y": 81,
+          "z": 27,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Leaves:2",
+          "x": 2,
+          "y": 74,
+          "z": 28,
+          "category": "FAIRYSOUL",
+          "source_category": "fairysoul",
+          "name": "Fairy Soul"
+        },
+        {
+          "id": "skyblocker:Leaves:3",
+          "x": 14,
+          "y": 82,
+          "z": 21,
+          "category": "PRINCE",
+          "source_category": "prince",
+          "name": "Prince"
+        }
+      ]
+    },
+    {
+      "name": "Locked Away",
+      "cores": [
+        706748439
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Locked Away:0",
+          "x": 19,
+          "y": 71,
+          "z": 5,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Locked Away:1",
+          "x": 22,
+          "y": 76,
+          "z": 27,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Locked Away:2",
+          "x": 26,
+          "y": 75,
+          "z": 29,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Logs",
+      "cores": [
+        1783642819
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Logs:0",
+          "x": 25,
+          "y": 84,
+          "z": 28,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1/2 - Lever"
+        },
+        {
+          "id": "skyblocker:Logs:1",
+          "x": 1,
+          "y": 70,
+          "z": 24,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest (click both sides)"
+        },
+        {
+          "id": "skyblocker:Logs:2",
+          "x": 1,
+          "y": 70,
+          "z": 23,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest (click both sides)"
+        },
+        {
+          "id": "skyblocker:Logs:3",
+          "x": 3,
+          "y": 79,
+          "z": 19,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3/4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Logs:4",
+          "x": 11,
+          "y": 78,
+          "z": 23,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3/4 - Stonk"
+        },
+        {
+          "id": "skyblocker:Logs:5",
+          "x": 9,
+          "y": 78,
+          "z": 23,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest (click both sides)"
+        },
+        {
+          "id": "skyblocker:Logs:6",
+          "x": 9,
+          "y": 78,
+          "z": 24,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest (click both sides)"
+        }
+      ]
+    },
+    {
+      "name": "Long Hall",
+      "cores": [
+        587195362
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Long Hall:0",
+          "x": 6,
+          "y": 70,
+          "z": 25,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Crypt"
+        },
+        {
+          "id": "skyblocker:Long Hall:1",
+          "x": 18,
+          "y": 62,
+          "z": 23,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Long Hall:2",
+          "x": 15,
+          "y": 70,
+          "z": 5,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "2 - Superboom"
+        },
+        {
+          "id": "skyblocker:Long Hall:3",
+          "x": 10,
+          "y": 70,
+          "z": 3,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever"
+        },
+        {
+          "id": "skyblocker:Long Hall:4",
+          "x": 10,
+          "y": 85,
+          "z": 20,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Long Hall:5",
+          "x": 28,
+          "y": 81,
+          "z": 25,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Long Hall:6",
+          "x": 28,
+          "y": 82,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Lots Of Floors",
+      "cores": [
+        -1112550874
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Lots Of Floors:0",
+          "x": 27,
+          "y": 80,
+          "z": 7,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Lots Of Floors:1",
+          "x": 25,
+          "y": 84,
+          "z": 7,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Lots Of Floors:2",
+          "x": 5,
+          "y": 70,
+          "z": 21,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "2 - Superboom"
+        },
+        {
+          "id": "skyblocker:Lots Of Floors:3",
+          "x": 5,
+          "y": 69,
+          "z": 28,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Lots Of Floors:4",
+          "x": 12,
+          "y": 62,
+          "z": 14,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "3 - Lever"
+        },
+        {
+          "id": "skyblocker:Lots Of Floors:5",
+          "x": 15,
+          "y": 77,
+          "z": 18,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Lots Of Floors:6",
+          "x": 5,
+          "y": 76,
+          "z": 5,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Alternate Entrance"
+        },
+        {
+          "id": "skyblocker:Lots Of Floors:7",
+          "x": 1,
+          "y": 76,
+          "z": 5,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Lower Blaze",
+      "cores": [
+        -441650545,
+        911747293
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Mage",
+      "cores": [
+        1475692888,
+        925853313
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Mage:0",
+          "x": 40,
+          "y": 71,
+          "z": 15,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Mage:1",
+          "x": 43,
+          "y": 70,
+          "z": 11,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Mage:2",
+          "x": 42,
+          "y": 62,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Mage:3",
+          "x": 23,
+          "y": 71,
+          "z": 14,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Mage:4",
+          "x": 10,
+          "y": 78,
+          "z": 14,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Mage:5",
+          "x": 16,
+          "y": 70,
+          "z": 17,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Mage:6",
+          "x": 14,
+          "y": 70,
+          "z": 20,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "2 - Stonk"
+        },
+        {
+          "id": "skyblocker:Mage:7",
+          "x": 53,
+          "y": 76,
+          "z": 8,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3/4 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Mage:8",
+          "x": 55,
+          "y": 83,
+          "z": 6,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        },
+        {
+          "id": "skyblocker:Mage:9",
+          "x": 58,
+          "y": 82,
+          "z": 5,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "4 - Wither Essence"
+        }
+      ]
+    },
+    {
+      "name": "Market",
+      "cores": [
+        945592478,
+        -1882970229,
+        300771790
+      ],
+      "shape": "L",
+      "waypoints": [
+        {
+          "id": "skyblocker:Market:0",
+          "x": 32,
+          "y": 65,
+          "z": 34,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance Ladder"
+        },
+        {
+          "id": "skyblocker:Market:1",
+          "x": 32,
+          "y": 61,
+          "z": 48,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Market:2",
+          "x": 40,
+          "y": 81,
+          "z": 52,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Market:3",
+          "x": 45,
+          "y": 78,
+          "z": 47,
+          "category": "AOTV",
+          "source_category": "aotv",
+          "name": "2 - AOTV"
+        },
+        {
+          "id": "skyblocker:Market:4",
+          "x": 46,
+          "y": 79,
+          "z": 48,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Market:5",
+          "x": 6,
+          "y": 67,
+          "z": 52,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3/4 - Entrance Superboom"
+        },
+        {
+          "id": "skyblocker:Market:6",
+          "x": 8,
+          "y": 60,
+          "z": 51,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        },
+        {
+          "id": "skyblocker:Market:7",
+          "x": 7,
+          "y": 59,
+          "z": 44,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "4 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Market:8",
+          "x": 6,
+          "y": 85,
+          "z": 41,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "5 - Entrance"
+        },
+        {
+          "id": "skyblocker:Market:9",
+          "x": 15,
+          "y": 84,
+          "z": 56,
+          "category": "PEARL",
+          "source_category": "pearl",
+          "name": "5 - Pearl"
+        },
+        {
+          "id": "skyblocker:Market:10",
+          "x": 18,
+          "y": 87,
+          "z": 52,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "5 - Stonk"
+        },
+        {
+          "id": "skyblocker:Market:11",
+          "x": 16,
+          "y": 86,
+          "z": 56,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Market:12",
+          "x": 6,
+          "y": 70,
+          "z": 7,
+          "category": "PRINCE",
+          "source_category": "prince",
+          "name": "Prince"
+        }
+      ]
+    },
+    {
+      "name": "Melon",
+      "cores": [
+        -1164821574,
+        578838281,
+        -1740446783
+      ],
+      "shape": "L",
+      "waypoints": [
+        {
+          "id": "skyblocker:Melon:0",
+          "x": 51,
+          "y": 71,
+          "z": 60,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Melon:1",
+          "x": 59,
+          "y": 69,
+          "z": 58,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest (break Melons)"
+        },
+        {
+          "id": "skyblocker:Melon:2",
+          "x": 3,
+          "y": 70,
+          "z": 41,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "2/3 - Superboom"
+        },
+        {
+          "id": "skyblocker:Melon:3",
+          "x": 8,
+          "y": 72,
+          "z": 28,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "2 - Bat"
+        },
+        {
+          "id": "skyblocker:Melon:4",
+          "x": 15,
+          "y": 69,
+          "z": 35,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Melon:5",
+          "x": 26,
+          "y": 80,
+          "z": 11,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Melon:6",
+          "x": 26,
+          "y": 79,
+          "z": 1,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Melon:7",
+          "x": 10,
+          "y": 83,
+          "z": 4,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "5 - Entrance"
+        },
+        {
+          "id": "skyblocker:Melon:8",
+          "x": 5,
+          "y": 82,
+          "z": 4,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Melon:9",
+          "x": 32,
+          "y": 81,
+          "z": 50,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "6 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Melon:10",
+          "x": 33,
+          "y": 80,
+          "z": 53,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "6 - Chest"
+        },
+        {
+          "id": "skyblocker:Melon:11",
+          "x": 33,
+          "y": 80,
+          "z": 54,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "6 - Stonk"
+        },
+        {
+          "id": "skyblocker:Melon:12",
+          "x": 44,
+          "y": 86,
+          "z": 61,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "7 - Entrance"
+        },
+        {
+          "id": "skyblocker:Melon:13",
+          "x": 39,
+          "y": 84,
+          "z": 58,
+          "category": "AOTV",
+          "source_category": "aotv",
+          "name": "7 - AOTV"
+        },
+        {
+          "id": "skyblocker:Melon:14",
+          "x": 41,
+          "y": 85,
+          "z": 56,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "7 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Mines",
+      "cores": [
+        -42175953,
+        1905421134,
+        -1565557409,
+        -892257050
+      ],
+      "shape": "2x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Mines:0",
+          "x": 32,
+          "y": 99,
+          "z": 47,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Mines:1",
+          "x": 31,
+          "y": 99,
+          "z": 58,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Mines:2",
+          "x": 34,
+          "y": 79,
+          "z": 59,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever"
+        },
+        {
+          "id": "skyblocker:Mines:3",
+          "x": 56,
+          "y": 78,
+          "z": 58,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Mines:4",
+          "x": 24,
+          "y": 100,
+          "z": 8,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3/4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Mines:5",
+          "x": 9,
+          "y": 108,
+          "z": 17,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Mines:6",
+          "x": 13,
+          "y": 111,
+          "z": 21,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "4 - Superboom"
+        },
+        {
+          "id": "skyblocker:Mines:7",
+          "x": 9,
+          "y": 111,
+          "z": 29,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "4 - Crypt"
+        },
+        {
+          "id": "skyblocker:Mines:8",
+          "x": 9,
+          "y": 109,
+          "z": 30,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Mines:9",
+          "x": 52,
+          "y": 78,
+          "z": 9,
+          "category": "AOTV",
+          "source_category": "aotv",
+          "name": "5 - AOTV"
+        },
+        {
+          "id": "skyblocker:Mines:10",
+          "x": 52,
+          "y": 81,
+          "z": 9,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "5 - Crypt"
+        },
+        {
+          "id": "skyblocker:Mines:11",
+          "x": 52,
+          "y": 79,
+          "z": 9,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "5 - Lever"
+        },
+        {
+          "id": "skyblocker:Mines:12",
+          "x": 41,
+          "y": 80,
+          "z": 12,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Mines:13",
+          "x": 6,
+          "y": 90,
+          "z": 57,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "6 - Superboom"
+        },
+        {
+          "id": "skyblocker:Mines:14",
+          "x": 2,
+          "y": 89,
+          "z": 57,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "6 - Item"
+        },
+        {
+          "id": "skyblocker:Mines:15",
+          "x": 10,
+          "y": 71,
+          "z": 8,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "7 - Entrance"
+        },
+        {
+          "id": "skyblocker:Mines:16",
+          "x": 14,
+          "y": 82,
+          "z": 4,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "7 - Crypt"
+        },
+        {
+          "id": "skyblocker:Mines:17",
+          "x": 14,
+          "y": 80,
+          "z": 3,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "7 - Lever"
+        },
+        {
+          "id": "skyblocker:Mines:18",
+          "x": 9,
+          "y": 82,
+          "z": 21,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "7 - Chest"
+        },
+        {
+          "id": "skyblocker:Mines:19",
+          "x": 9,
+          "y": 82,
+          "z": 20,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "7 - Stonk"
+        },
+        {
+          "id": "skyblocker:Mines:20",
+          "x": 60,
+          "y": 43,
+          "z": 50,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "8 - Chest"
+        },
+        {
+          "id": "skyblocker:Mines:21",
+          "x": 53,
+          "y": 48,
+          "z": 8,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "9 - Item"
+        },
+        {
+          "id": "skyblocker:Mines:22",
+          "x": 6,
+          "y": 56,
+          "z": 50,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "10 - Entrance"
+        },
+        {
+          "id": "skyblocker:Mines:23",
+          "x": 4,
+          "y": 54,
+          "z": 56,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "10 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Trinity",
+      "cores": [
+        302128578
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Trinity:0",
+          "x": 19,
+          "y": 76,
+          "z": 29,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Trinity:1",
+          "x": 14,
+          "y": 75,
+          "z": 27,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Trinity:2",
+          "x": 10,
+          "y": 77,
+          "z": 22,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2/3/4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Trinity:3",
+          "x": 7,
+          "y": 74,
+          "z": 27,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        },
+        {
+          "id": "skyblocker:Trinity:4",
+          "x": 11,
+          "y": 86,
+          "z": 22,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Trinity:5",
+          "x": 8,
+          "y": 87,
+          "z": 18,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        },
+        {
+          "id": "skyblocker:Trinity:6",
+          "x": 7,
+          "y": 92,
+          "z": 16,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Trinity:7",
+          "x": 17,
+          "y": 91,
+          "z": 24,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "4 - Superboom"
+        },
+        {
+          "id": "skyblocker:Trinity:8",
+          "x": 2,
+          "y": 94,
+          "z": 26,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "4 - Bat"
+        }
+      ]
+    },
+    {
+      "name": "Mirror",
+      "cores": [
+        76347246
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Mirror:0",
+          "x": 11,
+          "y": 55,
+          "z": 17,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Mirror:1",
+          "x": 3,
+          "y": 55,
+          "z": 17,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Mossy",
+      "cores": [
+        -751626537,
+        705890228,
+        1402530236,
+        -408036566
+      ],
+      "shape": "1x4",
+      "waypoints": [
+        {
+          "id": "skyblocker:Mossy:0",
+          "x": 63,
+          "y": 95,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Mossy:1",
+          "x": 63,
+          "y": 70,
+          "z": 29,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever behind Crypt"
+        },
+        {
+          "id": "skyblocker:Mossy:2",
+          "x": 47,
+          "y": 89,
+          "z": 4,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Mossy:3",
+          "x": 45,
+          "y": 88,
+          "z": 4,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "2 - Stonk"
+        },
+        {
+          "id": "skyblocker:Mossy:4",
+          "x": 5,
+          "y": 70,
+          "z": 8,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "3 - Superboom"
+        },
+        {
+          "id": "skyblocker:Mossy:5",
+          "x": 2,
+          "y": 69,
+          "z": 4,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Mossy:6",
+          "x": 5,
+          "y": 70,
+          "z": 7,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3 - Stonk"
+        },
+        {
+          "id": "skyblocker:Mossy:7",
+          "x": 78,
+          "y": 85,
+          "z": 7,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "4 - Bat"
+        },
+        {
+          "id": "skyblocker:Mossy:8",
+          "x": 70,
+          "y": 82,
+          "z": 15,
+          "category": "FAIRYSOUL",
+          "source_category": "fairysoul",
+          "name": "Fairy Soul"
+        }
+      ]
+    },
+    {
+      "name": "Multicolored",
+      "cores": [
+        -543960045
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Multicolored:0",
+          "x": 26,
+          "y": 70,
+          "z": 11,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Multicolored:1",
+          "x": 25,
+          "y": 70,
+          "z": 4,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Mural",
+      "cores": [
+        -743021993
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Mural:0",
+          "x": 18,
+          "y": 78,
+          "z": 15,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Mural:1",
+          "x": 26,
+          "y": 83,
+          "z": 7,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Museum",
+      "cores": [
+        -1505871564,
+        1250712883,
+        898168212,
+        -95130049
+      ],
+      "shape": "2x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Museum:0",
+          "x": 26,
+          "y": 84,
+          "z": 9,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever"
+        },
+        {
+          "id": "skyblocker:Museum:1",
+          "x": 31,
+          "y": 70,
+          "z": 9,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Museum:2",
+          "x": 25,
+          "y": 82,
+          "z": 11,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Museum:3",
+          "x": 43,
+          "y": 68,
+          "z": 5,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "2 - Superboom"
+        },
+        {
+          "id": "skyblocker:Museum:4",
+          "x": 48,
+          "y": 62,
+          "z": 6,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Museum:5",
+          "x": 55,
+          "y": 83,
+          "z": 28,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Museum:6",
+          "x": 34,
+          "y": 83,
+          "z": 11,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Museum:7",
+          "x": 35,
+          "y": 83,
+          "z": 16,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3 - Stonk"
+        },
+        {
+          "id": "skyblocker:Museum:8",
+          "x": 42,
+          "y": 93,
+          "z": 53,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "4 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Museum:9",
+          "x": 31,
+          "y": 70,
+          "z": 57,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "5 - Superboom"
+        },
+        {
+          "id": "skyblocker:Museum:10",
+          "x": 31,
+          "y": 69,
+          "z": 57,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "5 - Stonk"
+        },
+        {
+          "id": "skyblocker:Museum:11",
+          "x": 31,
+          "y": 70,
+          "z": 60,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Mushroom",
+      "cores": [
+        1461632797
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Mushroom:0",
+          "x": 20,
+          "y": 69,
+          "z": 21,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Mushroom (right click)"
+        },
+        {
+          "id": "skyblocker:Mushroom:1",
+          "x": 16,
+          "y": 80,
+          "z": 17,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "New Trap",
+      "cores": [
+        -1471076910,
+        1043953833,
+        -686376510,
+        1851993785
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:New Trap:0",
+          "x": 22,
+          "y": 66,
+          "z": 20,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever Behind Crypt"
+        },
+        {
+          "id": "skyblocker:New Trap:1",
+          "x": 5,
+          "y": 67,
+          "z": 12,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:New Trap:2",
+          "x": 1,
+          "y": 81,
+          "z": 18,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever"
+        },
+        {
+          "id": "skyblocker:New Trap:3",
+          "x": 26,
+          "y": 90,
+          "z": 14,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:New Trap:4",
+          "x": 21,
+          "y": 91,
+          "z": 21,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        }
+      ]
+    },
+    {
+      "name": "Old Trap",
+      "cores": [
+        1590699551,
+        -85564220
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Old Trap:0",
+          "x": 26,
+          "y": 83,
+          "z": 4,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Old Trap:1",
+          "x": 28,
+          "y": 83,
+          "z": 3,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever"
+        },
+        {
+          "id": "skyblocker:Old Trap:2",
+          "x": 23,
+          "y": 90,
+          "z": 17,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Old Trap:3",
+          "x": 22,
+          "y": 90,
+          "z": 9,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        },
+        {
+          "id": "skyblocker:Old Trap:4",
+          "x": 4,
+          "y": 90,
+          "z": 8,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "4 - Lever"
+        },
+        {
+          "id": "skyblocker:Old Trap:5",
+          "x": 6,
+          "y": 70,
+          "z": 6,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "4 - Stonk"
+        },
+        {
+          "id": "skyblocker:Old Trap:6",
+          "x": 4,
+          "y": 71,
+          "z": 9,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Overgrown",
+      "cores": [
+        -726297434
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Overgrown:0",
+          "x": 5,
+          "y": 70,
+          "z": 10,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Overgrown:1",
+          "x": 5,
+          "y": 70,
+          "z": 1,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Overgrown:2",
+          "x": 27,
+          "y": 81,
+          "z": 15,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever"
+        },
+        {
+          "id": "skyblocker:Overgrown:3",
+          "x": 7,
+          "y": 80,
+          "z": 15,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "2 - Stonk"
+        },
+        {
+          "id": "skyblocker:Overgrown:4",
+          "x": 6,
+          "y": 80,
+          "z": 24,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Overgrown:5",
+          "x": 6,
+          "y": 79,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Overgrown:6",
+          "x": 7,
+          "y": 80,
+          "z": 15,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "2 - Stonk"
+        },
+        {
+          "id": "skyblocker:Overgrown:7",
+          "x": 5,
+          "y": 87,
+          "z": 19,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "3 - Wither Essence"
+        }
+      ]
+    },
+    {
+      "name": "Overgrown Chains",
+      "cores": [
+        95969553
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Overgrown Chains:0",
+          "x": 3,
+          "y": 86,
+          "z": 9,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Overgrown Chains:1",
+          "x": 26,
+          "y": 86,
+          "z": 20,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Overgrown Chains:2",
+          "x": 24,
+          "y": 87,
+          "z": 19,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Overgrown Chains:3",
+          "x": 3,
+          "y": 82,
+          "z": 2,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Painting",
+      "cores": [
+        -725718835
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Painting:0",
+          "x": 21,
+          "y": 75,
+          "z": 14,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance behind Painting"
+        },
+        {
+          "id": "skyblocker:Painting:1",
+          "x": 24,
+          "y": 68,
+          "z": 22,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Painting:2",
+          "x": 9,
+          "y": 80,
+          "z": 25,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Painting:3",
+          "x": 6,
+          "y": 80,
+          "z": 21,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "2 - Wither Essence"
+        }
+      ]
+    },
+    {
+      "name": "Pedestal",
+      "cores": [
+        -1792508076,
+        1549240174
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Pedestal:0",
+          "x": 31,
+          "y": 70,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Pedestal:1",
+          "x": 32,
+          "y": 68,
+          "z": 29,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance Ladder"
+        },
+        {
+          "id": "skyblocker:Pedestal:2",
+          "x": 32,
+          "y": 62,
+          "z": 24,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "2 - Under Crypt"
+        },
+        {
+          "id": "skyblocker:Pedestal:3",
+          "x": 32,
+          "y": 60,
+          "z": 23,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Pedestal:4",
+          "x": 7,
+          "y": 94,
+          "z": 17,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Pedestal:5",
+          "x": 7,
+          "y": 94,
+          "z": 21,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Pedestal:6",
+          "x": 56,
+          "y": 68,
+          "z": 20,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4/5 - Entrance Ladder"
+        },
+        {
+          "id": "skyblocker:Pedestal:7",
+          "x": 51,
+          "y": 61,
+          "z": 19,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "4 - Item"
+        },
+        {
+          "id": "skyblocker:Pedestal:8",
+          "x": 53,
+          "y": 61,
+          "z": 22,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "5 - Wither Essence"
+        }
+      ]
+    },
+    {
+      "name": "Perch",
+      "cores": [
+        -444976906
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Perch:0",
+          "x": 20,
+          "y": 76,
+          "z": 19,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Perch:1",
+          "x": 15,
+          "y": 74,
+          "z": 1,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Pipes",
+      "cores": [
+        464805832,
+        1942538809,
+        -1208278490,
+        1917735700
+      ],
+      "shape": "1x4",
+      "waypoints": []
+    },
+    {
+      "name": "Pirate",
+      "cores": [
+        884966227,
+        252263088,
+        2061161472
+      ],
+      "shape": "L",
+      "waypoints": []
+    },
+    {
+      "name": "Pit",
+      "cores": [
+        -1477466539,
+        -19869269,
+        419868305,
+        968300381,
+        634229450
+      ],
+      "shape": "1x4",
+      "waypoints": [
+        {
+          "id": "skyblocker:Pit:0",
+          "x": 20,
+          "y": 91,
+          "z": 9,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Pit:1",
+          "x": 113,
+          "y": 92,
+          "z": 28,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Pit:2",
+          "x": 8,
+          "y": 77,
+          "z": 23,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "3/4 - Superboom"
+        },
+        {
+          "id": "skyblocker:Pit:3",
+          "x": 7,
+          "y": 77,
+          "z": 27,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        },
+        {
+          "id": "skyblocker:Pit:4",
+          "x": 3,
+          "y": 76,
+          "z": 26,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "4 - Item"
+        },
+        {
+          "id": "skyblocker:Pit:5",
+          "x": 1,
+          "y": 72,
+          "z": 4,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "5 - Entrance Ladder"
+        },
+        {
+          "id": "skyblocker:Pit:6",
+          "x": 7,
+          "y": 65,
+          "z": 7,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Pressure Plates",
+      "cores": [
+        763731417,
+        -2105744124,
+        2023286596
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Pressure Plates:0",
+          "x": 51,
+          "y": 70,
+          "z": 7,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:1",
+          "x": 58,
+          "y": 69,
+          "z": 7,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:2",
+          "x": 51,
+          "y": 93,
+          "z": 15,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:3",
+          "x": 21,
+          "y": 83,
+          "z": 15,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:4",
+          "x": 59,
+          "y": 94,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:5",
+          "x": 59,
+          "y": 95,
+          "z": 11,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "2 - Stonk"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:6",
+          "x": 51,
+          "y": 94,
+          "z": 7,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "3 - Superboom"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:7",
+          "x": 60,
+          "y": 94,
+          "z": 7,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:8",
+          "x": 6,
+          "y": 80,
+          "z": 23,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "4 - Superboom"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:9",
+          "x": 4,
+          "y": 70,
+          "z": 24,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "4 - Item"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:10",
+          "x": 28,
+          "y": 68,
+          "z": 12,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "5 - Entrance"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:11",
+          "x": 23,
+          "y": 59,
+          "z": 7,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:12",
+          "x": 31,
+          "y": 70,
+          "z": 18,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "6 - Pressure Plate 1"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:13",
+          "x": 18,
+          "y": 70,
+          "z": 14,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "6 - Stonk"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:14",
+          "x": 43,
+          "y": 70,
+          "z": 15,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "6 - Pressure Plate 2"
+        },
+        {
+          "id": "skyblocker:Pressure Plates:15",
+          "x": 20,
+          "y": 70,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "6 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Prison Cell",
+      "cores": [
+        845343581
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Prison Cell:0",
+          "x": 2,
+          "y": 71,
+          "z": 19,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Prison Cell:1",
+          "x": 10,
+          "y": 76,
+          "z": 23,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Purple Flags",
+      "cores": [
+        1500789482,
+        664490773
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Purple Flags:0",
+          "x": 32,
+          "y": 64,
+          "z": 1,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Purple Flags:1",
+          "x": 32,
+          "y": 68,
+          "z": 8,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Purple Flags:2",
+          "x": 32,
+          "y": 67,
+          "z": 7,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Purple Flags:3",
+          "x": 6,
+          "y": 57,
+          "z": 28,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "2 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Purple Flags:4",
+          "x": 20,
+          "y": 50,
+          "z": 25,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "3/4/5 - Superboom"
+        },
+        {
+          "id": "skyblocker:Purple Flags:5",
+          "x": 35,
+          "y": 55,
+          "z": 29,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "3 - Lever"
+        },
+        {
+          "id": "skyblocker:Purple Flags:6",
+          "x": 59,
+          "y": 49,
+          "z": 24,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Purple Flags:7",
+          "x": 27,
+          "y": 49,
+          "z": 28,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "4 - Item"
+        },
+        {
+          "id": "skyblocker:Purple Flags:8",
+          "x": 39,
+          "y": 49,
+          "z": 29,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Quad Lava",
+      "cores": [
+        1865354448
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Quad Lava:0",
+          "x": 5,
+          "y": 70,
+          "z": 25,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Quad Lava:1",
+          "x": 24,
+          "y": 61,
+          "z": 7,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance under Lava"
+        },
+        {
+          "id": "skyblocker:Quad Lava:2",
+          "x": 19,
+          "y": 60,
+          "z": 10,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Quartz Knight",
+      "cores": [
+        667192030,
+        -22728251,
+        -1420471034,
+        -215394360
+      ],
+      "shape": "1x4",
+      "waypoints": [
+        {
+          "id": "skyblocker:Quartz Knight:0",
+          "x": 95,
+          "y": 79,
+          "z": 26,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Quartz Knight:1",
+          "x": 117,
+          "y": 88,
+          "z": 3,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "2 - Superboom"
+        },
+        {
+          "id": "skyblocker:Quartz Knight:2",
+          "x": 111,
+          "y": 88,
+          "z": 2,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Quartz Knight:3",
+          "x": 28,
+          "y": 59,
+          "z": 10,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        },
+        {
+          "id": "skyblocker:Quartz Knight:4",
+          "x": 6,
+          "y": 63,
+          "z": 27,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Quartz Knight:5",
+          "x": 21,
+          "y": 89,
+          "z": 24,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Quartz Knight:6",
+          "x": 18,
+          "y": 90,
+          "z": 24,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "6 - Chest"
+        },
+        {
+          "id": "skyblocker:Quartz Knight:7",
+          "x": 20,
+          "y": 90,
+          "z": 25,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "6 - Stonk"
+        },
+        {
+          "id": "skyblocker:Quartz Knight:8",
+          "x": 61,
+          "y": 86,
+          "z": 2,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "7 - Entrance"
+        },
+        {
+          "id": "skyblocker:Quartz Knight:9",
+          "x": 68,
+          "y": 84,
+          "z": 5,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "7 - Item"
+        },
+        {
+          "id": "skyblocker:Quartz Knight:10",
+          "x": 42,
+          "y": 91,
+          "z": 5,
+          "category": "PRINCE",
+          "source_category": "prince",
+          "name": "Prince"
+        }
+      ]
+    },
+    {
+      "name": "Quiz",
+      "cores": [
+        -1517679865,
+        127714189
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Raccoon",
+      "cores": [
+        -1723880923
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Raccoon:0",
+          "x": 6,
+          "y": 77,
+          "z": 24,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Raccoon:1",
+          "x": 21,
+          "y": 78,
+          "z": 26,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2/3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Raccoon:2",
+          "x": 25,
+          "y": 74,
+          "z": 22,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "2/3 - Superboom"
+        },
+        {
+          "id": "skyblocker:Raccoon:3",
+          "x": 27,
+          "y": 69,
+          "z": 24,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Raccoon:4",
+          "x": 21,
+          "y": 69,
+          "z": 24,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Raccoon:5",
+          "x": 26,
+          "y": 85,
+          "z": 4,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Raccoon:6",
+          "x": 26,
+          "y": 84,
+          "z": 8,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Raccoon:7",
+          "x": 19,
+          "y": 83,
+          "z": 8,
+          "category": "FAIRYSOUL",
+          "source_category": "fairysoul",
+          "name": "Fairy Soul"
+        }
+      ]
+    },
+    {
+      "name": "Rail Track",
+      "cores": [
+        -1362847550
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Rail Track:0",
+          "x": 40,
+          "y": 73,
+          "z": 31,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Rail Track:1",
+          "x": 30,
+          "y": 72,
+          "z": 34,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Rail Track:2",
+          "x": 29,
+          "y": 71,
+          "z": 35,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Rail Track:3",
+          "x": 51,
+          "y": 50,
+          "z": 9,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "2 - Bat"
+        },
+        {
+          "id": "skyblocker:Rail Track:4",
+          "x": 5,
+          "y": 56,
+          "z": 2,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3/4 - Entrance Lava"
+        },
+        {
+          "id": "skyblocker:Rail Track:5",
+          "x": 6,
+          "y": 49,
+          "z": 10,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "3 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Rail Track:6",
+          "x": 3,
+          "y": 49,
+          "z": 10,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "4 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Rail Track:7",
+          "x": 56,
+          "y": 68,
+          "z": 6,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "5 - Superboom"
+        },
+        {
+          "id": "skyblocker:Rail Track:8",
+          "x": 56,
+          "y": 66,
+          "z": 6,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Rail Track:9",
+          "x": 23,
+          "y": 63,
+          "z": 24,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "6 - Entrance"
+        },
+        {
+          "id": "skyblocker:Rail Track:10",
+          "x": 30,
+          "y": 64,
+          "z": 29,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "6 - Chest"
+        },
+        {
+          "id": "skyblocker:Rail Track:11",
+          "x": 39,
+          "y": 71,
+          "z": 45,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "7 - Lever"
+        },
+        {
+          "id": "skyblocker:Rail Track:12",
+          "x": 8,
+          "y": 49,
+          "z": 60,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "7 - Chest"
+        },
+        {
+          "id": "skyblocker:Rail Track:13",
+          "x": 29,
+          "y": 72,
+          "z": 36,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "8/9 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Rail Track:14",
+          "x": 25,
+          "y": 70,
+          "z": 28,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "8 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Rail Track:15",
+          "x": 27,
+          "y": 70,
+          "z": 29,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "9 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Rails",
+      "cores": [
+        -746461328,
+        497837740,
+        -1272603595,
+        -1882412922
+      ],
+      "shape": "2x2",
+      "waypoints": []
+    },
+    {
+      "name": "Rare Carpets",
+      "cores": [
+        1613728006
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Rare Overgrown",
+      "cores": [
+        -1907291752
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Rare Pillars",
+      "cores": [
+        -609209015
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Red Blue",
+      "cores": [
+        794366741,
+        -443330283,
+        -362002608,
+        -608091458
+      ],
+      "shape": "1x3",
+      "waypoints": [
+        {
+          "id": "skyblocker:Red Blue:0",
+          "x": 54,
+          "y": 69,
+          "z": 5,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever"
+        },
+        {
+          "id": "skyblocker:Red Blue:1",
+          "x": 55,
+          "y": 70,
+          "z": 6,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Red Blue:2",
+          "x": 57,
+          "y": 70,
+          "z": 5,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Red Blue:3",
+          "x": 77,
+          "y": 82,
+          "z": 16,
+          "category": "AOTV",
+          "source_category": "aotv",
+          "name": "2 - AOTV"
+        },
+        {
+          "id": "skyblocker:Red Blue:4",
+          "x": 79,
+          "y": 83,
+          "z": 15,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "2 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Red Blue:5",
+          "x": 60,
+          "y": 86,
+          "z": 22,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "3 - Item"
+        },
+        {
+          "id": "skyblocker:Red Blue:6",
+          "x": 42,
+          "y": 91,
+          "z": 29,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Red Blue:7",
+          "x": 39,
+          "y": 90,
+          "z": 26,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Red Blue:8",
+          "x": 56,
+          "y": 84,
+          "z": 7,
+          "category": "PRINCE",
+          "source_category": "prince",
+          "name": "Prince"
+        }
+      ]
+    },
+    {
+      "name": "Red Green",
+      "cores": [
+        -1800029469
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Red Green:0",
+          "x": 5,
+          "y": 70,
+          "z": 10,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1/2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Red Green:1",
+          "x": 1,
+          "y": 61,
+          "z": 15,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Red Green:2",
+          "x": 29,
+          "y": 61,
+          "z": 15,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever"
+        },
+        {
+          "id": "skyblocker:Red Green:3",
+          "x": 29,
+          "y": 75,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Red Green:4",
+          "x": 13,
+          "y": 78,
+          "z": 24,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "3 - Superboom"
+        },
+        {
+          "id": "skyblocker:Red Green:5",
+          "x": 13,
+          "y": 77,
+          "z": 28,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "3 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Redstone Crypt",
+      "cores": [
+        47559182,
+        1446016334,
+        -889320918,
+        -1978791555
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Redstone Key",
+      "cores": [
+        684588480,
+        -1986945620
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Redstone Key:0",
+          "x": 20,
+          "y": 68,
+          "z": 7,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Redstone Key:1",
+          "x": 5,
+          "y": 70,
+          "z": 27,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever behind Crypt"
+        },
+        {
+          "id": "skyblocker:Redstone Key:2",
+          "x": 25,
+          "y": 69,
+          "z": 6,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Redstone Key:3",
+          "x": 10,
+          "y": 70,
+          "z": 26,
+          "category": "REDSTONE_KEY",
+          "source_category": "key",
+          "name": "2 - Redstone Skull (right click)"
+        },
+        {
+          "id": "skyblocker:Redstone Key:4",
+          "x": 19,
+          "y": 66,
+          "z": 7,
+          "category": "REDSTONE_KEY",
+          "source_category": "key",
+          "name": "2 - Redstone Skull (right click)"
+        },
+        {
+          "id": "skyblocker:Redstone Key:5",
+          "x": 27,
+          "y": 69,
+          "z": 7,
+          "category": "REDSTONE_KEY",
+          "source_category": "key",
+          "name": "2 - Place Skull"
+        },
+        {
+          "id": "skyblocker:Redstone Key:6",
+          "x": 19,
+          "y": 67,
+          "z": 23,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Redstone Key:7",
+          "x": 28,
+          "y": 62,
+          "z": 23,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Redstone Warrior",
+      "cores": [
+        217300640,
+        -380862700
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Redstone Warrior:0",
+          "x": 59,
+          "y": 78,
+          "z": 23,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Redstone Warrior:1",
+          "x": 58,
+          "y": 77,
+          "z": 29,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Redstone Warrior:2",
+          "x": 22,
+          "y": 80,
+          "z": 24,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Redstone Warrior:3",
+          "x": 29,
+          "y": 80,
+          "z": 25,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "2 - Stonk"
+        },
+        {
+          "id": "skyblocker:Redstone Warrior:4",
+          "x": 30,
+          "y": 83,
+          "z": 27,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Redstone Warrior:5",
+          "x": 4,
+          "y": 62,
+          "z": 15,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "3 - Lever"
+        },
+        {
+          "id": "skyblocker:Redstone Warrior:6",
+          "x": 26,
+          "y": 59,
+          "z": 15,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3 - Stonk"
+        },
+        {
+          "id": "skyblocker:Redstone Warrior:7",
+          "x": 26,
+          "y": 59,
+          "z": 15,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "3 - Stonk"
+        },
+        {
+          "id": "skyblocker:Redstone Warrior:8",
+          "x": 24,
+          "y": 58,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Ritual",
+      "cores": [
+        -610787478
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Sand Dragon",
+      "cores": [
+        1781758146
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Sand Dragon:0",
+          "x": 4,
+          "y": 79,
+          "z": 23,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Sand Dragon:1",
+          "x": 15,
+          "y": 86,
+          "z": 26,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Sarcophagus",
+      "cores": [
+        -1167774036,
+        -771559429
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Sarcophagus:0",
+          "x": 15,
+          "y": 70,
+          "z": 8,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Sarcophagus:1",
+          "x": 15,
+          "y": 69,
+          "z": 4,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Sarcophagus:2",
+          "x": 15,
+          "y": 70,
+          "z": 8,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Sarcophagus:3",
+          "x": 24,
+          "y": 72,
+          "z": 20,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2/3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Sarcophagus:4",
+          "x": 18,
+          "y": 68,
+          "z": 27,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "2 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Sarcophagus:5",
+          "x": 22,
+          "y": 70,
+          "z": 25,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        }
+      ]
+    },
+    {
+      "name": "Scaffolding",
+      "cores": [
+        -2146618657,
+        -2091078305
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Scaffolding:0",
+          "x": 5,
+          "y": 82,
+          "z": 28,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Scaffolding:1",
+          "x": 18,
+          "y": 81,
+          "z": 8,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Shadow Assassin",
+      "cores": [
+        397211721
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Silver Sword",
+      "cores": [
+        -1899702429
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Skull",
+      "cores": [
+        -1554372511,
+        80464378
+      ],
+      "shape": "1x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Skull:0",
+          "x": 2,
+          "y": 88,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Skull:1",
+          "x": 52,
+          "y": 86,
+          "z": 4,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Skull:2",
+          "x": 52,
+          "y": 91,
+          "z": 7,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Slabs",
+      "cores": [
+        568922940
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Slabs:0",
+          "x": 22,
+          "y": 85,
+          "z": 3,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest (click both sides)"
+        },
+        {
+          "id": "skyblocker:Slabs:1",
+          "x": 23,
+          "y": 85,
+          "z": 3,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest (click both sides)"
+        }
+      ]
+    },
+    {
+      "name": "Slime",
+      "cores": [
+        419670099,
+        136252599,
+        878407749
+      ],
+      "shape": "1x3",
+      "waypoints": [
+        {
+          "id": "skyblocker:Slime:0",
+          "x": 88,
+          "y": 71,
+          "z": 22,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1/2 - Superboom"
+        },
+        {
+          "id": "skyblocker:Slime:1",
+          "x": 74,
+          "y": 86,
+          "z": 15,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "1 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Slime:2",
+          "x": 91,
+          "y": 86,
+          "z": 20,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        },
+        {
+          "id": "skyblocker:Slime:3",
+          "x": 71,
+          "y": 53,
+          "z": 18,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Slime:4",
+          "x": 80,
+          "y": 52,
+          "z": 16,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        },
+        {
+          "id": "skyblocker:Slime:5",
+          "x": 65,
+          "y": 87,
+          "z": 16,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Slime:6",
+          "x": 12,
+          "y": 70,
+          "z": 15,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "5 - Entrance"
+        },
+        {
+          "id": "skyblocker:Slime:7",
+          "x": 20,
+          "y": 59,
+          "z": 12,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "5 - Entrance"
+        },
+        {
+          "id": "skyblocker:Slime:8",
+          "x": 4,
+          "y": 57,
+          "z": 15,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "5 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Sloth",
+      "cores": [
+        -566399217
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Sloth:0",
+          "x": 7,
+          "y": 70,
+          "z": 20,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Sloth:1",
+          "x": 10,
+          "y": 69,
+          "z": 22,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Sloth:2",
+          "x": 9,
+          "y": 69,
+          "z": 22,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Small Stairs",
+      "cores": [
+        -998001944
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Small Stairs:0",
+          "x": 18,
+          "y": 66,
+          "z": 4,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Small Stairs:1",
+          "x": 24,
+          "y": 63,
+          "z": 3,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Small Stairs:2",
+          "x": 3,
+          "y": 82,
+          "z": 13,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "2 - Superboom"
+        },
+        {
+          "id": "skyblocker:Small Stairs:3",
+          "x": 3,
+          "y": 82,
+          "z": 6,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Small Waterfall",
+      "cores": [
+        -1188349447
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Spider",
+      "cores": [
+        -716030238,
+        -1647063650,
+        -40178107
+      ],
+      "shape": "L",
+      "waypoints": [
+        {
+          "id": "skyblocker:Spider:0",
+          "x": 19,
+          "y": 51,
+          "z": 5,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Spider:1",
+          "x": 28,
+          "y": 50,
+          "z": 4,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Spider:2",
+          "x": 7,
+          "y": 48,
+          "z": 40,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Spider:3",
+          "x": 22,
+          "y": 28,
+          "z": 40,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Spider:4",
+          "x": 57,
+          "y": 85,
+          "z": 43,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3/4 - Entrance Vines"
+        },
+        {
+          "id": "skyblocker:Spider:5",
+          "x": 49,
+          "y": 83,
+          "z": 36,
+          "category": "AOTV",
+          "source_category": "aotv",
+          "name": "3/4 - AOTV"
+        },
+        {
+          "id": "skyblocker:Spider:6",
+          "x": 49,
+          "y": 84,
+          "z": 36,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Spider:7",
+          "x": 54,
+          "y": 85,
+          "z": 34,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "4 - Bat"
+        },
+        {
+          "id": "skyblocker:Spider:8",
+          "x": 27,
+          "y": 84,
+          "z": 55,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "5 - Superboom"
+        },
+        {
+          "id": "skyblocker:Spider:9",
+          "x": 10,
+          "y": 83,
+          "z": 56,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Spider:10",
+          "x": 14,
+          "y": 94,
+          "z": 36,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "6/7/8 - Entrance"
+        },
+        {
+          "id": "skyblocker:Spider:11",
+          "x": 15,
+          "y": 92,
+          "z": 31,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "6 - Chest"
+        },
+        {
+          "id": "skyblocker:Spider:12",
+          "x": 20,
+          "y": 97,
+          "z": 31,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "7/8 - Entrance"
+        },
+        {
+          "id": "skyblocker:Spider:13",
+          "x": 26,
+          "y": 92,
+          "z": 34,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "7 - Item"
+        },
+        {
+          "id": "skyblocker:Spider:14",
+          "x": 27,
+          "y": 93,
+          "z": 32,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "8 - Lever"
+        },
+        {
+          "id": "skyblocker:Spider:15",
+          "x": 27,
+          "y": 84,
+          "z": 32,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "8 - Chest"
+        },
+        {
+          "id": "skyblocker:Spider:16",
+          "x": 27,
+          "y": 91,
+          "z": 39,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "9 - Item"
+        }
+      ]
+    },
+    {
+      "name": "Spikes",
+      "cores": [
+        1484939648
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Spikes:0",
+          "x": 16,
+          "y": 91,
+          "z": 11,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Spikes:1",
+          "x": 4,
+          "y": 91,
+          "z": 11,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Spikes:2",
+          "x": 15,
+          "y": 70,
+          "z": 8,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Spikes:3",
+          "x": 4,
+          "y": 52,
+          "z": 7,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2/3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Spikes:4",
+          "x": 2,
+          "y": 54,
+          "z": 8,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "2 - Bat"
+        },
+        {
+          "id": "skyblocker:Spikes:5",
+          "x": 1,
+          "y": 53,
+          "z": 8,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "3 - Wither Essence"
+        }
+      ]
+    },
+    {
+      "name": "Staircase",
+      "cores": [
+        -151940807
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Stairs",
+      "cores": [
+        157642096,
+        1758646790,
+        -265444784,
+        -2033694003
+      ],
+      "shape": "2x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Stairs:0",
+          "x": 39,
+          "y": 91,
+          "z": 44,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Stairs:1",
+          "x": 41,
+          "y": 88,
+          "z": 31,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Stairs:2",
+          "x": 44,
+          "y": 88,
+          "z": 28,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Stairs:3",
+          "x": 8,
+          "y": 70,
+          "z": 9,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Stairs:4",
+          "x": 31,
+          "y": 88,
+          "z": 22,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Stairs:5",
+          "x": 38,
+          "y": 86,
+          "z": 35,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "4 - Item"
+        },
+        {
+          "id": "skyblocker:Stairs:6",
+          "x": 27,
+          "y": 85,
+          "z": 51,
+          "category": "FAIRYSOUL",
+          "source_category": "fairysoul",
+          "name": "Fairy Soul"
+        }
+      ]
+    },
+    {
+      "name": "Steps",
+      "cores": [
+        755816704,
+        -340486787
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Steps:0",
+          "x": 20,
+          "y": 70,
+          "z": 10,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Steps:1",
+          "x": 15,
+          "y": 73,
+          "z": 4,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "1 - Bat"
+        }
+      ]
+    },
+    {
+      "name": "Stone Window",
+      "cores": [
+        -1740718028
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Stone Window:0",
+          "x": 28,
+          "y": 71,
+          "z": 4,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Stone Window:1",
+          "x": 4,
+          "y": 70,
+          "z": 7,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Stone Window:2",
+          "x": 3,
+          "y": 70,
+          "z": 11,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "2 - Bat"
+        },
+        {
+          "id": "skyblocker:Stone Window:3",
+          "x": 26,
+          "y": 78,
+          "z": 9,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "Fairy Soul - Entrance"
+        },
+        {
+          "id": "skyblocker:Stone Window:4",
+          "x": 28,
+          "y": 77,
+          "z": 3,
+          "category": "FAIRYSOUL",
+          "source_category": "fairysoul",
+          "name": "Fairy Soul"
+        }
+      ]
+    },
+    {
+      "name": "Supertall",
+      "cores": [
+        -296996262,
+        1395242314,
+        -1760780706,
+        -1867603567
+      ],
+      "shape": "2x2",
+      "waypoints": [
+        {
+          "id": "skyblocker:Supertall:0",
+          "x": 11,
+          "y": 73,
+          "z": 5,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Supertall:1",
+          "x": 4,
+          "y": 72,
+          "z": 3,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "1 - Bat"
+        },
+        {
+          "id": "skyblocker:Supertall:2",
+          "x": 50,
+          "y": 77,
+          "z": 46,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "2 - Lever"
+        },
+        {
+          "id": "skyblocker:Supertall:3",
+          "x": 58,
+          "y": 92,
+          "z": 55,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Supertall:4",
+          "x": 31,
+          "y": 102,
+          "z": 52,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "2 - Item"
+        },
+        {
+          "id": "skyblocker:Supertall:5",
+          "x": 9,
+          "y": 98,
+          "z": 24,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "3 - Lever"
+        },
+        {
+          "id": "skyblocker:Supertall:6",
+          "x": 47,
+          "y": 112,
+          "z": 18,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Supertall:7",
+          "x": 50,
+          "y": 111,
+          "z": 8,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        },
+        {
+          "id": "skyblocker:Supertall:8",
+          "x": 13,
+          "y": 131,
+          "z": 16,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4/5/6 - Entrance 1 "
+        },
+        {
+          "id": "skyblocker:Supertall:9",
+          "x": 12,
+          "y": 131,
+          "z": 7,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "4/5/6 - Lever"
+        },
+        {
+          "id": "skyblocker:Supertall:10",
+          "x": 56,
+          "y": 113,
+          "z": 16,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4/5/6 - Entrance 2 (after Lever)"
+        },
+        {
+          "id": "skyblocker:Supertall:11",
+          "x": 31,
+          "y": 142,
+          "z": 39,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4/5/6 - Entrance 3"
+        },
+        {
+          "id": "skyblocker:Supertall:12",
+          "x": 36,
+          "y": 142,
+          "z": 51,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Supertall:13",
+          "x": 31,
+          "y": 142,
+          "z": 56,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Supertall:14",
+          "x": 26,
+          "y": 142,
+          "z": 51,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "6 - Chest"
+        },
+        {
+          "id": "skyblocker:Supertall:15",
+          "x": 43,
+          "y": 119,
+          "z": 42,
+          "category": "FAIRYSOUL",
+          "source_category": "fairysoul",
+          "name": "Fairy Soul"
+        },
+        {
+          "id": "skyblocker:Supertall:16",
+          "x": 50,
+          "y": 142,
+          "z": 47,
+          "category": "PRINCE",
+          "source_category": "prince",
+          "name": "Prince"
+        }
+      ]
+    },
+    {
+      "name": "Teleport Maze",
+      "cores": [
+        799715466
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Temple",
+      "cores": [
+        1575914755
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Temple:0",
+          "x": 20,
+          "y": 78,
+          "z": 28,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Temple:1",
+          "x": 7,
+          "y": 65,
+          "z": 27,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Temple:2",
+          "x": 3,
+          "y": 64,
+          "z": 26,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "2 - Bat"
+        },
+        {
+          "id": "skyblocker:Temple:3",
+          "x": 26,
+          "y": 65,
+          "z": 19,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Temple:4",
+          "x": 26,
+          "y": 65,
+          "z": 11,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Temple:5",
+          "x": 16,
+          "y": 54,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Three Floors",
+      "cores": [
+        -1444508608
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Three Weirdos",
+      "cores": [
+        -2056613688
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Tic Tac Toe",
+      "cores": [
+        -738945309,
+        29612250
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Tic Tac Toe:0",
+          "x": 13,
+          "y": 73,
+          "z": 25,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever"
+        },
+        {
+          "id": "skyblocker:Tic Tac Toe:1",
+          "x": 9,
+          "y": 71,
+          "z": 22,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Tic Tac Toe:2",
+          "x": 9,
+          "y": 69,
+          "z": 25,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Tombstone",
+      "cores": [
+        535698739
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Tombstone:0",
+          "x": 26,
+          "y": 78,
+          "z": 13,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Tombstone:1",
+          "x": 27,
+          "y": 76,
+          "z": 16,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "1 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Tombstone:2",
+          "x": 15,
+          "y": 74,
+          "z": 21,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2 - Entrance"
+        },
+        {
+          "id": "skyblocker:Tombstone:3",
+          "x": 15,
+          "y": 70,
+          "z": 26,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Tomioka",
+      "cores": [
+        -1191537425
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Tomioka:0",
+          "x": 12,
+          "y": 71,
+          "z": 5,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "Fairy Soul - Entrance"
+        },
+        {
+          "id": "skyblocker:Tomioka:1",
+          "x": 24,
+          "y": 69,
+          "z": 3,
+          "category": "FAIRYSOUL",
+          "source_category": "fairysoul",
+          "name": "Fairy Soul"
+        }
+      ]
+    },
+    {
+      "name": "Vinny 8 Ball",
+      "cores": [
+        872815555
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Water",
+      "cores": [
+        -333637832
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Water:0",
+          "x": 15,
+          "y": 70,
+          "z": 7,
+          "category": "LEVER",
+          "source_category": "lever",
+          "name": "1 - Lever"
+        },
+        {
+          "id": "skyblocker:Water:1",
+          "x": 2,
+          "y": 69,
+          "z": 5,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Water:2",
+          "x": 2,
+          "y": 70,
+          "z": 8,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Water:3",
+          "x": 10,
+          "y": 70,
+          "z": 26,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "2 - Bat"
+        }
+      ]
+    },
+    {
+      "name": "Water Board",
+      "cores": [
+        379499781,
+        -1229365170,
+        -589525429
+      ],
+      "shape": "1x1",
+      "waypoints": []
+    },
+    {
+      "name": "Waterfall",
+      "cores": [
+        90256084,
+        228212335,
+        -1682661340,
+        520419865
+      ],
+      "shape": "1x4",
+      "waypoints": [
+        {
+          "id": "skyblocker:Waterfall:0",
+          "x": 121,
+          "y": 81,
+          "z": 15,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Waterfall:1",
+          "x": 82,
+          "y": 78,
+          "z": 3,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "2 - Chest"
+        },
+        {
+          "id": "skyblocker:Waterfall:2",
+          "x": 70,
+          "y": 63,
+          "z": 3,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "3 - Bat"
+        },
+        {
+          "id": "skyblocker:Waterfall:3",
+          "x": 46,
+          "y": 83,
+          "z": 25,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Waterfall:4",
+          "x": 42,
+          "y": 82,
+          "z": 21,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        },
+        {
+          "id": "skyblocker:Waterfall:5",
+          "x": 23,
+          "y": 80,
+          "z": 14,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "5 - Entrance"
+        },
+        {
+          "id": "skyblocker:Waterfall:6",
+          "x": 34,
+          "y": 84,
+          "z": 23,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Waterfall:7",
+          "x": 5,
+          "y": 45,
+          "z": 20,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "6 - Entrance"
+        },
+        {
+          "id": "skyblocker:Waterfall:8",
+          "x": 8,
+          "y": 44,
+          "z": 28,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "6 - Item"
+        },
+        {
+          "id": "skyblocker:Waterfall:9",
+          "x": 42,
+          "y": 45,
+          "z": 25,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "7 - Entrance"
+        },
+        {
+          "id": "skyblocker:Waterfall:10",
+          "x": 47,
+          "y": 45,
+          "z": 27,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "7 - Superboom"
+        },
+        {
+          "id": "skyblocker:Waterfall:11",
+          "x": 53,
+          "y": 44,
+          "z": 27,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "7 - Chest"
+        },
+        {
+          "id": "skyblocker:Waterfall:12",
+          "x": 88,
+          "y": 46,
+          "z": 27,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "8 - Bat"
+        },
+        {
+          "id": "skyblocker:Waterfall:13",
+          "x": 106,
+          "y": 40,
+          "z": 3,
+          "category": "PRINCE",
+          "source_category": "prince",
+          "name": "Prince"
+        }
+      ]
+    },
+    {
+      "name": "Well",
+      "cores": [
+        629394370,
+        1261773246,
+        1276013917
+      ],
+      "shape": "L",
+      "waypoints": [
+        {
+          "id": "skyblocker:Well:0",
+          "x": 7,
+          "y": 88,
+          "z": 50,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "1 - Entrance"
+        },
+        {
+          "id": "skyblocker:Well:1",
+          "x": 11,
+          "y": 89,
+          "z": 53,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "1 - Stonk"
+        },
+        {
+          "id": "skyblocker:Well:2",
+          "x": 11,
+          "y": 88,
+          "z": 50,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        },
+        {
+          "id": "skyblocker:Well:3",
+          "x": 5,
+          "y": 90,
+          "z": 56,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "2/3 - Entrance"
+        },
+        {
+          "id": "skyblocker:Well:4",
+          "x": 2,
+          "y": 95,
+          "z": 59,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "2 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Well:5",
+          "x": 7,
+          "y": 95,
+          "z": 56,
+          "category": "ESSENCE",
+          "source_category": "wither",
+          "name": "3 - Wither Essence"
+        },
+        {
+          "id": "skyblocker:Well:6",
+          "x": 54,
+          "y": 92,
+          "z": 34,
+          "category": "ENTRANCE",
+          "source_category": "entrance",
+          "name": "4 - Entrance"
+        },
+        {
+          "id": "skyblocker:Well:7",
+          "x": 58,
+          "y": 91,
+          "z": 36,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "4 - Item"
+        },
+        {
+          "id": "skyblocker:Well:8",
+          "x": 60,
+          "y": 89,
+          "z": 47,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "5 - Chest"
+        },
+        {
+          "id": "skyblocker:Well:9",
+          "x": 15,
+          "y": 57,
+          "z": 16,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "6 - Item"
+        },
+        {
+          "id": "skyblocker:Well:10",
+          "x": 4,
+          "y": 88,
+          "z": 33,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "7 - Superboom"
+        },
+        {
+          "id": "skyblocker:Well:11",
+          "x": 20,
+          "y": 88,
+          "z": 25,
+          "category": "STONK",
+          "source_category": "stonk",
+          "name": "7 - Stonk"
+        },
+        {
+          "id": "skyblocker:Well:12",
+          "x": 18,
+          "y": 91,
+          "z": 25,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "7 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Withermancer",
+      "cores": [
+        902780459,
+        1963543962,
+        1140917779
+      ],
+      "shape": "L",
+      "waypoints": []
+    },
+    {
+      "name": "Wizard",
+      "cores": [
+        -1164862049,
+        222124420,
+        926568393
+      ],
+      "shape": "1x3",
+      "waypoints": [
+        {
+          "id": "skyblocker:Wizard:0",
+          "x": 10,
+          "y": 70,
+          "z": 23,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "1 - Superboom"
+        },
+        {
+          "id": "skyblocker:Wizard:1",
+          "x": 4,
+          "y": 76,
+          "z": 21,
+          "category": "ITEM",
+          "source_category": "item",
+          "name": "1 - Item"
+        },
+        {
+          "id": "skyblocker:Wizard:2",
+          "x": 21,
+          "y": 50,
+          "z": 9,
+          "category": "BAT",
+          "source_category": "bat",
+          "name": "2 - Bat"
+        },
+        {
+          "id": "skyblocker:Wizard:3",
+          "x": 7,
+          "y": 80,
+          "z": 15,
+          "category": "AOTV",
+          "source_category": "aotv",
+          "name": "3 - AOTV"
+        },
+        {
+          "id": "skyblocker:Wizard:4",
+          "x": 6,
+          "y": 92,
+          "z": 20,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "3 - Superboom"
+        },
+        {
+          "id": "skyblocker:Wizard:5",
+          "x": 17,
+          "y": 92,
+          "z": 26,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "3 - Chest"
+        },
+        {
+          "id": "skyblocker:Wizard:6",
+          "x": 74,
+          "y": 82,
+          "z": 24,
+          "category": "SUPERBOOM",
+          "source_category": "superboom",
+          "name": "4 - Superboom"
+        },
+        {
+          "id": "skyblocker:Wizard:7",
+          "x": 90,
+          "y": 89,
+          "z": 24,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "4 - Chest"
+        }
+      ]
+    },
+    {
+      "name": "Zodd",
+      "cores": [
+        -1403940419
+      ],
+      "shape": "1x1",
+      "waypoints": [
+        {
+          "id": "skyblocker:Zodd:0",
+          "x": 7,
+          "y": 70,
+          "z": 3,
+          "category": "CHEST",
+          "source_category": "chest",
+          "name": "1 - Chest"
+        }
+      ]
+    }
+  ]
+}
