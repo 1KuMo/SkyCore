@@ -2,7 +2,9 @@
 """Build SkyCore through Horizon's official native pipeline, never plain cargo build."""
 import argparse
 import pathlib
+import shutil
 import subprocess
+import tempfile
 import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -21,8 +23,21 @@ def main():
     manifest = tomllib.loads((ROOT / "horizon-mod.toml").read_text())
     print("Pinned Horizon:", manifest["native"]["horizon"], flush=True)
     print("Building and selecting a native version for instance:", args.instance, flush=True)
-    subprocess.run([args.launcher, "native-build", str(ROOT), "--instance", args.instance,
-                    "--trust-native-code"], check=True)
+    # Horizon's flat native package deliberately accepts only Cargo/source,
+    # README/license, data/, and assets/. Keep repository documentation and
+    # maintainer tools in Git without asking the launcher to package them.
+    with tempfile.TemporaryDirectory(prefix="skycore-native-") as staging:
+        package = pathlib.Path(staging)
+        for name in ("Cargo.toml", "Cargo.lock", "horizon-mod.toml",
+                     "README.md", "LICENSE"):
+            shutil.copy2(ROOT / name, package / name)
+        for name in ("src", "data"):
+            shutil.copytree(ROOT / name, package / name)
+        sdk = ROOT / ".horizon"
+        if sdk.is_dir():
+            (package / ".horizon").symlink_to(sdk, target_is_directory=True)
+        subprocess.run([args.launcher, "native-build", str(package),
+                        "--instance", args.instance, "--trust-native-code"], check=True)
     print("Build complete. Start the native version printed by the launcher, not the base Nightly.")
 
 
