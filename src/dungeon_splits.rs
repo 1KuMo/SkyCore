@@ -336,6 +336,24 @@ impl Splits {
         self.splits.clear();
     }
 
+    pub(super) fn started_in(&self, level: mod_api::LevelRef) -> bool {
+        self.active_level == Some(level) && self.started.is_some() && self.running
+    }
+
+    pub(super) fn floor_number(&self) -> u8 {
+        self.floor
+            .chars()
+            .last()
+            .and_then(|c| c.to_digit(10))
+            .unwrap_or(0) as u8
+    }
+
+    pub(super) fn in_boss(&self) -> bool {
+        self.splits
+            .iter()
+            .any(|split| matches!(split.step, Step::Entry(_)) && split.completed.is_some())
+    }
+
     pub(super) fn tick(
         &mut self,
         host: &dyn ClientHost,

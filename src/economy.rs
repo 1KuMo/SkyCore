@@ -7,6 +7,19 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+/// Exact allowlist for the native asynchronous *cache* writer, not user state.
+pub fn is_market_cache_file(path: &str) -> bool {
+    matches!(
+        path,
+        "skyblock_core/market_bazaar.json"
+            | "skyblock_core/market_lowest_bins.json"
+            | "skyblock_core/market_items.json"
+            | "skyblock_core/market_catalog.json"
+            | "skyblock_core/market_recipes.json"
+            | "skyblock_core/market_average.json"
+    )
+}
+
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub enabled: bool,
@@ -158,6 +171,7 @@ pub struct Market {
     pub entries: Vec<Entry>,
     pub recipes: Vec<Value>,
     pub revision: u64,
+    pub entries_revision: u64,
     status: [Status; 6],
     catalog: Vec<Entry>,
     variants: Vec<Entry>,
@@ -253,6 +267,7 @@ impl Market {
             .sort_by_cached_key(|e| (e.name.to_lowercase(), e.id.clone()));
         let mut seen = std::collections::HashSet::new();
         self.entries.retain(|entry| seen.insert(entry.id.clone()));
+        self.entries_revision += 1;
         self.revision += 1;
     }
     fn apply(&mut self, source: Source, v: &Value, received: u64) -> Result<(), String> {
@@ -376,9 +391,30 @@ impl Market {
     }
 }
 
+struct Snapshot {
+    value: Value,
+    received: u64,
+    cache: Result<Vec<u8>, String>,
+}
+impl Snapshot {
+    fn prepare(value: Value, received: u64) -> Self {
+        // Serialize on the fetch worker, without cloning the whole JSON tree.
+        let mut document = serde_json::Map::new();
+        document.insert("received".into(), Value::from(received));
+        document.insert("data".into(), value);
+        let mut document = Value::Object(document);
+        let cache = serde_json::to_vec(&document).map_err(|error| error.to_string());
+        let value = document["data"].take();
+        Self {
+            value,
+            received,
+            cache,
+        }
+    }
+}
 struct Reply {
     source: Source,
-    result: Result<Value, String>,
+    result: Result<Snapshot, String>,
 }
 pub struct Economy {
     pub market: Market,
@@ -457,14 +493,15 @@ impl Economy {
             let source = reply.source;
             let index = source.index();
             self.market.status[index].pending = false;
-            let result = reply.result.and_then(|v| {
-                self.market.apply(source, &v, now_ms())?;
+            let result = reply.result.and_then(|snapshot| {
+                self.market
+                    .apply(source, &snapshot.value, snapshot.received)?;
                 if let (Ok(path), Ok(bytes)) = (
                     mod_api::ConfigPath::new(&format!(
                         "skyblock_core/market_{}.json",
                         source.name()
                     )),
-                    serde_json::to_vec(&json!({"received":now_ms(),"data":v})),
+                    snapshot.cache,
                 ) {
                     if let Err(e) = host.data_files().write(&path, &bytes) {
                         eprintln!("skyblock_core market cache: {e:?}");
@@ -524,6 +561,7 @@ impl Economy {
                         .map_err(|e| e.to_string())?;
                     serde_json::from_slice(&bytes).map_err(|e| e.to_string())
                 })();
+                let result = result.map(|value| Snapshot::prepare(value, now_ms()));
                 let _ = tx.send(Reply { source, result });
             });
         }
@@ -813,5 +851,45 @@ mod tests {
         .unwrap();
         assert_eq!(m.sell("LVL_1_LEGENDARY_SPIRIT"), Some(4_000_000.0));
         assert_eq!(m.sell("MUSIC_RUNE_3"), Some(90_000_000.0));
+    }
+    #[test]
+    fn price_refresh_does_not_force_item_browser_reindex() {
+        let mut m = Market::default();
+        let before = m.entries_revision;
+        m.apply(
+            Source::Bazaar,
+            &json!({"products":{"GOLD":{"instantBuyPrice":10.0,"instantSellPrice":9.0}}}),
+            now_ms(),
+        )
+        .unwrap();
+        assert_eq!(m.entries_revision, before);
+        assert!(m.revision > before);
+        m.rebuild_entries();
+        assert_eq!(m.entries_revision, before + 1);
+    }
+    #[test]
+    fn only_disposable_market_snapshots_use_the_async_cache_writer() {
+        for source in Source::ALL {
+            assert!(is_market_cache_file(&format!(
+                "skyblock_core/market_{}.json",
+                source.name()
+            )));
+        }
+        assert!(!is_market_cache_file("skyblock_core/room_debug.log"));
+        assert!(!is_market_cache_file("skyblock_core/settings.json"));
+        assert!(!is_market_cache_file(
+            "skyblock_core/market_bazaar.json.tmp"
+        ));
+        assert!(!is_market_cache_file("other/market_bazaar.json"));
+    }
+    #[test]
+    fn snapshot_serializes_the_cache_on_the_fetch_worker() {
+        let value = json!({"products":{"GOLD":{"instantBuyPrice":10.0}}});
+        let snapshot = Snapshot::prepare(value.clone(), 1234);
+        let cached: Value = serde_json::from_slice(&snapshot.cache.unwrap()).unwrap();
+        assert_eq!(cached["received"], 1234);
+        assert_eq!(cached["data"], value);
+        assert_eq!(snapshot.value, value);
+        assert_eq!(snapshot.received, 1234);
     }
 }

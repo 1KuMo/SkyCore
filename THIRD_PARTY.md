@@ -13,7 +13,8 @@ work or grant rights to Minecraft, Hypixel, or downloaded game assets.
 | [Odin](https://github.com/odtheking/Odin) | Dungeon room, terminal, device and inventory behavior references | BSD-3-Clause; see the upstream [license](https://github.com/odtheking/Odin/blob/main/LICENSE). |
 | [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) | Room, puzzle and waypoint behavior references and selected data | LGPL-3.0-or-later; see the upstream repository and notices. |
 | [Skysoft](https://github.com/1KuMo/Skysoft) | Item List, protection and valuation behavior references | Preserve the license and notices distributed with the referenced release. Skysoft is not bundled as a JAR. |
-| [NoammAddons](https://github.com/Noamm9/NoammAddons) | Puzzle layouts and solver behavior references | Preserve the upstream license and attribution. NoammAddons is not a runtime dependency. |
+| [NoammAddons](https://github.com/Noamm9/NoammAddons) | Puzzle layouts, solver and class-ability behavior references | Preserve the upstream license and attribution. NoammAddons is not a runtime dependency. |
+| [Detexturify](https://modrinth.com/mod/detexturify) | Item model/head restoration behavior and item metadata snapshot | BSD-3-Clause; Detexturify 0.1.5+26.2 by Starred. The data snapshot comes from <https://data.starred.foo/items.json>; see `docs/DETEXTURIFY.md`. |
 | [Stella](https://github.com/skuqre/Stella) | Route/waypoint behavior references | Preserve the upstream LGPL notices. |
 | [networth-calculator](https://github.com/AzureAaron/networth-calculator) | Item valuation concepts and application-value data | Apache-2.0; see the upstream [license](https://github.com/AzureAaron/networth-calculator/blob/master/LICENSE). |
 
@@ -33,6 +34,10 @@ The JSON files under `data/skyblock_core/` are not all original code:
 - `item_variants.json` is generated only from permitted non-Mojang metadata by
   `tools/import_skysoft_catalog.py`; it does not include textures, classes,
   JARs, or Minecraft assets;
+- `detexturify-items.json` is a 2026-12-18 snapshot of
+  <https://data.starred.foo/items.json> (5,012 entries): SkyBlock item IDs,
+  restored model IDs and optional head profile properties. It contains no
+  Mojang assets and is not account data;
 - `skysoft_protection.json` and `slot_bindings.json` in this repository are
   neutral defaults, not a user's profile or protected-item list.
 

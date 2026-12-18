@@ -18,15 +18,16 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | --- | --- |
 | Dungeon navigation | Received-map HUD, room detection, secret waypoints, door and starred-mob highlights |
 | Dungeon puzzles | Blaze, Three Weirdos, Quiz, Boulder, Creeper Beams, Ice Fill, Water Board, Tic-Tac-Toe and teleport-maze helpers |
-| F7/M7 terminals | Starts With, Select All Colors, Numbers, Panes, Rubix and Melody |
+| Dungeon assistance | Blood Camp markers and timer, Mage Beam particle restoration, manual class-ability trigger |
+| F7/M7 terminals | Starts With, Select All Colors, Numbers, Panes, Rubix and Melody, with an optional Odin-style GUI |
 | F7/M7 devices | Simon Says, Arrow Align and Arrows Device / I4 |
 | Run information | Dungeon splits, boss phases, selected alerts and cooldowns |
 | Inventory | Local Item List with search, Info / Recipes / Uses, favorites, slot protection and bindings |
 | Spirit Leap | Class-based menu with manual keyboard/mouse selection |
 | Economy | Dungeon-chest and Croesus profit, Lowest BIN / estimated item value, selectable Bazaar price lines |
-| Visual filtering | Configurable particles, falling-block models and other visual clutter |
+| Visual filtering | Configurable particles, fire overlay, falling-block models, Detexturify item models and other visual clutter |
 
-These are ports/adaptations of selected behaviors, **not complete replacements for every feature of the original mods**. In particular, terminal hints use the normal server slots, not Odin's custom GUI. Sources and credits: [THIRD_PARTY.md](THIRD_PARTY.md).
+These are ports/adaptations of selected behaviors, **not complete replacements for every feature of the original mods**. Terminal hints work on the real server slots; an optional Odin-style GUI and scale override are visual only, and a click is sent only for an explicit manual gesture. Sources and credits: [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Compatibility
 
@@ -121,6 +122,8 @@ Common default controls:
 | Item List visibility | Numpad decimal |
 | Local detail viewer | `Esc` returns without clicking the server menu |
 | Inventory | `L` slot lock / `O` slot-binding interaction |
+| Class ability | `V` sends one manual class-ability request during an active dungeon run |
+| Terminal click | Drop or hotbar key while hovering a suggested slot; one manual click per press |
 
 Key behavior is context-sensitive. Item List editing consumes typing before inventory shortcuts. Public defaults contain **no protected item UUIDs or preconfigured personal slot bindings**.
 
@@ -131,7 +134,7 @@ Key behavior is context-sensitive. Item List editing consumes typing before inve
 - A missing or ambiguous observation should result in no suggestion, not an invented answer. Device sequence hints may remain unavailable if you join halfway through a phase.
 - Market prices need public HTTPS services. No API key is required. Failed refreshes preserve cached data; estimates can be stale or explicitly partial. They are not financial guarantees.
 - Legacy attributes/prestige and some upgrade valuation cases are not fully covered. A unit-test pass is not equivalent to a successful Hypixel run.
-- No historical graphs, auction purchasing, custom Odin terminal UI, or Java-mod compatibility layer is included.
+- No historical graphs, auction purchasing, automatic terminal clicking, or Java-mod compatibility layer is included. The optional Odin-style terminal GUI and class-ability trigger remain manual and visual-first.
 
 ## Development
 

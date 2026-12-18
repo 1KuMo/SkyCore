@@ -260,8 +260,8 @@ impl Browser {
             })
     }
     fn update(&mut self, m: &Market) {
-        if self.revision != m.revision || self.search_revision != self.query {
-            if self.revision != m.revision {
+        if self.revision != m.entries_revision || self.search_revision != self.query {
+            if self.revision != m.entries_revision {
                 if self.selected.is_some() {
                     self.selected = self
                         .selected_id
@@ -274,7 +274,7 @@ impl Browser {
                 self.page = 0;
             }
             self.results = search(&m.entries, &self.query, &self.favorites);
-            self.revision = m.revision;
+            self.revision = m.entries_revision;
             self.search_revision = self.query.clone();
         }
     }

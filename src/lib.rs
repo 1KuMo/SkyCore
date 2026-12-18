@@ -2,17 +2,40 @@
 //! Rust adaptations and modifications for SkyCore; upstream attribution,
 //! source versions and data exceptions are documented in THIRD_PARTY.md.
 mod bindings;
+mod blood_camp;
+pub use blood_camp::{
+    active as blood_camp_active, head_kind as blood_head_kind, moved as observe_blood_movement,
+    ping as blood_server_ping, retain as retain_blood_entities,
+    take_title as take_blood_camp_title,
+};
 mod chest_profit;
+mod class_ability;
+pub use class_ability::take as take_class_ability;
+mod detexturify;
 mod devices;
+pub use detexturify::{
+    head_texture as detexturify_head_texture, model_from_json as detexturify_model,
+};
+static HIDE_BLOCK_PARTICLES: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(true);
+pub fn hide_block_particles() -> bool {
+    HIDE_BLOCK_PARTICLES.load(Ordering::Relaxed)
+}
 mod dungeon_splits;
 mod economy;
+pub use economy::is_market_cache_file;
 mod inventory;
 mod item_browser;
 mod leap;
 mod map_style;
+pub use devices::{observe_active_device_name, take_device_completion_title};
+pub use terminals::claim_manual_terminal_clone;
+pub use terminals::gui_scale_override as terminal_gui_scale_override;
 mod protection;
 mod terminals;
 mod valuation;
+#[cfg(test)]
+mod visual_filters_tests;
 pub use devices::{device_block_position, observe_device_block, observe_device_frames};
 pub use protection::WorldDropDecision;
 
@@ -256,6 +279,9 @@ const SHORTCUTS: &[(&str, &str, &str)] = &[
 
 #[derive(Clone, Debug)]
 struct Filters {
+    block_break: bool,
+    crop_drop: bool,
+    block_drop: bool,
     explosion: bool,
     lightning: bool,
     falling_blocks: bool,
@@ -266,6 +292,9 @@ struct Filters {
 impl Default for Filters {
     fn default() -> Self {
         Self {
+            block_break: true,
+            crop_drop: true,
+            block_drop: true,
             explosion: true,
             lightning: true,
             falling_blocks: true,
@@ -344,6 +373,7 @@ impl Default for DungeonMapStyle {
 
 #[derive(Clone, Debug)]
 struct Config {
+    blood_camp: blood_camp::Settings,
     terminals: terminals::Settings,
     devices: devices::Settings,
     economy: economy::Settings,
@@ -351,6 +381,7 @@ struct Config {
     leap_scale: f32,
     item_protection: bool,
     slot_bindings: bool,
+    class_ability: bool,
     filters: Filters,
     waypoints: WaypointConfig,
     star_mobs: bool,
@@ -387,12 +418,14 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             terminals: terminals::Settings::default(),
+            blood_camp: blood_camp::Settings::default(),
             devices: devices::Settings::default(),
             economy: economy::Settings::default(),
             leap_menu: true,
             leap_scale: 1.0,
             item_protection: true,
             slot_bindings: true,
+            class_ability: true,
             filters: Filters::default(),
             waypoints: WaypointConfig::default(),
             star_mobs: false,
@@ -991,6 +1024,18 @@ impl Default for State {
 }
 
 impl State {
+    fn terminal_active(&self, host: &dyn ClientHost) -> bool {
+        self.zone.lock().unwrap().in_catacombs
+            && self.config.get().is_none_or(|c| c.terminal_solvers)
+            && host.screen_menu().is_some()
+            && host.screen_title().is_some_and(|t| {
+                terminal_kind(&clean_zone_text(&t)).is_some_and(|kind| {
+                    kind != TerminalKind::Melody
+                        || self.config.get().is_none_or(|c| c.terminals.melody)
+                })
+            })
+    }
+
     fn leap_active(&self, host: &dyn ClientHost) -> bool {
         self.zone.lock().unwrap().in_catacombs
             && self.config.get().is_none_or(|c| c.leap_menu)
@@ -1109,6 +1154,9 @@ fn load_config(host: &dyn ClientHost) -> Config {
         return config;
     };
     config.economy = economy::Settings::load(&value["economy"]);
+    config.blood_camp = blood_camp::Settings::load(&value["blood_camp"]);
+    config.class_ability = value["class_ability"]["enabled"].as_bool().unwrap_or(true);
+    detexturify::configure(&value["detexturify"]);
     config.terminals = terminals::Settings::load(&value["terminals"]);
     config.devices = devices::Settings::load(&value["devices"]);
     if let Some(o) = value
@@ -1159,6 +1207,9 @@ fn load_config(host: &dyn ClientHost) -> Config {
         .and_then(serde_json::Value::as_object)
     {
         config.filters.explosion = bool_field(o, "explosion_particles", true);
+        config.filters.block_break = bool_field(o, "block_break_particles", true);
+        config.filters.crop_drop = bool_field(o, "crop_drop_particles", true);
+        config.filters.block_drop = bool_field(o, "block_drop_particles", true);
         config.filters.lightning = bool_field(o, "lightning", true);
         config.filters.falling_blocks = bool_field(o, "falling_blocks", true);
         config.filters.xp = bool_field(o, "xp_orbs", true);
@@ -1255,6 +1306,7 @@ fn load_config(host: &dyn ClientHost) -> Config {
             config.core_aliases.insert(hash, room.to_owned());
         }
     }
+    HIDE_BLOCK_PARTICLES.store(config.filters.block_break, Ordering::Relaxed);
     config
 }
 
@@ -4066,11 +4118,61 @@ fn parse_aabb(value: &serde_json::Value) -> Option<Aabb> {
 }
 
 fn particle_matches(name: &str, filters: &Filters) -> bool {
-    (filters.explosion && (name.contains("explode") || name.contains("explosion")))
+    (filters.block_break
+        && matches!(
+            name,
+            "minecraft:block"
+                | "minecraft:block_crumble"
+                | "minecraft:block_dust"
+                | "block"
+                | "block_crumble"
+                | "block_dust"
+        ))
+        || (filters.explosion && (name.contains("explode") || name.contains("explosion")))
         || (filters.lightning && name.contains("lightning"))
         || (filters.falling_blocks && name.contains("falling_dust"))
         || (filters.xp && (name.contains("experience") || name.contains("xp")))
-        || (filters.fire && (name.contains("flame") || name.contains("fire")))
+        || (filters.fire
+            && matches!(
+                name,
+                "minecraft:flame"
+                    | "minecraft:small_flame"
+                    | "minecraft:soul_fire_flame"
+                    | "flame"
+                    | "small_flame"
+                    | "soul_fire_flame"
+            ))
+}
+
+fn drop_particle_matches(name: &str, sprites: &[String], filters: &Filters) -> bool {
+    if !matches!(name, "minecraft:item" | "item") {
+        return false;
+    }
+    sprites.iter().any(|sprite| {
+        (filters.block_drop
+            && (sprite.starts_with("minecraft:block/") || sprite.starts_with("block/")))
+            || (filters.crop_drop
+                && matches!(
+                    sprite
+                        .strip_prefix("minecraft:")
+                        .unwrap_or(sprite)
+                        .strip_prefix("item/")
+                        .unwrap_or(""),
+                    "wheat"
+                        | "wheat_seeds"
+                        | "carrot"
+                        | "potato"
+                        | "poisonous_potato"
+                        | "beetroot"
+                        | "beetroot_seeds"
+                        | "melon_slice"
+                        | "melon_seeds"
+                        | "pumpkin_seeds"
+                        | "nether_wart"
+                        | "cocoa_beans"
+                        | "sugar_cane"
+                ))
+    })
 }
 
 fn glow_kind(kind: &str, name: Option<&str>, config: &Config) -> Option<u32> {
@@ -5847,7 +5949,7 @@ mod odin_clay_tests {
                 .iter()
                 .map(|(slot, _, label)| (*slot, label.as_deref()))
                 .collect::<Vec<_>>(),
-            vec![(22, Some("-1")), (31, Some("+1"))]
+            vec![(22, Some("-1")), (31, Some("1"))]
         );
         assert_eq!(rubix_delta(0, 3), 2);
         assert_eq!(rubix_delta(0, 2), -2);
@@ -7676,7 +7778,46 @@ fn vanilla_key_matches(host: &dyn ClientHost, mapping: &str, key: &str) -> bool 
 
 #[mod_api::horizon_mod]
 impl Hooks for State {
+    fn input_key(&self, host: &mut dyn ClientHost, event: &mut mod_api::InputKeyEvent<'_>) {
+        if event.action != mod_api::KeyAction::Press || !host.playing() {
+            return;
+        }
+        let config = self.config.get_or_init(|| load_config(host));
+        if !config.class_ability
+            || !self.in_skyblock.load(Ordering::Relaxed)
+            || !self.zone.lock().unwrap().in_catacombs
+        {
+            return;
+        }
+        if let Some((key, modifiers)) = host.mod_key(MOD_ID, "class_ability")
+            && event.key == key
+            && event.modifiers == modifiers.bits
+            && let Some(level) = host.local_player().and_then(|p| p.level(host))
+            && self.dungeon_splits.lock().unwrap().started_in(level)
+        {
+            class_ability::request(level);
+        }
+    }
+
+    fn extract_block_screen_effect(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut mod_api::ExtractBlockScreenEffectEvent,
+    ) -> Flow {
+        if self.config.get_or_init(|| load_config(host)).filters.fire
+            && event.effect == mod_api::BlockScreenEffect::Fire
+        {
+            event.cancelled = true;
+            return Flow::Cancel;
+        }
+        Flow::Continue
+    }
+
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+        registrar.register_key_mapping(
+            mod_api::KeyRegistration::new("class_ability", "key.keyboard.v")
+                .label("key.skyblock_core.class_ability"),
+        );
         registrar.register_key_mapping(
             mod_api::KeyRegistration::new("toggle_waypoints", "key.keyboard.u")
                 .label("key.skyblock_core.toggle_waypoints"),
@@ -7703,6 +7844,19 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenRenderPreEvent<'_>,
     ) -> Flow {
+        if self.terminal_active(host) {
+            let config = self.config.get_or_init(|| load_config(host));
+            if config.terminals.custom_gui {
+                self.terminals.lock().unwrap().render(
+                    host,
+                    event.draw,
+                    event.screen,
+                    &config.terminals,
+                );
+                return Flow::Cancel;
+            }
+            return Flow::Continue;
+        }
         self.inventory.lock().unwrap().set_panel(event.screen.rect);
         if self.in_skyblock.load(Ordering::Relaxed) && self.item_browser.lock().unwrap().viewer() {
             let economy = self.economy.lock().unwrap();
@@ -7789,6 +7943,30 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenKeyPressedPreEvent<'_>,
     ) -> Flow {
+        if self.terminal_active(host) {
+            if event.key == "key.keyboard.escape"
+                || vanilla_key_matches(host, "key.inventory", event.key)
+            {
+                return Flow::Continue;
+            }
+            let override_key = vanilla_key_matches(host, "key.drop", event.key)
+                || host.all_keybinds().iter().any(|b| {
+                    b.owner.is_empty() && b.id.starts_with("key.hotbar.") && b.key == event.key
+                });
+            if override_key && !event.repeat {
+                let config = self.config.get_or_init(|| load_config(host));
+                let mut solver = self.terminals.lock().unwrap();
+                if let Some(slot) = solver.hovered(event.screen.mouse) {
+                    solver.click(
+                        host,
+                        slot,
+                        if event.modifiers & 2 != 0 { 1 } else { 0 },
+                        &config.terminals,
+                    );
+                }
+            }
+            return Flow::Cancel;
+        }
         if self.leap_active(host) {
             if let Some(index) = event
                 .key
@@ -7892,6 +8070,11 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>,
     ) -> Flow {
+        if self.terminal_active(host) {
+            // Let the writable container input hook handle this same press,
+            // without a one-tick delay or falling through to vanilla clicks.
+            return Flow::Continue;
+        }
         self.inventory.lock().unwrap().set_panel(event.screen.rect);
         if self.in_skyblock.load(Ordering::Relaxed)
             && !self.leap_active(host)
@@ -7993,9 +8176,12 @@ impl Hooks for State {
 
     fn screen_mouse_button_released_pre(
         &self,
-        _: &dyn ClientHost,
+        host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseButtonReleasedPreEvent<'_>,
     ) -> Flow {
+        if self.terminal_active(host) {
+            return Flow::Continue;
+        }
         if self.item_browser.lock().unwrap().release(event.button) {
             Flow::Cancel
         } else {
@@ -8093,6 +8279,9 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenRenderPostEvent<'_>,
     ) {
+        if self.terminal_active(host) {
+            return;
+        }
         if self.in_skyblock.load(Ordering::Relaxed) && !self.leap_active(host) {
             let config = self.config.get_or_init(|| load_config(host));
             self.inventory.lock().unwrap().render(
@@ -8130,15 +8319,29 @@ impl Hooks for State {
         {
             return;
         }
-        self.terminals.lock().unwrap().render(
-            host,
-            event.draw,
-            event.screen,
-            &self.config.get_or_init(|| load_config(host)).terminals,
-        );
+        self.terminals.lock().unwrap().close();
+    }
+
+    fn screen_render_foreground(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut mod_api::ScreenRenderForegroundEvent<'_>,
+    ) {
+        if self.terminal_active(host) {
+            let config = self.config.get_or_init(|| load_config(host));
+            if !config.terminals.custom_gui {
+                self.terminals.lock().unwrap().render(
+                    host,
+                    event.draw,
+                    event.screen,
+                    &config.terminals,
+                );
+            }
+        }
     }
 
     fn screen_closing(&self, _: &dyn ClientHost, _: &mut mod_api::ScreenClosingEvent<'_>) {
+        terminals::set_gui_scale(false, &terminals::Settings::default());
         self.terminals.lock().unwrap().close();
         *self.price_tooltip.lock().unwrap() = None;
         self.item_browser.lock().unwrap().close();
@@ -8159,6 +8362,11 @@ impl Hooks for State {
                 .draw
                 .text("SkyblockCore: hors donjon", [8.0, 3.0], 0xff55ff55, true);
             return;
+        }
+        {
+            let config = self.config.get_or_init(|| load_config(host));
+            let floor = self.dungeon_splits.lock().unwrap().floor_number();
+            blood_camp::hud(host, event.draw, &config.blood_camp, floor);
         }
         if self
             .config
@@ -8284,6 +8492,9 @@ impl Hooks for State {
         let line = clean_zone_text(&event.message.plain());
         if !event.overlay && self.zone.lock().unwrap().in_catacombs {
             self.devices.lock().unwrap().chat(&line);
+            if self.config.get().is_none_or(|c| c.devices.arrows) {
+                self.devices.lock().unwrap().completion_chat(host, &line);
+            }
         }
         if self.zone.lock().unwrap().in_catacombs && !event.overlay {
             let local = client_local_name(host).unwrap_or_default();
@@ -8295,6 +8506,9 @@ impl Hooks for State {
             self.zone.lock().unwrap().in_catacombs,
             Instant::now(),
         );
+        if !event.overlay {
+            blood_camp::chat(&line);
+        }
         if event.overlay
             && let Some(room) = self.projection.lock().unwrap().as_ref()
         {
@@ -8481,6 +8695,21 @@ impl Hooks for State {
         host: &mut dyn ClientHost,
         event: &mut mod_api::ContainerMouseInputPreEvent,
     ) -> Flow {
+        if self.terminal_active(host) {
+            let config = self.config.get_or_init(|| load_config(host));
+            if let mod_api::ContainerMouseInput::Button {
+                button,
+                pressed: true,
+            } = event.input
+            {
+                let mut solver = self.terminals.lock().unwrap();
+                if let Some(slot) = solver.hovered(host.cursor()) {
+                    solver.click(host, slot, button, &config.terminals);
+                    solver.flush(host);
+                }
+            }
+            return Flow::Cancel;
+        }
         if self.in_skyblock.load(Ordering::Relaxed) && self.item_browser.lock().unwrap().viewer() {
             return Flow::Cancel;
         }
@@ -8525,6 +8754,26 @@ impl Hooks for State {
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        {
+            let config = self.config.get_or_init(|| load_config(host));
+            let clear = self.zone.lock().unwrap().in_catacombs
+                && !self.dungeon_splits.lock().unwrap().in_boss();
+            blood_camp::scope(
+                host.local_player().and_then(|p| p.level(host)),
+                clear,
+                &config.blood_camp,
+            );
+            for message in blood_camp::messages() {
+                let _ = host.chat_line(Text::literal(format!("[Odin] {message}")));
+            }
+        }
+        terminals::set_gui_scale(
+            self.terminal_active(host),
+            &self.config.get_or_init(|| load_config(host)).terminals,
+        );
+        if self.terminal_active(host) {
+            self.terminals.lock().unwrap().flush(host);
+        }
         self.inventory.lock().unwrap().flush_messages(host);
         let pending = self.leap_pending.lock().unwrap().take();
         if let Some((menu, index)) = pending {
@@ -8585,6 +8834,10 @@ impl Hooks for State {
             .lock()
             .unwrap()
             .tick(host, in_catacombs, &config.devices);
+        self.devices
+            .lock()
+            .unwrap()
+            .flush_notification(host, &config.devices);
         self.economy
             .lock()
             .unwrap()
@@ -9112,10 +9365,23 @@ impl Hooks for State {
         _context: &dyn mod_api::LoopContext,
         event: &mut ClientParticleAddedEvent<'_>,
     ) -> Flow {
-        let matches = mod_api::__private::particle_name(event.options.ty)
-            .is_some_and(|name| particle_matches(name, &Filters::default()));
-        event.cancelled = matches;
-        Flow::Continue
+        let filters = self.config.get().map(|config| &config.filters);
+        let defaults = Filters::default();
+        let filters = filters.unwrap_or(&defaults);
+        let matches = mod_api::__private::particle_name(event.options.ty).is_some_and(|name| {
+            particle_matches(name, filters)
+                || drop_particle_matches(
+                    name,
+                    event.options.item.as_deref().unwrap_or(&[]),
+                    filters,
+                )
+        });
+        if matches {
+            event.cancelled = true;
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
     }
 
     fn entity_outline(&self, host: &dyn ClientHost, event: &mut EntityOutlineEvent<'_>) {
@@ -9222,6 +9488,7 @@ impl Hooks for State {
         let mut lines = Vec::new();
         let mut quads = Vec::new();
         if in_catacombs {
+            blood_camp::render(host, event, &mut lines, &mut quads);
             self.devices.lock().unwrap().render(
                 host,
                 event,

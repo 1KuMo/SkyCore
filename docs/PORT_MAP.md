@@ -1,5 +1,233 @@
 # Port map
 
+## Freezes périodiques du cache marché — 19 décembre
+
+Mesure sur la partie en cours, sans toucher au jeu : le thread principal écrit
+exactement **684 032 octets toutes les ~20 s** (`market_bazaar.json`), puis
+133 120 + 77 824 octets toutes les 120 s (`market_average`, `market_lowest_bins`).
+Un échantillonnage de `/proc/<pid>/task/<tid>` a capté un blocage **D de 508 ms**
+sur le thread de rendu, commençant exactement avec l'écriture de 684 032 octets.
+La cause est `Host::data_files().write` : sérialisation JSON, contrôle de quota,
+écriture et `sync_all`/fsync sur le thread du jeu.
+
+Correctif :
+
+- `src/mixins/market_cache_writer.rs` intercepte uniquement `write` pour les six
+  caches jetables `skyblock_core/market_*.json` du mod (`bazaar`, `lowest_bins`,
+  `items`, `catalog`, `recipes`, `average`). Le fichier est copié dans une file
+  bornée (8) et écrit par le thread `skycore-cache` via le même
+  `write_for_with_quota` du moteur : mêmes quotas, verrou de stockage, contrôle
+  de propriété et renommage atomique. Si le thread ne démarre pas, repli
+  synchrone ; file pleine = cache perdu, jamais de blocage de frame.
+- `economy.rs` sérialise déjà le document de cache sur le thread réseau
+  (`Snapshot::prepare`) au lieu du thread de jeu.
+- Les réglages utilisateur, records de splits, bindings et `room_debug.log`
+  restent synchrones : seuls les snapshots de marché sont différés.
+- `item_browser` se réindexe sur `entries_revision` (catalogue/variantes) et
+  plus sur chaque variation de prix ; les prix restent lus en direct.
+
+Validation : **128 tests Rust** (`price_refresh_does_not_force_item_browser_reindex`,
+`only_disposable_market_snapshots_use_the_async_cache_writer`,
+`snapshot_serializes_the_cache_on_the_fetch_worker`), formatage et
+`git diff --check`. Build natif isolé **`native-7ec3f5b-a7afcba090b0`** compilé
+et sélectionné ; le test de survie terminal reste indépendant.
+
+## Blood Camp Odin, Mage Beam et capacité Noamm — 19 décembre
+
+Références relues dans les JARs installés : Odin **0.3.6**, Noamm
+**1.3.7-26.2-legit**. Configuration testée :
+Blood Camp Odin activé (Noamm désactivé), capacité Noamm normale sur **V**
+(`key=86`), ultime non bindé.
+
+- `src/blood_camp.rs` reprend les 9 textures de Watcher et 23 textures de
+  têtes de mobs autorisées. Le mixin de mouvement lit les **cibles reçues**,
+  avant interpolation, uniquement pour une armor stand autorisée à ≤20 blocs
+  d'un zombie portant une tête de Watcher.
+- Horloge fidèle au `ConnectionMixin` Odin : **50 ms par paquet Ping non nul**,
+  pas un compteur de frames. Première vague 16,1 blocs / 3 900 ms ; suivantes
+  11,9 blocs / 1 900 ms ; offset +40 ms, prédiction liée au ping, boîtes
+  rouges/vertes puis aqua, ligne, compte à rebours. Pas de division par zéro
+  sur plusieurs mouvements dans le même tick.
+- Move HUD personnel `(256,176)`, échelle 2 ; annonces locales, titre
+  **Kill Mobs** après 400 pings. Le compteur Watcher utilise `(8 + étage)`
+  et son progrès reçu. Ce compteur est placé à droite de la barre native,
+  plutôt que de réécrire son titre comme Java. Le lissage de la boîte de
+  position utilise les dernières observations réseau, pas un objet Java.
+  Nettoyage à la sortie du clear, changement de monde, retrait des stands.
+  Aucun clic, visée, attaque ou message de groupe automatique.
+- Mage Beam : son vrai type est **`minecraft:firework`**. L'ancien filtre
+  `name.contains("fire")` le supprimait. Filtrage désormais explicite des
+  seules flammes : le rayon blanc d'origine est visible, sans inventer de
+  particules au clic ni modifier les attaques.
+- `src/class_ability.rs` : un appui physique **V** en partie de donjon démarrée
+  envoie le même `PlayerAction DROP_ALL_ITEMS` que
+  `Noamm PlayerUtils.useDungeonClassAbility(false)` : action **4**, position
+  zéro, direction **DOWN**. Pas l'ultime (action 5). Le chemin de drop/prédiction
+  client n'est **jamais** appelé : protection et inventaire inchangés.
+  Pas de répétition OS, pas dans les menus/spectateur ; requête à usage unique,
+  même époque de monde, expiration 250 ms. Raccourci reconfigurable dans
+  Contrôles ; option `class_ability.enabled`. Réglages visuels dans `blood_camp`.
+
+Validation : **125 tests Rust**, formatage et diff check ; build natif isolé
+**`native-7ec3f5b-40c2c6e1ced8`**. Essai distant survie
+`tools/test_terminal_survival.py --dungeon-helpers` :
+`<temp>/terminal-survival.u3yqo27i`.
+Deux appuis distincts → deux seuls paquets action 4 ; auto-repeat ignoré,
+inventaire client identique, menu sans requête différée ; 20 firework créés
+et zéro flame. Captures vérifiées : `blood-helper.png` (boîtes/ligne/temps)
+et `blood-kill-title.png`. Le proxy **intercepte** les intentions de capacité
+pour ne pas les exécuter comme de vrais drops sur le serveur vanilla de test.
+Le test de clic de terminal survie reste passant. Aucun pilotage de la partie
+Hypixel personnelle.
+
+## Detexturify, packs et visibilité — 18 décembre
+
+- `src/detexturify.rs` + mixin `resolve_item_uncached_into` restaurent les
+  modèles visuels `hypixel_skyblock:*` connus : 5 012 entrées du référentiel
+  Detexturify, états katanas/dagues/quiver, profils de têtes absents.
+  La copie de rendu conserve les composants du véritable inventaire et les
+  règles CIT des packs locaux. Le chemin non mis en cache est important :
+  le GUI ne passe pas par `resolve_item_in_hand`.
+- Les modèles inconnus gardent le pack serveur comme secours ; pas de faux
+  accusés de téléchargement, ni de suppression des packs d'autres serveurs.
+  La suppression du téléchargement/cache, les shaders et le style de tooltip
+  complet du mod Java ne sont pas portés (voir `docs/DETEXTURIFY.md`).
+- `extract_block_screen_effect` annule uniquement l'overlay Fire ; les dégâts,
+  la durée du feu et la physique ne changent pas.
+- Masquage des fragments locaux de casse/frappe (deux mixins, car ce chemin
+  pousse directement les particules) et des particules block/item de cultures
+  et de blocs reçues du serveur. Aucun objet ramassable n'est supprimé.
+  Les critiques et les autres particules d'items restent visibles.
+  Les particules d'un même sprite ne portent pas leur motif : manger une
+  carotte peut donc aussi masquer les miettes de carotte.
+- `tools/import_resourcepacks.py` a copié **25 packs** Java, octet pour octet,
+  dans `~/.local/share/horizon/instances/skyblock/resourcepacks/`, sans écraser
+  de fichier ni changer `options.txt`. Les formats dépendant d'un mod Java
+  (notamment Catharsis) ne deviennent pas magiquement pris en charge.
+- Pack local supplémentaire **SkyBlock Core - Lava to Water.zip** : sprites
+  eau du pack Java sélectionné, animation/alpha conservés, teintés en bleu car
+  la lave n'a pas le tint de biome de l'eau. Aucune modification du bloc, des
+  dégâts, de la lumière ou de la physique. À activer au-dessus des autres packs
+  dans le menu Packs de ressources ; la sélection personnelle n'a pas été changée.
+- Réglages : `detexturify.enabled`, `keep_custom`, `replacements` et
+  `render_filters.{fire_overlay,block_break_particles,crop_drop_particles,block_drop_particles}`.
+  `true` signifie masquer pour les filtres. Rebuild puis redémarrage du jeu
+  nécessaires pour charger le nouveau code.
+
+Validation : **120 tests Rust**, test Python d'import (archives/images réelles,
+idempotence, conservation des originaux/options, refus d'écrasement),
+`tools/test_geometry.sh`. Build natif isolé :
+**`native-7ec3f5b-0afda7ca925f`**.
+Test survie distant `--visuals` réussi sous
+`<temp>/terminal-survival.p50f24f3` :
+Hyperion Hypixel identique pixel par pixel à l'épée de fer vanilla ;
+20 particules de critique visibles, zéro block/item de récolte créé ;
+clic Numbers réel conservé (`slot=11`, `button=2`, `kind=3`).
+La partie Hypixel active n'a pas été pilotée ni interrompue.
+Essai supplémentaire avec le pack généré chargé :
+`<temp>/terminal-survival.9wfhlbyr` ; lave affichée bleue avec texture
+d'eau, puis joueur réellement en feu (`Fire=161` ticks d'après le serveur),
+capture `burning-no-overlay.png` sans overlay. Le test de lave et tous les
+tests précédents passent dans ce même essai. Les processus isolés sont arrêtés.
+
+## Correctif clics de terminaux en survie — 18 décembre
+
+Retour Hypixel : rendu correct, clics sans effet. Cause identifiée dans le SDK
+épinglé : `native_menu_refs::client_click_ops` refuse `MenuClick::Clone` lorsque
+`creative == false`, avant toute prédiction ou émission. Odin utilise pourtant
+ce bouton milieu / CLONE pour les terminaux en survie. Les essais précédents
+en créatif ne couvraient pas ce refus.
+
+- `src/mixins/terminal_survival_click.rs` conserve le clic Odin en passant par
+  les validations existantes du menu et du slot. Seule la classification
+  creative-only du wrapper est levée ; le mode réel du joueur et la prédiction
+  survie restent inchangés.
+- Permission thread-local à usage unique, pour **un slot précis**, active
+  uniquement pendant la soumission d'un geste manuel validé par le solver.
+  Aucun clone général en survie, aucune modification du moteur de référence,
+  aucun changement au clic droit Rubix ou aux autres fonctions d'inventaire.
+- Un refus de `menu.click` est désormais journalisé et annule la prédiction
+  visuelle restante au lieu d'être ignoré. Aucun retry automatique.
+- Test de régression de la permission : mauvais slot, consommation unique,
+  absence hors du geste et nettoyage même sur panic.
+- `tools/test_terminal_survival.py` permet de vérifier le paquet réel depuis
+  un client **survie**, serveur et compositeur headless isolés. Il copie le monde
+  de fixture fourni, ne lit aucun compte et ne touche pas à la session active.
+  Arguments : `--build <build-natif> --resources <ressources-préparées>
+  --world <monde-de-fixture>`.
+
+Validation : **116 tests** Rust, `tools/test_geometry.sh`, formatage et
+`git diff --check` réussis. Build natif isolé du correctif :
+**`native-7ec3f5b-17f2704f8703`**.
+Essai distant survie réussi sous `<temp>/terminal-survival.dnks5gir` :
+clic Numbers valide reçu par le proxy avec `slot=11`, `button=2`,
+`input=3 (CLONE)` ; clic hors ordre bloqué ; aucun clic automatique.
+L'instance Hypixel de l'utilisateur n'a pas été pilotée ni arrêtée.
+Même test sur l'ancien build `43a21f1e705f` : zéro paquet pour le clic valide,
+reproduisant le bug (`<temp>/terminal-survival.fp_45jks`).
+Tous les processus des nouveaux essais ont été arrêtés.
+
+## Fidélité visuelle des terminaux/devices Odin — 17 décembre
+
+Nouvel audit direct du JAR **Odin 0.3.6 installé**, y compris les callbacks
+`TerminalSolver$1..7`, `SimonSays$1..6`, `ArrowAlign$1..3`,
+`ArrowsDevice$1..5`, `termGUI/{TermGui,CustomTermGuiKt,MelodyGui}` et
+`RenderUtilsKt`. Le fichier utilisateur actuel active Terminal Solver avec
+**Render type = ODIN**, et non CUSTOM_GUI. Cette section remplace le périmètre
+visuel limité documenté le 16 décembre ci-dessous.
+
+- Mode **ODIN** par défaut : fond `#1A1A1A`, objets du terminal masqués,
+  solutions pleines de 16×16, textes blancs centrés ; plus de contours génériques.
+  Inventaire et cadre vanilla restent présents comme dans ce mode d'Odin.
+- Mode **CUSTOM_GUI** disponible dans `terminals.render_type` : grilles exactes
+  2×5 Numbers, 3×5 Panes, 3×3 Rubix, 4×7 Select, 3×7 Starts With,
+  5×7 Melody ; slots 24 px, gap 2, padding 2, centrage et arrondi 5,
+  scale 2 / Melody 1.5. Pas de titre ou d'icône ajouté.
+- `src/mixins/terminal_{scale,batch_scale}.rs` applique temporairement l'échelle
+  normale 3 aux métriques GUI et au batch rendu. Aucun changement de
+  `options.txt`, des préférences sauvegardées ou du moteur de référence.
+  Le remplacement direct de `Settings.gui_scale_inputs` a été refusé par le
+  prébuild ; les helpers ciblent uniquement les wrappers de la crate jeu.
+- Clics **uniquement manuels** : même conversion Odin en bouton milieu/CLONE,
+  sauf clic droit Rubix en PICKUP droit ; protection initiale 500 ms ;
+  Numbers accepte uniquement le prochain, Rubix seulement le bon sens,
+  Melody les boutons 16/25/34 même hors alignement.
+  La souris passe par le hook conteneur mutable sans délai ajouté ;
+  les touches reçues par un hook écran en lecture seule mettent le geste en file
+  pour le prochain tick client mutable ; aucune boucle de résolution/réémission.
+- Prédiction strictement visuelle, sans écriture de stack : retire les solutions
+  cliquées, prédit les rotations Rubix, réconcilie les confirmations serveur
+  (une transition par clic répété), abandonne une prédiction après 600 ms.
+- Numbers reproduit aussi les labels des solutions au-delà des quatre cases
+  vertes ; Rubix n'ajoute plus de signe `+` absent d'Odin et utilise l'ordre
+  orange/yellow/green/blue/red pour les égalités ; Melody n'invente plus `CLICK`.
+- Simon : suggestions visibles dès les signaux observés, sans attendre la
+  réapparition des boutons ; FILLED_OUTLINE de référence, alpha 127 au contour,
+  moitié de cet alpha au remplissage, inflation 0.00005, contour 3 px.
+- I4 : remplissage cyan/magenta alpha 127, **sans contour**, sans restriction
+  de distance supplémentaire au rendu. Arrow Align : textes sans test de
+  profondeur, comme le `drawText(..., false)` de référence.
+- Complétion I4 : message du joueur local ou métadonnée serveur `Active`,
+  bornés à P3 et à la boîte de salle Odin [20,100,30] → [89,151,51].
+  Reset des marques, message local `Sharp shooter device complete (Chat/Entity)`,
+  préfixe Odin de référence, titre vert **Device Complete** via le HUD natif
+  (0/20/5 ticks) et son UI `note_block.pling` volume/pitch 1. Une seule alerte,
+  aucun message de groupe ni paquet de jeu. Observer passif
+  `src/mixins/device_active_name.rs` ; aucun scan heuristique du nom affiché.
+
+Validation locale : **115 tests**, `tools/test_geometry.sh`, formatage et
+`git diff --check` réussis. Build officiel isolé :
+**`native-7ec3f5b-43a21f1e705f`**.
+Capture avec client distant, serveur/proxy et compositeur headless isolés :
+fond sombre, objets masqués, quatre verts et labels visibles en mode ODIN.
+Le proxy confirme **zéro clic/action joueur sans entrée manuelle**.
+Capture : `<isolated-cache>/inventory-e2e.soqcchcy/odin-order.png`.
+La comparaison pixel à pixel avec un client Java Odin n'est pas encore faite :
+ne pas présenter ce port comme visuellement indiscernable avant cette comparaison.
+Les annonces automatiques de groupe et points de visée optionnels (désactivés
+dans les réglages de référence) ne sont pas ajoutés par ce lot. Les trois aides devices restent
+passives ; aucun clic, visée ou tir automatique.
+
 ## Terminaux et devices Odin — 16 décembre
 
 Référence : JAR installé `Odin-0.3.6.jar`, classes `TerminalTypes`,
@@ -78,14 +306,14 @@ Arrow Align reconnue avec **5** clics restants sur chaque frame ; disparition
 des labels à la fin de P3. Proxy : **aucun paquet de clic de menu ou d'action
 joueur émis par les solvers**. Captures `terminal-order.png`,
 `device-{simon,simon-ack,arrows,align,phase-exit}.png` sous
-`<local test capture directory>`.
+`<temp>/inventory-e2e.pum_mtxn/`.
 Validation sur Hypixel encore nécessaire.
 
 `cargo fmt`, `cargo test` (**109 tests réussis**), `bash tools/test_geometry.sh`
 et `git diff --check` : OK. Aucun commit ni écriture dans l'instance Prism.
 Les captures vérifient le premier build de ce lot ; le dernier correctif de
 confirmation prédite est couvert par un test de régression dédié.
-Build natif officiel final isolé : **`<native build ID>`**.
+Build natif officiel final isolé : **`native-7ec3f5b-4ec1cef16537`**.
 Reconstruire dans le launcher personnel avant de jouer ; le build isolé
 n'y est pas installé.
 
@@ -93,7 +321,7 @@ n'y est pas installé.
 
 ### Audit de la configuration réelle
 
-Instance lue : Prism `<private instance>`, Skyblocker
+Instance lue : Prism `SkyBlock Enhanced (Hypixel)`, Skyblocker
 `6.12.0-beta.2+26.2`, Skysoft `0.1.33`.
 
 - Skyblocker `dungeons.dungeonChestProfit` : calcul et Croesus activés,
@@ -198,7 +426,7 @@ Validation Hypixel utilisateur encore nécessaire.
 
 - `cargo fmt`, `cargo test` : **99 tests réussis**, aucun échec.
 - `bash tools/test_geometry.sh` et `git diff --check` : OK.
-- Build natif officiel isolé : **`<native build ID>`**.
+- Build natif officiel isolé : **`native-7ec3f5b-c9b52981e6a7`**.
   Non installé dans le launcher personnel ; reconstruire avant de jouer.
 - Client distant hors écran avec serveur/proxy local : recherche Hyperion,
   fiche avec Lowest BIN et Est. Item Value, recette et navigation locale ;
@@ -206,7 +434,7 @@ Validation Hypixel utilisateur encore nécessaire.
   Tooltips d'une arme améliorée et d'un stack Bazaar observés.
   Coffres Croesus synthétiques : prix par coffre, meilleur en vert, tooltip
   profit ; menu Bedrock Chest : profit total au-dessus du conteneur.
-  Captures sous `<local test capture directory>`.
+  Captures sous `<temp>/inventory-e2e.pum_mtxn/`.
   Les captures précèdent les derniers ajustements couleur/alias ; ceux-ci
   sont validés par tests et compilation native, pas par connexion Hypixel.
 - Aucun commit ni modification de l'instance Prism.
@@ -238,7 +466,7 @@ précédents ne validaient pas ces chemins d'intégration.
   protections de conteneur et les liaisons existantes restent inchangées.
 
 Validation **du vrai prébuild officiel**, client distant offscreen et serveur
-local isolés sous `<local test capture directory>`, pas seulement des mocks :
+local isolés sous `<temp>/inventory-e2e.unwvchdi`, pas seulement des mocks :
 
 1. Tab reçu : local Mage, Healer vivant et Tank mort ; capture `leap.png`
    examinée : overlay personnalisé, quatre boutons fixes, Healer en 3,
@@ -253,11 +481,11 @@ local isolés sous `<local test capture directory>`, pas seulement des mocks :
    épée conservée. Objet non protégé : drop vanilla encore fonctionnel.
 
 Résultats assertions : `results.json` et capture `leap-final.png` dans ce
-dossier isolé ; pilote de test `<local regression driver>`.
+dossier isolé ; pilote de test `<temp>/inventory-regression.py`.
 Client, serveur, proxy et compositor de test arrêtés après les essais.
-Build officiel : **`<native build ID>`**, uniquement installé dans le
+Build officiel : **`native-7ec3f5b-233b26458a77`**, uniquement installé dans le
 launcher isolé. 84 tests Rust, géométrie, fmt et diff-check passent.
-L'instance locale doit être recompilée avant de retester sur Hypixel.
+L'instance personnelle doit être recompilée avant de retester sur Hypixel.
 
 Références installées réellement décompilées : Skyblocker 6.12.0-beta.2
 (`LeapOverlay`, `DungeonPlayerManager`, `DungeonClass`) et Skysoft 0.1.33
@@ -337,8 +565,8 @@ persistance préservant les champs inconnus. Validation visuelle Hypixel à fair
 
 Validation finale : 83 tests Rust réussis, `tools/test_geometry.sh`,
 `cargo fmt --check` et `git diff --check` propres. Build officiel
-`<native build ID>` compilé et sélectionné **uniquement** dans
-`<isolated test checkout>`, pas dans l'instance locale.
+`native-7ec3f5b-df44f40686e7` compilé et sélectionné **uniquement** dans
+`<temp>/skyblock-inventory._ui5bmec`, pas dans l'instance personnelle.
 Le prébuild officiel expose `Objective.display_name` comme JSON : le mixin
 lit donc `objective.display_text().plain()`, compatible avec ce prébuild et
 le SDK local. Aucun lancement du jeu, moteur modifié ou commit dans cette passe.
@@ -386,14 +614,14 @@ des quatre rotations (dont la position utilisateur négative), cartes
 manquantes/inconnues, hors plateau, tour adverse/fin, boîte verte.
 
 Essai client/serveur officiel isolé sous
-`<isolated split-test checkout>` : colonne/core et pivot de la salle
+`<temp>/skyblock-splits.uzlie1xw` : colonne/core et pivot de la salle
 utilisateur reproduits, vraies cartes NBT envoyées par le serveur local.
 Après X au coin : `board=[88,0,0,0,0,0,0,0,0]`,
 `best_moves=[[-50,71,-58]]`, `Suggested` ; capture
 `ttt-center-highlight.png` confirme la boîte centrale verte.
 Après O au centre : aucune suggestion pendant le tour adverse.
 Ces tests synthétiques ne sont pas une validation Hypixel utilisateur.
-Build natif final isolé : `<native build ID>` (71 tests,
+Build natif final isolé : `native-7ec3f5b-8f4554e5f657` (71 tests,
 oracle 2 097 plateaux, `cargo fmt --check` et `git diff --check` propres),
 incluant le diagnostic U natif `tic_tac_toe_native`. Validation Hypixel
 utilisateur encore nécessaire.
@@ -412,7 +640,7 @@ aboutit à l'un des trois cores Ice Fill connus. Aucun changement de
 signature pour les autres salles, ni du calcul ou de la géométrie du chemin.
 Régression basée sur la colonne complète du U : hash brut, hash normalisé,
 signature d'origine et absence d'effet sur une autre colonne vérifiés.
-67 tests et build officiel isolé réussis : `<native build ID>`.
+67 tests et build officiel isolé réussis : `native-7ec3f5b-82995be08a24`.
 Confirmation en jeu encore nécessaire ; rien installé dans le client actif.
 
 Le rendu Ice Fill utilise désormais uniquement une ligne rouge opaque
@@ -422,8 +650,8 @@ leurs coordonnées et les autres solveurs sont inchangés.
 Test de géométrie dédié : quatre segments exactement sur trois paliers,
 couleur/largeur/positions et absence de liaison inter-palier vérifiées.
 66 tests, `tools/test_geometry.sh`, formatage, `git diff --check` et
-build officiel isolé réussis : `<native build ID>`.
-Le build n'est pas installé automatiquement dans l'instance locale.
+build officiel isolé réussis : `native-7ec3f5b-b5fcad9cf63f`.
+Le build n'est pas installé automatiquement dans l'instance personnelle.
 
 ## Validation utilisateur et port des splits — 16 décembre
 
@@ -437,7 +665,7 @@ validée pour ce lot de travail.
 Nouveaux fichiers : `src/dungeon_splits.rs` et
 `src/mixins/splits_sidebar.rs`. Référence réextraite du JAR installé
 `skyblocker-6.12.0-beta.2+26.2.jar`, décompilation CFR 0.152 sous
-`<isolated Java comparison checkout>/` :
+`<temp>/splits-java/` :
 `DungeonSplitsWidget`, `ElementBasedWidget`, `TableElement`,
 `PlainTextElement`, `SkyBlockColors`.
 
@@ -481,7 +709,7 @@ Tests déterministes : messages exacts des 14 étages, rejeu F7 complet,
 M7/Wither King, doublons, actionbar, hors-donjon, échec et reset,
 records par segment/différences positif-négatif et géométrie MINIMAL.
 Essai client/serveur `7ec3f5b` en environnement isolé
-`<isolated split-test checkout>` : étage réellement lu dans la
+`<temp>/skyblock-splits.uzlie1xw` : étage réellement lu dans la
 sidebar, démarrage Mort, Blood Open/Clear et fin F7 affichés et persistés ;
 M7 reste `running=true` après Necron avec Wither King encadré.
 La défaite Wither King a ensuite été rejouée : `running=false`,
@@ -496,13 +724,13 @@ le mod. Ce scénario synthétique ne constitue pas un run Hypixel réel.
 Validation finale de ce lot : 65 tests (`cargo test` et
 `tools/test_geometry.sh`), `cargo fmt`, `git diff --check` et compilation
 contre le prébuild officiel réussis. Build :
-`<native build ID>`, créé/sélectionné **uniquement dans le
+`native-7ec3f5b-2bf853725d7b`, créé/sélectionné **uniquement dans le
 launcher isolé de test** ; pas déployé automatiquement dans l'instance
 personnelle. Pour installer puis éviter le retour accidentel à la nightly :
 
 ```sh
-horizon-launcher native-build <SkyCore checkout> --instance skyblock --trust-native-code
-horizon-launcher play --instance skyblock --version <native build ID>
+<horizon-launcher> native-build <repo> --instance skyblock --trust-native-code
+<horizon-launcher> play --instance skyblock --version native-7ec3f5b-2bf853725d7b
 ```
 
 ## État vérifié le 16 décembre — carte et animation des portes
@@ -513,9 +741,9 @@ et sur les chauves-souris des portes.
 ### Cause racine de la carte absente
 
 La source **officielle** de `7ec3f5b`, récupérée depuis GitHub et conservée
-dans `<local reference fixture>`, fait passer
+dans `<temp>/native_level_refs-official.rs`, fait passer
 `level_map_data` par `native_world_data_allowed`, qui refuse le client.
-La source du SDK dans un dossier local avait été modifiée auparavant
+La source du SDK dans le dossier personnel avait été modifiée auparavant
 pour accepter une lecture client, sans changer le prébuild. Ne pas prendre
 cette copie modifiée pour le comportement du binaire officiel.
 Le désassemblage du `libhorizon_mod_host.so` officiel confirme le garde.
@@ -540,9 +768,9 @@ Le cache est limité à 64 cartes et invalidé par le handle du niveau
 Références : JAR installé `skyblocker-6.12.0-beta.2+26.2.jar`,
 `DungeonMap`, `DungeonMapTexture`, `DungeonMapLabels`, `DungeonMapUtils`,
 `DungeonPlayerManager`, `DungeonClass` et `GuiHelper`.
-Sources décompilées sous `<local decompilation output>/`.
+Sources décompilées sous `<temp>/skyblocker-map-decompiled/`.
 
-- Config réellement lue : `<private Prism instance>/minecraft/config/skyblocker.json`.
+- Config réellement lue : `SkyBlock Enhanced (Hypixel)/minecraft/config/skyblocker.json`.
   Position `(2,2)`, échelle `1.4`, 128×128 pixels, contour gris
   `0xffa0a0a0` d'un pixel à l'intérieur, sans fond opaque ni flou.
 - Les sprites et la pose vanilla des décorations sont conservés.
@@ -573,7 +801,7 @@ Sources décompilées sous `<local decompilation output>/`.
   valeurs embarquées ; auparavant le fichier resource masquait ces overrides.
 
 **Tests réellement exécutés :** client/serveur `7ec3f5b` isolés dans
-`<local map fixture>`, rendu Vulkan offscreen dans un
+`<temp>/skyblock-map-build.8ca5fg_r`, rendu Vulkan offscreen dans un
 compositeur Wayland headless séparé. Aucun compte Microsoft/Hypixel utilisé,
 aucune fenêtre ni saisie sur l'écran utilisateur.
 
@@ -588,7 +816,7 @@ avec un client Java Skyblocker. La parité totale ne doit pas être annoncée.
 
 JARs installés : Odin `0.3.6`, NoammAddons `1.3.7-26.2-legit`.
 Décompilation des classes réelles, dont `RenderOptimizer$1`, sous
-`<local decompilation output>/`.
+`<temp>/door-reference-decompiled/`.
 Odin retire localement les entités `FALLING_BLOCK` à leur ajout ;
 Noamm filtre aussi ce type. Aucun des deux ne justifie le masquage
 des bats supposé précédemment.
@@ -612,8 +840,8 @@ nécessaire.
 Les nouveaux builds sont **isolés et non déployés** dans l'instance réelle,
 conformément à la règle de ne pas écrire dans les données personnelles
 d'Horizon. Le dernier build de test avant les ultimes tests/docs était
-`<native build ID>`. Le build final de cette passe est
-`<native build ID>`, avec 59 tests réussis, `cargo test`,
+`native-7ec3f5b-8b2161268760`. Le build final de cette passe est
+`native-7ec3f5b-0a956a0be001`, avec 59 tests réussis, `cargo test`,
 `tools/test_geometry.sh`, `cargo fmt` et `git diff --check` validés.
 L'instance réelle reste sur l'ancien build.
 
@@ -628,10 +856,10 @@ reste prioritaire.
 This file records the bytecode-backed source of truth used before changing
 `src/lib.rs`.  Readable CFR output is in:
 
-- `<local decompilation output>/`
-- `<local decompilation output>/`
+- `<temp>/decomp/skyblocker/`
+- `<temp>/decomp/odin/`
 
-The decompiler used was CFR 0.152 (`<local CFR installation>`).  The original
+The decompiler used was CFR 0.152 (`<temp>/cfr.jar`).  The original
 JARs remain outside this repository.
 
 ## Room tile coordinates and pivot
@@ -779,13 +1007,13 @@ tracked independently. Without an opening announcement (or a new explicit
 key status), the mod cannot prove a key was consumed from the documented
 client hooks alone. La consommation des clés Wither/Blood à l'ouverture des
 portes (`dcfcb8c`) est validée en jeu sur le build
-`<native build ID>`.
+`native-7ec3f5b-cb6a7332bf10`.
 
 ## Solveurs de puzzles
 
 ### Première fournée — validée en jeu
 
-Sur le build `<native build ID>` (base `dcfcb8c`), les éléments
+Sur le build `native-7ec3f5b-cb6a7332bf10` (base `dcfcb8c`), les éléments
 suivants ont été confirmés en jeu :
 
 - consommation des clés Wither/Blood à l'ouverture d'une porte (`dcfcb8c`) ;
@@ -795,9 +1023,9 @@ suivants ont été confirmés en jeu :
 
 | Fonctionnalité | Source de référence | Équivalent Rust | Écart Horizon assumé |
 |---|---|---|---|
-| Blaze | Odin `BlazeSolver.getBlaze` / `onRenderWorld` | `blaze_stands`, `blaze_max_health`, `sort_blazes`, rendu dans `render_level_stage` | Le libellé ArmorStand est validé contre la forme Odin `^\[Lv+\d+] \ue07c Blaze [\d,]+/([\d,]+)❤$` sans dépendance regex. La valeur de tri est le HP maximal après `/`, tri décroissant pour `Lower Blaze` et croissant pour `Higher Blaze`. Le scan d'entités n'est fait qu'une fois par image et le rendu n'est plus soumis à `projection_complete` ; il exige seulement la salle `Lower/Higher Blaze` et des tuiles projetées. Validé en jeu sur `<native build ID>`. |
+| Blaze | Odin `BlazeSolver.getBlaze` / `onRenderWorld` | `blaze_stands`, `blaze_max_health`, `sort_blazes`, rendu dans `render_level_stage` | Le libellé ArmorStand est validé contre la forme Odin `^\[Lv+\d+] \ue07c Blaze [\d,]+/([\d,]+)❤$` sans dépendance regex. La valeur de tri est le HP maximal après `/`, tri décroissant pour `Lower Blaze` et croissant pour `Higher Blaze`. Le scan d'entités n'est fait qu'une fois par image et le rendu n'est plus soumis à `projection_complete` ; il exige seulement la salle `Lower/Higher Blaze` et des tuiles projetées. Validé en jeu sur `native-7ec3f5b-cb6a7332bf10`. |
 | Three Weirdos | Odin `WeirdosSolver` et `PuzzleSolvers` | `parse_npc_message`, `classify_weirdo_message`, `weirdo_chest_position`, `record_weirdo_clue`, `handle_weirdo_npc_message`, `invalidate_weirdos_scope` | Les deux listes Odin `solutions`/`wrong` sont reproduites avec la même sémantique de période finale `.?`. Le message `[NPC] nom: texte` est nettoyé des codes couleur. L'ArmorStand porte le nom exact du PNJ ; son unicité et un bloc coffre lisible à la position calculée sont exigés. La position du coffre reproduit `getRelativeCoords(...).offset(1,0,0)` puis `getRealCoords(...)` via la rotation de `RoomProjection`. |
-| Rendu et état Three Weirdos | Odin `WeirdosSolver.onRenderWorld` | `WeirdosState` / `SolverStatus` et boîtes dans `render_level_stage` | Distinction explicite `Unknown` / `InsufficientEvidence` / `Suggested` ; une contradiction rend l'état `InsufficientEvidence` de façon persistante jusqu'au changement de salle/zone. L'état est invalidé sur changement de salle/zone, sortie des Catacombes ou désactivation de `room_analysis`. Le rendu vert (coffre correct) / rouge (coffres erronés) est indépendant du retour anticipé sur `projection.is_none()` et n'est affiché que si la salle `Three Weirdos` est confirmée. Aucune interaction, automatisation ou résolution serveur n'est ajoutée. Validé en jeu sur `<native build ID>`. |
+| Rendu et état Three Weirdos | Odin `WeirdosSolver.onRenderWorld` | `WeirdosState` / `SolverStatus` et boîtes dans `render_level_stage` | Distinction explicite `Unknown` / `InsufficientEvidence` / `Suggested` ; une contradiction rend l'état `InsufficientEvidence` de façon persistante jusqu'au changement de salle/zone. L'état est invalidé sur changement de salle/zone, sortie des Catacombes ou désactivation de `room_analysis`. Le rendu vert (coffre correct) / rouge (coffres erronés) est indépendant du retour anticipé sur `projection.is_none()` et n'est affiché que si la salle `Three Weirdos` est confirmée. Aucune interaction, automatisation ou résolution serveur n'est ajoutée. Validé en jeu sur `native-7ec3f5b-cb6a7332bf10`. |
 
 ### Deuxième fournée — validée partiellement
 
@@ -895,7 +1123,7 @@ sa salle ; il ne prétend pas restituer la carte Hypixel. Un nouvel essai
 en donjon avec une place libre dans l'inventaire et une pression sur `U`
 permettra de distinguer carte non ramassée, ID erroné et données non reçues.
 `cargo fmt`, 50 tests, `tools/test_geometry.sh`, `git diff --check` et
-`native-build` officiel passent ; build `<native build ID>`
+`native-build` officiel passent ; build `native-7ec3f5b-ed673449b7e1`
 sélectionné, rendu non encore observé en jeu.
 
 **Nouveau dump `U` à 00:03:36 et 00:03:42 :** l'inventaire contient
@@ -913,7 +1141,7 @@ réception / le stockage côté Horizon. Ne pas inventer les pixels manquants ;
 le plan local reste le fallback visuellement explicite.
 Après correction Quiz et ajout du compteur de paquets : `cargo fmt`,
 51 tests, `tools/test_geometry.sh`, `git diff --check` et compilation
-contre le prébuild officiel réussis ; `<native build ID>`
+contre le prébuild officiel réussis ; `native-7ec3f5b-a3482966b608`
 sélectionné. Nouveau test en jeu nécessaire pour les deux fonctionnalités.
 
 **Dumps `U` du 16 décembre 00:09:25–00:09:26 :** `inventory_stacks=Some(31)`,
@@ -949,10 +1177,10 @@ Le dump peut aussi fonctionner via le joueur si le handle « overworld »
 est absent. Aucun pixel, paquet ou état de monde n'est modifié.
 
 Compilation officielle vérifiée en environnement isolé sous
-`<local map fixture>` :
-`<native build ID>`. Les 52 tests, `tools/test_geometry.sh`,
+`<temp>/skyblock-map-build.8ca5fg_r` :
+`native-7ec3f5b-3c88bea3fb00`. Les 52 tests, `tools/test_geometry.sh`,
 `cargo fmt` et `git diff --check` passent.
-L'instance réelle reste inchangée sur `<native build ID>` ;
+L'instance réelle reste inchangée sur `native-7ec3f5b-3984bef65ea4` ;
 le nouveau build n'est **pas déployé** dans les données personnelles.
 Validation en donjon toujours nécessaire, notamment pour la carte et
 le masquage local de l'animation des portes. Les autres features restent
@@ -984,8 +1212,8 @@ chauves-souris secrètes loin des portes restent visibles.
 
 Vérifications de ce correctif : `cargo fmt`, `cargo test` (50 tests),
 `tools/test_geometry.sh`, `git diff --check` et
-`horizon-launcher native-build ... --instance skyblock
---trust-native-code` réussis ; build `<native build ID>`
+`<horizon-launcher> native-build ... --instance skyblock
+--trust-native-code` réussis ; build `native-7ec3f5b-82e2c5bc7a19`
 sélectionné. Aucun résultat visuel de ce **nouveau** build n'est encore
 observé en jeu, notamment le rendu de la vraie carte et la séquence
 Water Board après le démarrage de l'eau.
@@ -1007,7 +1235,7 @@ Water Board après le démarrage de l'eau.
   persiste.
 - Vérification de cette suite : `cargo fmt`, 47 tests, `tools/test_geometry.sh`,
   `git diff --check` et compilation via le launcher **officiel**
-  (`<native build ID>`, sélectionné pour `skyblock`) ; aucune
+  (`native-7ec3f5b-872e0b67bb93`, sélectionné pour `skyblock`) ; aucune
   observation visuelle de ce build en donjon n'est disponible ici. L'ordre des
   leviers, la détection des blocs aux coordonnées corrigées et les trois
   chemins Ice Fill doivent encore être vérifiés en jeu. Garder
@@ -1050,21 +1278,21 @@ Water Board après le démarrage de l'eau.
   `InsufficientEvidence` car l'id des cartes des ItemFrames n'est pas exposé.
   Le moteur et son prébuild n'ont pas été modifiés.
 - `cargo fmt`, 44 tests, `tools/test_geometry.sh`, `git diff --check` et
-  `native-build` officiel passent (`<native build ID>`).
+  `native-build` officiel passent (`native-7ec3f5b-24a6442006ba`).
   Cette compilation sélectionne un build, **ne prouve pas** son exécution
   ni le résultat visuel en jeu. Le dernier `run-records/*/launch.json`
-  consulté pointe encore vers `<native build ID>` (les deux
+  consulté pointe encore vers `native-7ec3f5b-209dc6df7f2f` (les deux
   précédents vers `nightly-2026-12-13-7ec3f5b`), pas vers ce nouveau build.
   `docs/NEXT_ROADMAP.md` est conservé.
 
 - Diagnostic après le retour « aucune fonctionnalité visible » : le lancement
-  22:44 utilisait bien `<native build ID>`, la liste des mods
+  22:44 utilisait bien `native-7ec3f5b-11daac2117d6`, la liste des mods
   indiquait `mod.skyblock_core:true`, et le chat enregistrait l'entrée en
   Catacombs ; aucune erreur de chargement explicite n'apparaît dans les logs.
   Un témoin HUD « SkyblockCore: hors donjon/Catacombs » (même hors donjon)
   et une ligne unique `skyblock_core: client_tick_post active` au premier tick
   sont maintenant intégrés au build de diagnostic
-  `<native build ID>`. Ils permettront de départager un hook
+  `native-7ec3f5b-209dc6df7f2f`. Ils permettront de départager un hook
   inactif d'une reconnaissance de zone erronée au prochain lancement. Ce
   build n'est **pas encore confirmé visible en jeu**.
 - **Feuille de route post-puzzles (validation en jeu reportée à la demande du
@@ -1113,8 +1341,8 @@ nécessairement au nom `key.keyboard.*` dans les fichiers. En particulier
 `options.txt` code « avancer » par `key.keyboard.w`, que le joueur voit comme
 Z : ne pas déplacer `/loadout` sur ce code, qui entrerait en conflit.
 `cargo fmt`, `cargo test` (50 tests), `git diff --check` et le `native-build`
-officiel réussissent ; build `<native build ID>` sélectionné pour
-l'test instance. Le déclenchement réel des touches attend un essai en jeu.
+officiel réussissent ; build `native-7ec3f5b-ba88442bbf4b` sélectionné pour
+l'instance `skyblock`. Le déclenchement réel des touches attend un essai en jeu.
 - Le prébuild officiel du launcher ne contient pas les extensions locales
   Horizon. Le `native-build` de l'utilisateur a échoué sur `E0599` avant
   correction. La compatibilité avec le prébuild est prioritaire : on ne
@@ -1123,14 +1351,14 @@ l'test instance. Le déclenchement réel des touches attend un essai en jeu.
   et leurs limites sont détaillés ci-dessus. `docs/NEXT_ROADMAP.md` reste
   conservé jusqu'à validation complète.
 - Après retrait de la lecture des ItemFrames non exposée par le prébuild,
-  `horizon-launcher native-build
-  <SkyCore checkout> --instance skyblock --trust-native-code`
+  `<horizon-launcher> native-build
+  <repo> --instance skyblock --trust-native-code`
   a réussi (`exit status 0`, 6 s) : build
-  `<native build ID>` sélectionné pour l'test instance.
+  `native-7ec3f5b-11daac2117d6` sélectionné pour l'instance `skyblock`.
   Les 42 tests et `tools/test_geometry.sh` passent ; Tic-Tac-Toe demeure
   `InsufficientEvidence` sur ce build.
 - Audit préparatoire du lot A : l'instance PrismLauncher
-  `<private Prism instance>` contient NoammAddons 1.3.7, Odin 0.3.6,
+  `SkyBlock Enhanced (Hypixel)` contient NoammAddons 1.3.7, Odin 0.3.6,
   Skyblocker 6.12.0-beta.2 et SkyHanni 9.8.0 (pas de JAR Skytils/NEU dans
   ce dossier). Le SDK fournit `ClientHost::screen_menu`, `MenuRef::slot`,
   `MenuRef::slot_boxes`, `ScreenView::title` et `screen_render_post` : des

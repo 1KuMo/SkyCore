@@ -7,6 +7,126 @@ api = "0.2"
 side = "client"
 capabilities = ["registries"]
 
+# Best-effort market snapshots only: fsync must not run on the game thread.
+[[native.mixin]]
+id = "async_market_cache"
+target = "horizon_client::game::native_config_files::write"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/market_cache_writer.rs"
+bindings = [
+    { name = "root", ty = "&FileRoot", value = "root" },
+    { name = "file", ty = "&ConfigPath", value = "file" },
+    { name = "bytes", ty = "&[u8]", value = "bytes" },
+]
+
+# Odin counts nonzero clientbound Ping packets as server ticks (50 ms).
+[[native.mixin]]
+id = "blood_server_clock"
+target = "horizon_client::game::remote::Game<'_>::apply_packet"
+kind = "HEAD"
+helper = "src/mixins/blood_clock.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "packet", ty = "&C", value = "&packet" },
+]
+
+# Observe authoritative targets before vanilla interpolation; never alter them.
+[[native.mixin]]
+id = "blood_head_movement"
+target = "horizon_client::game::remote::Game<'_>::move_entity"
+kind = "HEAD"
+helper = "src/mixins/blood_movement.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "id", ty = "i32", value = "id" },
+    { name = "path", ty = "&Option<Path>", value = "&path" },
+]
+
+# Drain only short-lived requests made by a physical class-ability key press.
+[[native.mixin]]
+id = "manual_class_ability"
+target = "horizon_client::game::remote::Game<'_>::tick_remote"
+kind = "HEAD"
+helper = "src/mixins/class_ability.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
+
+# Local terrain fragments are pushed directly (not through createParticle).
+[[native.mixin]]
+id = "hide_local_block_destroy_particles"
+target = "horizon_client::game::block_particles::Game<'_>::destroy_particles"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/hide_block_particles.rs"
+
+[[native.mixin]]
+id = "hide_local_block_crack_particles"
+target = "horizon_client::game::block_particles::Game<'_>::crack_particle"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/hide_block_particles.rs"
+
+# Visual copy only: shared by GUI, held, dropped and framed item rendering.
+[[native.mixin]]
+id = "detexturify_item_models"
+target = "horizon_client::game::item_draw::Game<'_>::resolve_item_uncached_into"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/detexturify.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "stack", ty = "&ItemStack", value = "stack" },
+    { name = "display", ty = "DisplayContext", value = "display" },
+    { name = "owner", ty = "Option<&OwnerState>", value = "owner" },
+    { name = "seed", ty = "i32", value = "seed" },
+    { name = "hand", ty = "CitHand", value = "hand" },
+]
+
+# Odin's temporary terminal GUI scale; does not change/save user preferences.
+[[native.mixin]]
+id = "odin_manual_survival_click"
+target = "horizon_client::game::native_menu_refs::client_click_ops"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/terminal_survival_click.rs"
+bindings = [
+    { name = "menu", ty = "&str", value = "menu" },
+    { name = "clicks", ty = "&[MenuClick]", value = "clicks" },
+    { name = "creative", ty = "bool", value = "creative" },
+]
+
+[[native.mixin]]
+id = "odin_terminal_scale"
+target = "horizon_client::game::Game<'_>::gui_metrics"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/terminal_scale.rs"
+bindings = [
+    { name = "size", ty = "[u32; 2]", value = "size" },
+    { name = "inputs", ty = "horizon_client_render::hud::GuiScale", value = "inputs" },
+]
+
+[[native.mixin]]
+id = "odin_terminal_batch_scale"
+target = "horizon_client::game::Game<'_>::hud_into"
+kind = "HEAD"
+helper = "src/mixins/terminal_batch_scale.rs"
+bindings = [
+    { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" },
+    { name = "size", ty = "[u32; 2]", value = "size" },
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+]
+
+[[native.mixin]]
+id = "odin_device_active_name"
+target = "horizon_client::game::remote_mob_data::Game<'_>::remote_mob_data"
+kind = "HEAD"
+helper = "src/mixins/device_active_name.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "values", ty = "&[(u8, i32, horizon_protocol::entity_data::Value)]", value = "values" },
+]
+
 [native]
 game = "26.3"
 horizon = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"

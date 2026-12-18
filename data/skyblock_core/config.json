@@ -1,12 +1,22 @@
 {
   "terminals": {
     "rubix_left_only": false,
-    "melody": true
+    "melody": true,
+    "render_type": "ODIN",
+    "normal_term_size": 3,
+    "scale": 2.0,
+    "melody_scale": 1.5,
+    "slot_gap": 2,
+    "roundness": 5.0,
+    "client_prediction": true,
+    "first_click_ms": 500,
+    "resolve_timeout_ms": 600
   },
   "devices": {
     "simon_says": true,
     "arrow_align": true,
-    "arrows_device": true
+    "arrows_device": true,
+    "completion_alert": true
   },
   "economy": {
     "enabled": true,
@@ -79,7 +89,10 @@
     "falling_blocks": true,
     "xp_orbs": true,
     "fire_overlay": true,
-    "dead_mobs": true
+    "dead_mobs": true,
+    "block_break_particles": true,
+    "crop_drop_particles": true,
+    "block_drop_particles": true
   },
   "entity_glow": {
     "dungeon_star_mobs": true,
@@ -99,10 +112,48 @@
     "toggle_key": "key.keyboard.u",
     "mode": "secrets",
     "auto_hide_found": true,
-    "filter_categories": ["CHEST", "ITEM", "ESSENCE", "BAT", "CRYPT", "PRINCE", "REDSTONE_KEY", "ETHERWARP"],
+    "filter_categories": [
+      "CHEST",
+      "ITEM",
+      "ESSENCE",
+      "BAT",
+      "CRYPT",
+      "PRINCE",
+      "REDSTONE_KEY",
+      "ETHERWARP"
+    ],
     "render_radius": 128.0,
     "test_waypoint_at_spawn": false,
     "only_in_valid_zones": true,
     "through_walls": true
+  },
+  "blood_camp": {
+    "enabled": true,
+    "assist": true,
+    "spawn_color": "0xffff5555",
+    "final_color": "0xff00aaaa",
+    "position_color": "0xff55ff55",
+    "box_size": 1.0,
+    "line": true,
+    "time_left": true,
+    "tick": 38,
+    "offset_ms": 40,
+    "interpolation": true,
+    "ping_offset": true,
+    "mob_box_offset_ms": 0.0,
+    "move_alert": true,
+    "move_hud": true,
+    "hud_x": 256,
+    "hud_y": 176,
+    "hud_scale": 2.0,
+    "watcher_bar": true
+  },
+  "class_ability": {
+    "enabled": true
+  },
+  "detexturify": {
+    "enabled": true,
+    "keep_custom": [],
+    "replacements": {}
   }
 }

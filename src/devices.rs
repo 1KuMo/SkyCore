@@ -7,8 +7,17 @@ use serde_json::Value;
 use std::{
     collections::{HashSet, VecDeque},
     sync::Mutex,
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
+static ACTIVE_NAME: Mutex<Option<(LevelRef, Instant)>> = Mutex::new(None);
+static COMPLETION_TITLE: AtomicBool = AtomicBool::new(false);
+pub fn observe_active_device_name(level: LevelRef) {
+    *ACTIVE_NAME.lock().unwrap() = Some((level, Instant::now()));
+}
+pub fn take_device_completion_title() -> bool {
+    COMPLETION_TITLE.swap(false, Ordering::Relaxed)
+}
 
 type Pos = [i32; 3];
 const START: Pos = [110, 121, 91];
@@ -58,6 +67,7 @@ pub struct Settings {
     pub simon: bool,
     pub align: bool,
     pub arrows: bool,
+    pub completion_alert: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -65,6 +75,7 @@ impl Default for Settings {
             simon: true,
             align: true,
             arrows: true,
+            completion_alert: true,
         }
     }
 }
@@ -74,6 +85,7 @@ impl Settings {
             simon: v["simon_says"].as_bool().unwrap_or(true),
             align: v["arrow_align"].as_bool().unwrap_or(true),
             arrows: v["arrows_device"].as_bool().unwrap_or(true),
+            completion_alert: v["completion_alert"].as_bool().unwrap_or(true),
         }
     }
 }
@@ -250,8 +262,50 @@ pub struct Devices {
     align: Vec<(usize, u8)>,
     near_simon: bool,
     near_arrows: bool,
+    completed: bool,
+    notification: Option<&'static str>,
 }
 impl Devices {
+    pub fn completion_chat(&mut self, host: &dyn ClientHost, line: &str) {
+        let Some(name) = completion_player(line) else {
+            return;
+        };
+        if crate::client_local_name(host).as_deref() == Some(name) {
+            self.complete(host, "Chat");
+        }
+    }
+
+    fn complete(&mut self, host: &dyn ClientHost, method: &'static str) {
+        if let Some(at) = host.local_player().and_then(|p| p.entity().position(host)) {
+            self.complete_at(at, method);
+        }
+    }
+
+    fn complete_at(&mut self, at: [f64; 3], method: &'static str) {
+        if self.phase && !self.completed && in_arrow_room(at) {
+            self.completed = true;
+            self.marked.clear();
+            self.target = None;
+            self.notification = Some(method);
+        }
+    }
+
+    pub fn flush_notification(&mut self, host: &mut dyn ClientHost, s: &Settings) {
+        let Some(method) = self.notification.take() else {
+            return;
+        };
+        if !s.arrows || !s.completion_alert {
+            return;
+        }
+        let _ = host.chat_line(mod_api::Text::literal(format!(
+            "§3Odin §8»§r §aSharp shooter device complete §7({method})"
+        )));
+        COMPLETION_TITLE.store(true, Ordering::Relaxed);
+        let _ = host.play_local_sound(
+            &mod_api::SoundPlay::ui("minecraft:block.note_block.pling"),
+            0,
+        );
+    }
     pub fn chat(&mut self, line: &str) {
         match line {
             "[BOSS] Goldor: Who dares trespass into my domain?" => {
@@ -274,6 +328,9 @@ impl Devices {
         self.align.clear();
         self.near_simon = false;
         self.near_arrows = false;
+        self.completed = false;
+        self.notification = None;
+        COMPLETION_TITLE.store(false, Ordering::Relaxed);
     }
     pub fn tick(&mut self, host: &dyn ClientHost, in_dungeon: bool, s: &Settings) {
         let level = host.local_player().and_then(|p| p.level(host));
@@ -294,6 +351,13 @@ impl Devices {
         let Some(level) = level else {
             return;
         };
+        let active = ACTIVE_NAME.lock().unwrap().take();
+        if s.arrows
+            && active
+                .is_some_and(|(scope, at)| scope == level && at.elapsed() < Duration::from_secs(2))
+        {
+            self.complete(host, "Entity");
+        }
         for u in updates
             .into_iter()
             .filter(|u| u.level == level && u.at.elapsed() < Duration::from_secs(2))
@@ -386,41 +450,46 @@ impl Devices {
         if !self.phase {
             return;
         }
-        if s.simon && self.near_simon && self.simon.ready {
+        // Odin renders observed signals immediately, including while the
+        // sequence is being shown; it does not wait for buttons to reappear.
+        if s.simon {
             for (i, [x, y, z]) in self.simon.order.iter().skip(self.simon.next).enumerate() {
                 let color = match i {
                     0 => 0xff55ff55,
                     1 => 0xffffaa00,
                     _ => 0xffff5555,
                 };
-                crate::add_box(
+                device_box(
                     lines,
                     quads,
                     [*x as f64 - 0.15, *y as f64 + 0.37, *z as f64 + 0.3],
                     [*x as f64 + 0.05, *y as f64 + 0.63, *z as f64 + 0.7],
-                    color,
+                    color & 0x00ffffff | 0x7f000000,
+                    true,
                     WorldDepth::Tested,
                 );
             }
         }
-        if s.arrows && self.near_arrows {
+        if s.arrows {
             for [x, y, z] in &self.marked {
-                crate::add_box(
+                device_box(
                     lines,
                     quads,
                     [*x as f64, *y as f64, *z as f64],
                     [*x as f64 + 1.0, *y as f64 + 1.0, *z as f64 + 1.0],
-                    0xff55ffff,
+                    0x7f55ffff,
+                    false,
                     WorldDepth::Tested,
                 );
             }
             if let Some([x, y, z]) = self.target {
-                crate::add_box(
+                device_box(
                     lines,
                     quads,
                     [x as f64, y as f64, z as f64],
                     [x as f64 + 1.0, y as f64 + 1.0, z as f64 + 1.0],
-                    0xffff55ff,
+                    0x7fff55ff,
+                    false,
                     WorldDepth::Tested,
                 );
             }
@@ -439,9 +508,90 @@ impl Devices {
                     [x as f64 + 0.2, y as f64 + 0.6, z as f64 + 0.5],
                     n.to_string(),
                     color,
-                    WorldDepth::Tested,
+                    WorldDepth::ThroughWalls,
                 ));
             }
+        }
+    }
+}
+
+fn in_arrow_room([x, y, z]: [f64; 3]) -> bool {
+    (20.0..89.0).contains(&x) && (100.0..151.0).contains(&y) && (30.0..51.0).contains(&z)
+}
+fn completion_player(line: &str) -> Option<&str> {
+    let (name, suffix) = line.split_once(" completed a device! (")?;
+    let bytes = suffix.as_bytes();
+    ((!name.is_empty() && name.len() <= 16)
+        && bytes.len() == 4
+        && bytes[0].is_ascii_digit()
+        && bytes[1] == b'/'
+        && bytes[2].is_ascii_digit()
+        && bytes[3] == b')')
+        .then_some(name)
+}
+
+// RenderUtils.drawStyledBox FILLED_OUTLINE halves fill alpha and inflates
+// the fill by 5e-5; its outline retains the configured alpha and is 3px wide.
+// ArrowsDevice uses drawFilledBox, with no outline at all.
+fn device_box(
+    lines: &mut Vec<WorldLine>,
+    quads: &mut Vec<WorldQuad>,
+    min: [f64; 3],
+    max: [f64; 3],
+    color: u32,
+    outline: bool,
+    depth: WorldDepth,
+) {
+    let c = |min: [f64; 3], max: [f64; 3]| {
+        [
+            [min[0], min[1], min[2]],
+            [min[0], max[1], min[2]],
+            [max[0], max[1], min[2]],
+            [max[0], min[1], min[2]],
+            [min[0], min[1], max[2]],
+            [min[0], max[1], max[2]],
+            [max[0], max[1], max[2]],
+            [max[0], min[1], max[2]],
+        ]
+    };
+    let inflation = if outline { 0.00005 } else { 0.0 };
+    let corners = c(min.map(|v| v - inflation), max.map(|v| v + inflation));
+    let fill = if outline {
+        ((color >> 24) / 2) << 24 | color & 0xffffff
+    } else {
+        color
+    };
+    for [a, b, c, d] in [
+        [0, 1, 2, 3],
+        [4, 7, 6, 5],
+        [0, 4, 5, 1],
+        [3, 2, 6, 7],
+        [0, 3, 7, 4],
+        [1, 5, 6, 2],
+    ] {
+        quads.push(WorldQuad::new(
+            [corners[a], corners[b], corners[c], corners[d]],
+            fill,
+            depth,
+        ));
+    }
+    if outline {
+        let corners = c(min, max);
+        for (a, b) in [
+            (0, 1),
+            (1, 2),
+            (2, 3),
+            (3, 0),
+            (4, 5),
+            (5, 6),
+            (6, 7),
+            (7, 4),
+            (0, 4),
+            (1, 5),
+            (2, 6),
+            (3, 7),
+        ] {
+            lines.push(WorldLine::new(corners[a], corners[b], color, 3.0, depth));
         }
     }
 }
@@ -449,6 +599,69 @@ impl Devices {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn i4_completion_is_room_phase_and_once_scoped_and_resets_the_overlay() {
+        assert_eq!(
+            completion_player("Alice completed a device! (1/7)"),
+            Some("Alice")
+        );
+        assert_eq!(completion_player("Alice completed a device! (10/7)"), None);
+        assert_eq!(
+            completion_player("Alice completed a device! (1/7) extra"),
+            None
+        );
+        let mut d = Devices::default();
+        d.marked.insert(TARGETS[0]);
+        d.target = Some(TARGETS[1]);
+        d.complete_at([66.0, 128.0, 50.0], "Chat");
+        assert!(!d.completed);
+        d.phase = true;
+        d.complete_at([66.0, 128.0, 51.0], "Chat");
+        assert!(!d.completed);
+        d.complete_at([66.0, 128.0, 50.0], "Chat");
+        assert!(d.completed && d.marked.is_empty() && d.target.is_none());
+        assert_eq!(d.notification, Some("Chat"));
+        d.notification = None;
+        d.complete_at([66.0, 128.0, 50.0], "Entity");
+        assert!(d.notification.is_none());
+    }
+    #[test]
+    fn device_rendering_keeps_odin_fill_alpha_and_outline_style() {
+        let (mut lines, mut quads) = (Vec::new(), Vec::new());
+        device_box(
+            &mut lines,
+            &mut quads,
+            [68.0, 130.0, 50.0],
+            [69.0, 131.0, 51.0],
+            0x7f55ffff,
+            false,
+            WorldDepth::Tested,
+        );
+        assert!(lines.is_empty());
+        assert_eq!(quads.len(), 6);
+        assert!(
+            quads
+                .iter()
+                .all(|q| q.color == 0x7f55ffff && q.depth == WorldDepth::Tested)
+        );
+        quads.clear();
+        device_box(
+            &mut lines,
+            &mut quads,
+            [110.85, 121.37, 92.3],
+            [111.05, 121.63, 92.7],
+            0x7f55ff55,
+            true,
+            WorldDepth::Tested,
+        );
+        assert_eq!(lines.len(), 12);
+        assert!(
+            lines
+                .iter()
+                .all(|l| l.color == 0x7f55ff55 && l.width == 3.0)
+        );
+        assert!(quads.iter().all(|q| q.color == 0x3f55ff55));
+    }
     #[test]
     fn server_button_confirmation_is_not_lost_to_local_prediction_or_duplicated() {
         let mut inbox = Inbox::default();
