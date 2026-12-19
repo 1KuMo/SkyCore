@@ -434,6 +434,8 @@ struct Config {
     dungeon_minimap: bool,
     map_style: DungeonMapStyle,
     health_mana: HudStyle,
+    speed_hud: bool,
+    held_item_hud: bool,
     professor_timers: bool,
     professor_health: bool,
     livid_colors: bool,
@@ -486,6 +488,8 @@ impl Default for Config {
             dungeon_minimap: true,
             map_style: DungeonMapStyle::default(),
             health_mana: HudStyle::default(),
+            speed_hud: true,
+            held_item_hud: true,
             professor_timers: true,
             professor_health: true,
             livid_colors: true,
@@ -968,6 +972,7 @@ struct PlayerStats {
     mana: Option<(u32, u32)>,
     vitality: Option<u32>,
     defense: Option<u32>,
+    speed: Option<u32>,
 }
 
 const SETTINGS_SCREEN_ID: &str = "skycore_settings";
@@ -1192,6 +1197,26 @@ impl SettingsScreen {
                     "Stats above bars",
                     "health_mana_stats",
                     config.health_mana.show_stats,
+                    left + 145.0,
+                    y,
+                );
+                y += 32.0;
+                toggle(
+                    &mut widgets,
+                    &mut self.toggles,
+                    "Speed HUD",
+                    "speed_hud",
+                    config.speed_hud,
+                    left + 145.0,
+                    y,
+                );
+                y += 24.0;
+                toggle(
+                    &mut widgets,
+                    &mut self.toggles,
+                    "Held item HUD",
+                    "held_item_hud",
+                    config.held_item_hud,
                     left + 145.0,
                     y,
                 );
@@ -1485,6 +1510,8 @@ impl State {
         value["health_mana"]["x"] = config.health_mana.x.into();
         value["health_mana"]["y"] = config.health_mana.y.into();
         value["health_mana"]["scale"] = config.health_mana.scale.into();
+        value["hud"]["speed_hud"] = config.speed_hud.into();
+        value["hud"]["held_item_hud"] = config.held_item_hud.into();
         value["dungeon_features"]["professor_timers"] = config.professor_timers.into();
         value["dungeon_features"]["professor_health"] = config.professor_health.into();
         value["dungeon_features"]["livid_colors"] = config.livid_colors.into();
@@ -1516,6 +1543,8 @@ impl State {
             "waypoints" => &mut config.waypoints.enabled,
             "health_mana" => &mut config.health_mana.enabled,
             "health_mana_stats" => &mut config.health_mana.show_stats,
+            "speed_hud" => &mut config.speed_hud,
+            "held_item_hud" => &mut config.held_item_hud,
             "item_protection" => &mut config.item_protection,
             "slot_bindings" => &mut config.slot_bindings,
             "leap_menu" => &mut config.leap_menu,
@@ -1921,6 +1950,10 @@ fn load_config(host: &dyn ClientHost) -> Config {
         config.health_mana.x = number("x", 0.0);
         config.health_mana.y = number("y", 0.0);
         config.health_mana.scale = number("scale", 1.0).clamp(0.25, 4.0);
+    }
+    if let Some(o) = value.get("hud").and_then(serde_json::Value::as_object) {
+        config.speed_hud = bool_field(o, "speed_hud", true);
+        config.held_item_hud = bool_field(o, "held_item_hud", true);
     }
     if let Some(o) = value
         .get("render_filters")
@@ -5343,6 +5376,15 @@ fn update_player_stats(stats: &mut PlayerStats, line: &str) {
     }
     if let Some(value) = resource_value(line, '❈') {
         stats.defense = Some(value);
+    }
+    let lower = clean_zone_text(line).to_ascii_lowercase();
+    if lower.contains("speed")
+        && let Some(value) = lower
+            .split_once("speed")
+            .and_then(|(_, rest)| first_number(rest))
+            .and_then(|value| value.parse::<u32>().ok())
+    {
+        stats.speed = Some(value);
     }
 }
 
@@ -9343,14 +9385,15 @@ impl Hooks for State {
         // with insufficient evidence.
         let hud_snapshot = self.hud.lock().unwrap();
         let stats = &hud_snapshot.stats;
-        let hud_style = self.config(host).health_mana;
+        let config = self.config(host);
+        let hud_style = config.health_mana;
+        let [screen_width, screen_height] = event.draw.size();
         if hud_style.enabled {
-            let [screen_width, screen_height] = event.draw.size();
             let x = screen_width / 2.0 - 91.0 + hud_style.x;
             let bar_width = 182.0 * hud_style.scale;
             let bar_height = 8.0 * hud_style.scale;
             let stat_line = format!(
-                "{}{}{}{}",
+                "{}{}{}{}{}",
                 stats
                     .vitality
                     .map(|value| format!("❁ {value}  "))
@@ -9367,12 +9410,21 @@ impl Hooks for State {
                     .mana
                     .map(|(current, maximum)| format!("✎ {current}/{maximum}"))
                     .unwrap_or_default(),
+                if config.speed_hud {
+                    stats
+                        .speed
+                        .map(|value| format!("  ✦ {value}"))
+                        .unwrap_or_default()
+                } else {
+                    String::new()
+                },
             );
             if hud_style.show_stats
                 && (stats.health.is_some()
                     || stats.mana.is_some()
                     || stats.vitality.is_some()
-                    || stats.defense.is_some())
+                    || stats.defense.is_some()
+                    || (config.speed_hud && stats.speed.is_some()))
             {
                 event.draw.text(
                     &stat_line,
@@ -9409,6 +9461,19 @@ impl Hooks for State {
                 }
             }
         }
+        if config.held_item_hud
+            && let Some(stack) = host.local_held_stack(mod_api::Hand::Main)
+            && let Some(name) = stack.display_name_plain(host)
+        {
+            let label = format!("Held: {}", clean_zone_text(&name));
+            let width = host.text_width(&Text::literal(&label)).unwrap_or(0) as f32;
+            event.draw.text(
+                &label,
+                [screen_width / 2.0 - width / 2.0, screen_height - 20.0],
+                0xffdddddd,
+                true,
+            );
+        }
         drop(hud_snapshot);
         if !in_catacombs {
             return;
@@ -9442,7 +9507,6 @@ impl Hooks for State {
                 );
             }
         }
-        let config = self.config(host);
         let style = config.map_style.clone();
         if config.run_timers {
             let style = config.splits_style.clone();
@@ -9466,12 +9530,24 @@ impl Hooks for State {
             event
                 .draw
                 .text(crypts, [style.x, map_bottom + 18.0], 0xffffcc55, true);
-            let mut y = map_bottom + 32.0;
+        }
+        if config.run_timers {
+            let [screen_width, screen_height] = event.draw.size();
+            let mut y = if boss_started {
+                screen_height - 120.0
+            } else {
+                map_bottom + 32.0
+            };
+            let x = if boss_started {
+                screen_width / 2.0 - 70.0
+            } else {
+                style.x
+            };
             for (name, started, duration) in &hud.timers {
                 let left = duration.saturating_sub(started.elapsed()).as_secs_f32();
                 event
                     .draw
-                    .text(&format!("{name}: {left:.1}s"), [141.0, y], 0xffff7777, true);
+                    .text(&format!("{name}: {left:.1}s"), [x, y], 0xffff7777, true);
                 y += 14.0;
             }
         }

@@ -67,6 +67,10 @@
     "y": 0,
     "scale": 1
   },
+  "hud": {
+    "speed_hud": true,
+    "held_item_hud": true
+  },
   "dungeon_features": {
     "room_analysis": true,
     "starred_mobs": true,
