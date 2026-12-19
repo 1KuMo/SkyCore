@@ -436,6 +436,8 @@ struct Config {
     health_mana: HudStyle,
     speed_hud: bool,
     held_item_hud: bool,
+    armor_hud: bool,
+    equipment_hud: bool,
     professor_timers: bool,
     professor_health: bool,
     livid_colors: bool,
@@ -490,6 +492,8 @@ impl Default for Config {
             health_mana: HudStyle::default(),
             speed_hud: true,
             held_item_hud: true,
+            armor_hud: true,
+            equipment_hud: false,
             professor_timers: true,
             professor_health: true,
             livid_colors: true,
@@ -1204,6 +1208,26 @@ impl SettingsScreen {
                 toggle(
                     &mut widgets,
                     &mut self.toggles,
+                    "Armor HUD",
+                    "armor_hud",
+                    config.armor_hud,
+                    left + 145.0,
+                    y,
+                );
+                y += 24.0;
+                toggle(
+                    &mut widgets,
+                    &mut self.toggles,
+                    "Equipment HUD",
+                    "equipment_hud",
+                    config.equipment_hud,
+                    left + 145.0,
+                    y,
+                );
+                y += 32.0;
+                toggle(
+                    &mut widgets,
+                    &mut self.toggles,
                     "Speed HUD",
                     "speed_hud",
                     config.speed_hud,
@@ -1512,6 +1536,8 @@ impl State {
         value["health_mana"]["scale"] = config.health_mana.scale.into();
         value["hud"]["speed_hud"] = config.speed_hud.into();
         value["hud"]["held_item_hud"] = config.held_item_hud.into();
+        value["hud"]["armor_hud"] = config.armor_hud.into();
+        value["hud"]["equipment_hud"] = config.equipment_hud.into();
         value["dungeon_features"]["professor_timers"] = config.professor_timers.into();
         value["dungeon_features"]["professor_health"] = config.professor_health.into();
         value["dungeon_features"]["livid_colors"] = config.livid_colors.into();
@@ -1545,6 +1571,8 @@ impl State {
             "health_mana_stats" => &mut config.health_mana.show_stats,
             "speed_hud" => &mut config.speed_hud,
             "held_item_hud" => &mut config.held_item_hud,
+            "armor_hud" => &mut config.armor_hud,
+            "equipment_hud" => &mut config.equipment_hud,
             "item_protection" => &mut config.item_protection,
             "slot_bindings" => &mut config.slot_bindings,
             "leap_menu" => &mut config.leap_menu,
@@ -1954,6 +1982,8 @@ fn load_config(host: &dyn ClientHost) -> Config {
     if let Some(o) = value.get("hud").and_then(serde_json::Value::as_object) {
         config.speed_hud = bool_field(o, "speed_hud", true);
         config.held_item_hud = bool_field(o, "held_item_hud", true);
+        config.armor_hud = bool_field(o, "armor_hud", true);
+        config.equipment_hud = bool_field(o, "equipment_hud", false);
     }
     if let Some(o) = value
         .get("render_filters")
@@ -9473,6 +9503,53 @@ impl Hooks for State {
                 0xffdddddd,
                 true,
             );
+        }
+        if (config.armor_hud || config.equipment_hud)
+            && let Some(player) = host.local_player()
+            && let Some(living) = host.living(player.entity())
+        {
+            if config.armor_hud {
+                for (index, slot) in [
+                    mod_api::EquipmentSlot::Head,
+                    mod_api::EquipmentSlot::Chest,
+                    mod_api::EquipmentSlot::Legs,
+                    mod_api::EquipmentSlot::Feet,
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    if let Some(stack) = living.equipment(host, slot) {
+                        event.draw.item_stack(
+                            &stack,
+                            [
+                                screen_width - 22.0,
+                                screen_height - 82.0 - index as f32 * 20.0,
+                            ],
+                            18.0,
+                        );
+                    }
+                }
+            }
+            if config.equipment_hud {
+                for (index, slot) in [
+                    mod_api::EquipmentSlot::MainHand,
+                    mod_api::EquipmentSlot::OffHand,
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    if let Some(stack) = living.equipment(host, slot) {
+                        event.draw.item_stack(
+                            &stack,
+                            [
+                                screen_width - 42.0 - index as f32 * 20.0,
+                                screen_height - 22.0,
+                            ],
+                            18.0,
+                        );
+                    }
+                }
+            }
         }
         drop(hud_snapshot);
         if !in_catacombs {

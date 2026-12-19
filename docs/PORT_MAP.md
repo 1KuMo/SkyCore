@@ -5,14 +5,15 @@
 - L’actionbar est observée passivement pour afficher la vitesse, ainsi que les
   valeurs vie, mana, défense et vitalité déjà exposées par Horizon.
 - L’objet tenu est affiché dans le HUD sans modifier l’inventaire.
+- Les quatre pièces d’armure sont lues via `LivingRef::equipment` et affichées
+  à droite ; main/off-hand peuvent être activées séparément.
 - Les protections déclenchées Bonzo, Spirit Mask et Phoenix sont affichées
   comme timers, y compris pendant le boss quand la minimap est masquée.
 - Les barres vie/mana et ces deux éléments disposent de réglages séparés dans
   `skyblock_core/config.json` et dans `F8 → HUD layout`.
-- L’API Horizon épinglée expose les stacks non vides mais pas les slots
-  d’armure/équipement. L’inventaire HUD Skysoft armor/equipment reste donc
-  explicitement non porté plutôt que d’afficher des objets à des emplacements
-  supposés.
+- L’inventaire complet par slots reste réservé aux écrans d’inventaire ; le HUD
+  lit uniquement l’équipement porté exposé par Horizon, sans supposer de slots
+  absents.
 
 ## Freezes périodiques du cache marché — 19 décembre
 

@@ -69,7 +69,9 @@
   },
   "hud": {
     "speed_hud": true,
-    "held_item_hud": true
+    "held_item_hud": true,
+    "armor_hud": true,
+    "equipment_hud": false
   },
   "dungeon_features": {
     "room_analysis": true,
