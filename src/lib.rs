@@ -434,6 +434,16 @@ struct Config {
     dungeon_minimap: bool,
     map_style: DungeonMapStyle,
     health_mana: HudStyle,
+    professor_timers: bool,
+    professor_health: bool,
+    livid_colors: bool,
+    goldor_waypoints: bool,
+    dragon_timer: bool,
+    dragon_boxes: bool,
+    dragon_tracer: bool,
+    dragon_health: bool,
+    room_prediction: bool,
+    teammate_missing_alert: bool,
     core_aliases: HashMap<i32, String>,
 }
 impl Default for Config {
@@ -476,6 +486,16 @@ impl Default for Config {
             dungeon_minimap: true,
             map_style: DungeonMapStyle::default(),
             health_mana: HudStyle::default(),
+            professor_timers: true,
+            professor_health: true,
+            livid_colors: true,
+            goldor_waypoints: true,
+            dragon_timer: true,
+            dragon_boxes: true,
+            dragon_tracer: true,
+            dragon_health: true,
+            room_prediction: true,
+            teammate_missing_alert: true,
             core_aliases: HashMap::new(),
         }
     }
@@ -1222,6 +1242,32 @@ impl SettingsScreen {
                         "economy_chest_profit",
                         config.economy.profit,
                     ),
+                    (
+                        "Professor timers",
+                        "professor_timers",
+                        config.professor_timers,
+                    ),
+                    (
+                        "Professor health",
+                        "professor_health",
+                        config.professor_health,
+                    ),
+                    ("Livid colors", "livid_colors", config.livid_colors),
+                    (
+                        "Goldor waypoints",
+                        "goldor_waypoints",
+                        config.goldor_waypoints,
+                    ),
+                    ("M7 dragon timer", "dragon_timer", config.dragon_timer),
+                    ("M7 dragon boxes", "dragon_boxes", config.dragon_boxes),
+                    ("M7 dragon tracer", "dragon_tracer", config.dragon_tracer),
+                    ("M7 dragon health", "dragon_health", config.dragon_health),
+                    ("Room prediction", "room_prediction", config.room_prediction),
+                    (
+                        "Teammate missing alert",
+                        "teammate_missing_alert",
+                        config.teammate_missing_alert,
+                    ),
                 ] {
                     toggle(
                         &mut widgets,
@@ -1430,6 +1476,16 @@ impl State {
         value["health_mana"]["x"] = config.health_mana.x.into();
         value["health_mana"]["y"] = config.health_mana.y.into();
         value["health_mana"]["scale"] = config.health_mana.scale.into();
+        value["dungeon_features"]["professor_timers"] = config.professor_timers.into();
+        value["dungeon_features"]["professor_health"] = config.professor_health.into();
+        value["dungeon_features"]["livid_colors"] = config.livid_colors.into();
+        value["dungeon_features"]["goldor_waypoints"] = config.goldor_waypoints.into();
+        value["dungeon_features"]["dragon_timer"] = config.dragon_timer.into();
+        value["dungeon_features"]["dragon_boxes"] = config.dragon_boxes.into();
+        value["dungeon_features"]["dragon_tracer"] = config.dragon_tracer.into();
+        value["dungeon_features"]["dragon_health"] = config.dragon_health.into();
+        value["dungeon_features"]["room_prediction"] = config.room_prediction.into();
+        value["dungeon_features"]["teammate_missing_alert"] = config.teammate_missing_alert.into();
         if let Ok(path) = mod_api::ConfigPath::new("skyblock_core/config.json")
             && let Ok(bytes) = serde_json::to_vec_pretty(&value)
         {
@@ -1476,6 +1532,16 @@ impl State {
             "device_alerts" => &mut config.devices.completion_alert,
             "economy_item_list" => &mut config.economy.browser,
             "economy_chest_profit" => &mut config.economy.profit,
+            "professor_timers" => &mut config.professor_timers,
+            "professor_health" => &mut config.professor_health,
+            "livid_colors" => &mut config.livid_colors,
+            "goldor_waypoints" => &mut config.goldor_waypoints,
+            "dragon_timer" => &mut config.dragon_timer,
+            "dragon_boxes" => &mut config.dragon_boxes,
+            "dragon_tracer" => &mut config.dragon_tracer,
+            "dragon_health" => &mut config.dragon_health,
+            "room_prediction" => &mut config.room_prediction,
+            "teammate_missing_alert" => &mut config.teammate_missing_alert,
             _ => return,
         };
         *value = !*value;
@@ -1909,6 +1975,16 @@ fn load_config(host: &dyn ClientHost) -> Config {
         config.highlight_secret_bats = bool_field(o, "highlight_secret_bats", true);
         config.highlight_hidden_mobs = bool_field(o, "highlight_hidden_mobs", true);
         config.dungeon_minimap = bool_field(o, "minimap", true);
+        config.professor_timers = bool_field(o, "professor_timers", true);
+        config.professor_health = bool_field(o, "professor_health", true);
+        config.livid_colors = bool_field(o, "livid_colors", true);
+        config.goldor_waypoints = bool_field(o, "goldor_waypoints", true);
+        config.dragon_timer = bool_field(o, "dragon_timer", true);
+        config.dragon_boxes = bool_field(o, "dragon_boxes", true);
+        config.dragon_tracer = bool_field(o, "dragon_tracer", true);
+        config.dragon_health = bool_field(o, "dragon_health", true);
+        config.room_prediction = bool_field(o, "room_prediction", true);
+        config.teammate_missing_alert = bool_field(o, "teammate_missing_alert", true);
     }
     if let Some(o) = value
         .get("puzzle_solvers")
@@ -10346,6 +10422,14 @@ impl Hooks for State {
             let entity = host.entity(event.entity_id);
             let name = entity.and_then(|e| e.name(host));
             let in_catacombs = self.zone.lock().unwrap().in_catacombs;
+            if in_catacombs
+                && self.dungeon_splits.lock().unwrap().floor_number() == 7
+                && config.dragon_boxes
+                && event.kind == "minecraft:ender_dragon"
+            {
+                *event.outline = Some(0xffaa44);
+                return;
+            }
             if in_catacombs
                 && let Some(color) = dungeon_special_outline(event.kind, name.as_deref(), &config)
             {

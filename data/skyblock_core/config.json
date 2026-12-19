@@ -76,7 +76,17 @@
     "run_timers": true,
     "minimap": true,
     "highlight_secret_bats": true,
-    "highlight_hidden_mobs": true
+    "highlight_hidden_mobs": true,
+    "professor_timers": true,
+    "professor_health": true,
+    "livid_colors": true,
+    "goldor_waypoints": true,
+    "dragon_timer": true,
+    "dragon_boxes": true,
+    "dragon_tracer": true,
+    "dragon_health": true,
+    "room_prediction": true,
+    "teammate_missing_alert": true
   },
   "puzzle_solvers": {
     "blaze": true,
