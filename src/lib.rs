@@ -960,6 +960,11 @@ struct SettingsScreen {
     close: mod_api::client::widgets::WidgetId,
     category: usize,
     left: f32,
+    width: f32,
+    height: f32,
+    drag_mode: bool,
+    drag_target: Option<u8>,
+    drag_last: [f32; 2],
 }
 
 impl SettingsScreen {
@@ -989,6 +994,11 @@ impl SettingsScreen {
             close,
             category: 0,
             left,
+            width,
+            height: 600.0,
+            drag_mode: false,
+            drag_target: None,
+            drag_last: [0.0, 0.0],
         };
         screen.rebuild(config, left);
         screen
@@ -1136,6 +1146,16 @@ impl SettingsScreen {
                 }
             }
             1 => {
+                toggle(
+                    &mut widgets,
+                    &mut self.toggles,
+                    "Drag HUD elements",
+                    "__drag_hud",
+                    true,
+                    left + 145.0,
+                    y,
+                );
+                y += 28.0;
                 toggle(
                     &mut widgets,
                     &mut self.toggles,
@@ -1513,9 +1533,13 @@ impl State {
                 } else if let Some((_, key)) =
                     screen.toggles.iter().find(|(toggle, _)| *toggle == id)
                 {
-                    self.toggle_setting(host, key);
-                    let config = self.config(host);
-                    screen.rebuild(&config, screen.left);
+                    if *key == "__drag_hud" {
+                        screen.drag_mode = true;
+                    } else {
+                        self.toggle_setting(host, key);
+                        let config = self.config(host);
+                        screen.rebuild(&config, screen.left);
+                    }
                 }
             }
             Outcome::Changed(id) | Outcome::Submitted(id) => {
@@ -1532,6 +1556,99 @@ impl State {
         } else {
             Flow::Continue
         }
+    }
+
+    fn settings_drag_press(&self, host: &dyn ClientHost, at: [f32; 2], button: i32) -> Flow {
+        if button != 0 {
+            return Flow::Continue;
+        }
+        let mut screen = self.settings_screen.lock().unwrap();
+        let Some(screen) = screen.as_mut() else {
+            return Flow::Continue;
+        };
+        if !screen.drag_mode {
+            return Flow::Continue;
+        }
+        let config = self.config(host);
+        let map = [
+            config.map_style.x,
+            config.map_style.y,
+            128.0 * config.map_style.scale,
+            128.0 * config.map_style.scale,
+        ];
+        let splits = [
+            config.splits_style.x,
+            config.splits_style.y,
+            170.0 * config.splits_style.scale,
+            90.0 * config.splits_style.scale,
+        ];
+        let bars = [
+            screen.width / 2.0 - 91.0 + config.health_mana.x,
+            screen.height - 44.0 + config.health_mana.y,
+            182.0 * config.health_mana.scale,
+            20.0 * config.health_mana.scale,
+        ];
+        screen.drag_target = [map, splits, bars]
+            .iter()
+            .position(|rect| {
+                at[0] >= rect[0]
+                    && at[0] <= rect[0] + rect[2]
+                    && at[1] >= rect[1]
+                    && at[1] <= rect[1] + rect[3]
+            })
+            .map(|index| index as u8);
+        screen.drag_last = at;
+        if screen.drag_target.is_some() {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
+    }
+
+    fn settings_drag_move(&self, host: &dyn ClientHost, at: [f32; 2], button: i32) -> Flow {
+        if button != 0 {
+            return Flow::Continue;
+        }
+        let mut screen = self.settings_screen.lock().unwrap();
+        let Some(screen) = screen.as_mut() else {
+            return Flow::Continue;
+        };
+        let Some(target) = screen.drag_target else {
+            return Flow::Continue;
+        };
+        let delta = [at[0] - screen.drag_last[0], at[1] - screen.drag_last[1]];
+        screen.drag_last = at;
+        let mut config = self.config.lock().unwrap();
+        match target {
+            0 => {
+                config.map_style.x += delta[0];
+                config.map_style.y += delta[1];
+            }
+            1 => {
+                config.splits_style.x += delta[0];
+                config.splits_style.y += delta[1];
+            }
+            2 => {
+                config.health_mana.x += delta[0];
+                config.health_mana.y += delta[1];
+            }
+            _ => {}
+        }
+        drop(config);
+        self.save_config(host);
+        Flow::Cancel
+    }
+
+    fn settings_drag_release(&self, button: i32) -> Flow {
+        if button != 0 {
+            return Flow::Continue;
+        }
+        let mut screen = self.settings_screen.lock().unwrap();
+        if let Some(screen) = screen.as_mut() {
+            screen.drag_target = None;
+            return Flow::Cancel;
+        }
+        Flow::Continue
     }
 }
 
@@ -2321,9 +2438,44 @@ fn scan_doors(
     doors
 }
 
+fn fairy_room_door(
+    host: &dyn ClientHost,
+    level: mod_api::LevelRef,
+    room: &RoomProjection,
+    rooms: &[RoomInfo],
+    doors: &HashMap<[i32; 3], &'static str>,
+) -> Option<[i32; 3]> {
+    for &tile in &room.tiles {
+        for next in [
+            (tile.0 + 1, tile.1),
+            (tile.0 - 1, tile.1),
+            (tile.0, tile.1 + 1),
+            (tile.0, tile.1 - 1),
+        ] {
+            let x = (dungeon_center(tile.0) + dungeon_center(next.0)) / 2;
+            let z = (dungeon_center(tile.1) + dungeon_center(next.1)) / 2;
+            let Some(scan) = scan_core(host, level, dungeon_center(next.0), dungeon_center(next.1))
+            else {
+                continue;
+            };
+            if rooms.iter().any(|candidate| {
+                candidate.name.to_ascii_lowercase().contains("fairy")
+                    && room_tile_matches(candidate, scan.hash, scan.legacy_hash)
+            }) {
+                let position = [x, 69, z];
+                if doors.contains_key(&position) {
+                    return Some(position);
+                }
+            }
+        }
+    }
+    None
+}
+
 fn door_color(state: &str) -> u32 {
     match state {
         "wither_ready" | "blood_ready" => 0xff00e676,
+        "fairy_entry" => 0xffff66cc,
         _ => 0xffff1744,
     }
 }
@@ -8543,6 +8695,19 @@ impl Hooks for State {
         event: &mut mod_api::ScreenKeyPressedPreEvent<'_>,
     ) -> Flow {
         if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
+            if event.key == "key.keyboard.escape"
+                && self
+                    .settings_screen
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .is_some_and(|screen| screen.drag_mode)
+            {
+                if let Some(screen) = self.settings_screen.lock().unwrap().as_mut() {
+                    screen.drag_mode = false;
+                }
+                return Flow::Cancel;
+            }
             return self.settings_input(host, |widgets| {
                 widgets.key_pressed(host, event.key, event.modifiers)
             });
@@ -8676,6 +8841,10 @@ impl Hooks for State {
     ) -> Flow {
         if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
             let (at, button, modifiers) = (event.screen.mouse, event.button, event.modifiers);
+            let drag = self.settings_drag_press(host, at, button);
+            if matches!(drag, Flow::Cancel) {
+                return drag;
+            }
             return self.settings_input(host, |widgets| {
                 widgets.mouse_pressed(host, at, button, modifiers)
             });
@@ -8723,6 +8892,10 @@ impl Hooks for State {
     ) -> Flow {
         if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
             let (at, button) = (event.screen.mouse, event.button);
+            let drag = self.settings_drag_move(host, at, button);
+            if matches!(drag, Flow::Cancel) {
+                return drag;
+            }
             return self.settings_input(host, |widgets| widgets.mouse_dragged(host, at, button));
         }
         Flow::Continue
@@ -8805,6 +8978,10 @@ impl Hooks for State {
         event: &mut mod_api::ScreenMouseButtonReleasedPreEvent<'_>,
     ) -> Flow {
         if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
+            let drag = self.settings_drag_release(event.button);
+            if matches!(drag, Flow::Cancel) {
+                return drag;
+            }
             return self.settings_input(host, |widgets| widgets.mouse_released(event.button));
         }
         if self.terminal_active(host) {
@@ -8912,6 +9089,8 @@ impl Hooks for State {
             let mut screen_guard = self.settings_screen.lock().unwrap();
             let screen =
                 screen_guard.get_or_insert_with(|| SettingsScreen::new(width, &self.config(host)));
+            screen.width = width;
+            screen.height = height;
             event.draw.fill([0.0, 0.0, width, height], 0xe50b0d14);
             event
                 .draw
@@ -8948,6 +9127,47 @@ impl Hooks for State {
                         .draw
                         .text(label, [screen.left, y + 5.0], 0xffc7cada, false);
                 }
+            }
+            if screen.drag_mode {
+                let config = self.config(host);
+                let cards = [
+                    (
+                        "MINIMAP",
+                        config.map_style.x,
+                        config.map_style.y,
+                        128.0 * config.map_style.scale,
+                        128.0 * config.map_style.scale,
+                        0xff4b73d1,
+                    ),
+                    (
+                        "SPLITS",
+                        config.splits_style.x,
+                        config.splits_style.y,
+                        170.0 * config.splits_style.scale,
+                        90.0 * config.splits_style.scale,
+                        0xff7c58c7,
+                    ),
+                    (
+                        "HEALTH / MANA",
+                        width / 2.0 - 91.0 + config.health_mana.x,
+                        height - 44.0 + config.health_mana.y,
+                        182.0 * config.health_mana.scale,
+                        20.0 * config.health_mana.scale,
+                        0xffc84955,
+                    ),
+                ];
+                event.draw.text(
+                    "Drag an element • Esc to return",
+                    [screen.left + 145.0, height - 48.0],
+                    0xffd5d9e8,
+                    true,
+                );
+                for (label, x, y, w, h, color) in cards {
+                    event.draw.fill([x, y, w, h], 0x50202030);
+                    event.draw.fill([x, y, w, 2.0], color);
+                    event.draw.text(label, [x + 5.0, y + 5.0], 0xffffffff, true);
+                }
+                return;
             }
             event.draw.text(
                 "Changes are saved automatically",
@@ -9038,12 +9258,7 @@ impl Hooks for State {
         let hud_snapshot = self.hud.lock().unwrap();
         let stats = &hud_snapshot.stats;
         let hud_style = self.config(host).health_mana;
-        if hud_style.enabled
-            && (stats.health.is_some()
-                || stats.mana.is_some()
-                || stats.vitality.is_some()
-                || stats.defense.is_some())
-        {
+        if hud_style.enabled {
             let [screen_width, screen_height] = event.draw.size();
             let x = screen_width / 2.0 - 91.0 + hud_style.x;
             let bar_width = 182.0 * hud_style.scale;
@@ -9067,7 +9282,12 @@ impl Hooks for State {
                     .map(|(current, maximum)| format!("✎ {current}/{maximum}"))
                     .unwrap_or_default(),
             );
-            if hud_style.show_stats {
+            if hud_style.show_stats
+                && (stats.health.is_some()
+                    || stats.mana.is_some()
+                    || stats.vitality.is_some()
+                    || stats.defense.is_some())
+            {
                 event.draw.text(
                     &stat_line,
                     [x, screen_height - 58.0 + hud_style.y],
@@ -9147,27 +9367,20 @@ impl Hooks for State {
                 .draw(event.draw, &style, Instant::now());
         };
         let hud = self.hud.lock().unwrap();
-        let map_center = style.x + 64.0 * style.scale;
         let map_bottom = style.y + 128.0 * style.scale;
         if !boss_started {
             let score = hud.score.as_deref().unwrap_or("—");
             let crypts = hud.crypts.as_deref().unwrap_or("Crypts: —");
-            let score_x = (map_center
-                - host
-                    .text_width(&Text::literal(format!("Score: {score}")))
-                    .unwrap_or(0) as f32
-                    / 2.0)
-                .max(0.0);
             event.draw.text(
                 &format!("Score: {score}"),
-                [score_x, (style.y - 12.0).max(0.0)],
+                [style.x, map_bottom + 4.0],
                 0xffffffff,
                 true,
             );
             event
                 .draw
-                .text(crypts, [style.x, map_bottom + 4.0], 0xffffcc55, true);
-            let mut y = map_bottom + 18.0;
+                .text(crypts, [style.x, map_bottom + 18.0], 0xffffcc55, true);
+            let mut y = map_bottom + 32.0;
             for (name, started, duration) in &hud.timers {
                 let left = duration.saturating_sub(started.elapsed()).as_secs_f32();
                 event
@@ -9185,10 +9398,7 @@ impl Hooks for State {
                 };
                 event.draw.text(
                     rank,
-                    [
-                        style.x + 128.0 * style.scale + 4.0,
-                        (style.y - 12.0).max(0.0),
-                    ],
+                    [style.x + 72.0 * style.scale, map_bottom + 4.0],
                     0xff44ff77,
                     true,
                 );
@@ -9684,7 +9894,21 @@ impl Hooks for State {
                             }
                             if due_after(&self.last_entity_scan, Duration::from_millis(250)) {
                                 let keys = self.dungeon_keys.lock().unwrap();
-                                let doors = scan_doors(host, level, &projection, &keys);
+                                let mut doors = scan_doors(host, level, &projection, &keys);
+                                let blood_rush = self
+                                    .hud
+                                    .lock()
+                                    .unwrap()
+                                    .phase
+                                    .as_ref()
+                                    .is_some_and(|(phase, _)| *phase == "Blood");
+                                if blood_rush
+                                    && !projection.room.to_ascii_lowercase().contains("fairy")
+                                    && let Some(fairy_door) =
+                                        fairy_room_door(host, level, &projection, rooms, &doors)
+                                {
+                                    doors.insert(fairy_door, "fairy_entry");
+                                }
                                 *self.dungeon_doors.lock().unwrap() = doors;
                                 if config.dungeon_secrets
                                     && config.waypoints.auto_hide_found
