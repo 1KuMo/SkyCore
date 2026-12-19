@@ -1330,6 +1330,13 @@ Water Board après le démarrage de l'eau.
   protection qui annulaient des entrées ont été désactivés pour cette règle.
   `docs/NEXT_ROADMAP.md` est conservé jusqu'à livraison et validation.
 
+- **Réglages en jeu :** F8 ouvre maintenant un écran de configuration SkyCore
+  de style Stella, avec catégories Dungeon/HUD/Other, activation individuelle
+  des puzzles, overlays, filtres, terminaux, devices et économie, ainsi que
+  les positions et échelles de la minimap, des splits et des barres
+  vie/mana. Les changements sont sauvegardés dans le fichier d'instance
+  `skyblock_core/config.json`; les autres réglages existants sont conservés.
+
 **Exception explicite demandée ensuite par l'utilisateur :** les cinq
 raccourcis manuels `/trades`, `/stats`, `/loadout`, `/setspawn` et `/warp garden`
 sont réenregistrés et leur touche envoie la commande correspondante dans le

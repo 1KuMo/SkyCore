@@ -60,6 +60,13 @@
     "hide_checkmarks": true,
     "show_outline": true
   },
+  "health_mana": {
+    "enabled": true,
+    "show_stats": true,
+    "x": 0,
+    "y": 0,
+    "scale": 1
+  },
   "dungeon_features": {
     "room_analysis": true,
     "starred_mobs": true,

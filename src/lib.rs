@@ -355,6 +355,27 @@ struct DungeonMapStyle {
     hide_checkmarks: bool,
 }
 
+#[derive(Clone, Debug)]
+struct HudStyle {
+    enabled: bool,
+    x: f32,
+    y: f32,
+    scale: f32,
+    show_stats: bool,
+}
+
+impl Default for HudStyle {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            x: 0.0,
+            y: 0.0,
+            scale: 1.0,
+            show_stats: true,
+        }
+    }
+}
+
 impl Default for DungeonMapStyle {
     fn default() -> Self {
         // SkyBlock Enhanced (Hypixel)/config/skyblocker.json, dungeons.dungeonMap.
@@ -412,6 +433,7 @@ struct Config {
     highlight_hidden_mobs: bool,
     dungeon_minimap: bool,
     map_style: DungeonMapStyle,
+    health_mana: HudStyle,
     core_aliases: HashMap<i32, String>,
 }
 impl Default for Config {
@@ -453,6 +475,7 @@ impl Default for Config {
             highlight_hidden_mobs: true,
             dungeon_minimap: true,
             map_style: DungeonMapStyle::default(),
+            health_mana: HudStyle::default(),
             core_aliases: HashMap::new(),
         }
     }
@@ -927,6 +950,276 @@ struct PlayerStats {
     defense: Option<u32>,
 }
 
+const SETTINGS_SCREEN_ID: &str = "skycore_settings";
+
+struct SettingsScreen {
+    widgets: mod_api::client::widgets::Widgets,
+    tabs: Vec<mod_api::client::widgets::WidgetId>,
+    toggles: Vec<(mod_api::client::widgets::WidgetId, &'static str)>,
+    fields: Vec<(mod_api::client::widgets::WidgetId, &'static str)>,
+    close: mod_api::client::widgets::WidgetId,
+    category: usize,
+    left: f32,
+}
+
+impl SettingsScreen {
+    fn new(width: f32, config: &Config) -> Self {
+        use mod_api::client::widgets::{Button, Widgets};
+        let left = ((width - 620.0) / 2.0).max(10.0);
+        let mut widgets = Widgets::new();
+        let tabs = ["Dungeon", "HUD", "Other"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, label)| {
+                widgets.add_button(Button::new(
+                    [left - 8.0, 60.0 + i as f32 * 30.0, 100.0, 20.0],
+                    Text::literal(label),
+                ))
+            })
+            .collect();
+        let close = widgets.add_button(Button::new(
+            [left + 500.0, 30.0, 100.0, 20.0],
+            Text::literal("Save & close"),
+        ));
+        let mut screen = Self {
+            widgets,
+            tabs,
+            toggles: Vec::new(),
+            fields: Vec::new(),
+            close,
+            category: 0,
+            left,
+        };
+        screen.rebuild(config, left);
+        screen
+    }
+
+    fn rebuild(&mut self, config: &Config, left: f32) {
+        // The widget group is rebuilt on tab changes; this keeps the controls
+        // deterministic and prevents stale controls from hidden categories.
+        use mod_api::client::widgets::{Button, TextField};
+        let mut widgets = mod_api::client::widgets::Widgets::new();
+        self.tabs = ["Dungeon", "HUD", "Other"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, label)| {
+                widgets.add_button(Button::new(
+                    [left - 8.0, 60.0 + i as f32 * 30.0, 100.0, 20.0],
+                    Text::literal(label),
+                ))
+            })
+            .collect();
+        self.close = widgets.add_button(Button::new(
+            [left + 500.0, 30.0, 100.0, 20.0],
+            Text::literal("Save & close"),
+        ));
+        self.toggles.clear();
+        self.fields.clear();
+        let mut y = 70.0;
+        let toggle = |widgets: &mut mod_api::client::widgets::Widgets,
+                      list: &mut Vec<_>,
+                      label,
+                      key,
+                      value,
+                      x,
+                      y| {
+            let id = widgets.add_button(Button::new(
+                [x, y, 285.0, 20.0],
+                Text::literal(format!("{}: {}", label, if value { "ON" } else { "OFF" })),
+            ));
+            list.push((id, key));
+        };
+        let field = |widgets: &mut mod_api::client::widgets::Widgets,
+                     list: &mut Vec<_>,
+                     label,
+                     key,
+                     value: f32,
+                     x,
+                     y| {
+            let id = widgets.add_text_field(TextField::new([x + 145.0, y, 140.0, 20.0], 12));
+            if let Some(input) = widgets.text_field_mut(id) {
+                input.set_value(&format!("{value:.2}"));
+            }
+            list.push((id, key));
+            let _ = label;
+        };
+        match self.category {
+            0 => {
+                for (label, key, value) in [
+                    ("Dungeon minimap", "dungeon_minimap", config.dungeon_minimap),
+                    ("Room analysis", "room_analysis", config.room_analysis),
+                    ("Secrets", "dungeon_secrets", config.dungeon_secrets),
+                    (
+                        "Terminal solvers",
+                        "terminal_solvers",
+                        config.terminal_solvers,
+                    ),
+                    ("Dungeon alerts", "dungeon_alerts", config.dungeon_alerts),
+                    ("Run timers", "run_timers", config.run_timers),
+                    (
+                        "Secret bats",
+                        "highlight_secret_bats",
+                        config.highlight_secret_bats,
+                    ),
+                    (
+                        "Hidden mobs",
+                        "highlight_hidden_mobs",
+                        config.highlight_hidden_mobs,
+                    ),
+                    ("Waypoints", "waypoints", config.waypoints.enabled),
+                    ("Blaze puzzle", "puzzle_blaze", config.puzzle_blaze),
+                    (
+                        "Three Weirdos",
+                        "puzzle_three_weirdos",
+                        config.puzzle_three_weirdos,
+                    ),
+                    (
+                        "Tic-tac-toe",
+                        "puzzle_tic_tac_toe",
+                        config.puzzle_tic_tac_toe,
+                    ),
+                    ("Boulder puzzle", "puzzle_boulder", config.puzzle_boulder),
+                    (
+                        "Creeper beams",
+                        "puzzle_creeper_beams",
+                        config.puzzle_creeper_beams,
+                    ),
+                    ("Quiz puzzle", "puzzle_quiz", config.puzzle_quiz),
+                    ("Ice fill", "puzzle_ice_fill", config.puzzle_ice_fill),
+                    ("Ice path", "puzzle_ice_path", config.puzzle_ice_path),
+                    (
+                        "Water board",
+                        "puzzle_water_board",
+                        config.puzzle_water_board,
+                    ),
+                    (
+                        "Teleport maze",
+                        "puzzle_teleport_maze",
+                        config.puzzle_teleport_maze,
+                    ),
+                ] {
+                    toggle(
+                        &mut widgets,
+                        &mut self.toggles,
+                        label,
+                        key,
+                        value,
+                        left + 145.0,
+                        y,
+                    );
+                    y += 24.0;
+                }
+                for (label, key, value) in [
+                    ("Map outline", "map_outline", config.map_style.outline),
+                    ("Fancy map", "map_fancy", config.map_style.fancy),
+                    (
+                        "Room labels",
+                        "map_room_labels",
+                        config.map_style.show_room_labels,
+                    ),
+                    (
+                        "Self head",
+                        "map_self_head",
+                        config.map_style.show_self_head,
+                    ),
+                ] {
+                    toggle(
+                        &mut widgets,
+                        &mut self.toggles,
+                        label,
+                        key,
+                        value,
+                        left + 145.0,
+                        y,
+                    );
+                    y += 24.0;
+                }
+            }
+            1 => {
+                toggle(
+                    &mut widgets,
+                    &mut self.toggles,
+                    "Health / mana HUD",
+                    "health_mana",
+                    config.health_mana.enabled,
+                    left + 145.0,
+                    y,
+                );
+                y += 28.0;
+                toggle(
+                    &mut widgets,
+                    &mut self.toggles,
+                    "Stats above bars",
+                    "health_mana_stats",
+                    config.health_mana.show_stats,
+                    left + 145.0,
+                    y,
+                );
+                y += 32.0;
+                for (label, key, value) in [
+                    ("Map X", "map_x", config.map_style.x),
+                    ("Map Y", "map_y", config.map_style.y),
+                    ("Map scale", "map_scale", config.map_style.scale),
+                    ("Splits X", "splits_x", config.splits_style.x),
+                    ("Splits Y", "splits_y", config.splits_style.y),
+                    ("Splits scale", "splits_scale", config.splits_style.scale),
+                    ("Bars X", "bars_x", config.health_mana.x),
+                    ("Bars Y", "bars_y", config.health_mana.y),
+                    ("Bars scale", "bars_scale", config.health_mana.scale),
+                ] {
+                    let _ = label;
+                    field(
+                        &mut widgets,
+                        &mut self.fields,
+                        label,
+                        key,
+                        value,
+                        left + 145.0,
+                        y,
+                    );
+                    y += 24.0;
+                }
+            }
+            _ => {
+                for (label, key, value) in [
+                    ("Item protection", "item_protection", config.item_protection),
+                    ("Slot bindings", "slot_bindings", config.slot_bindings),
+                    ("Spirit leap menu", "leap_menu", config.leap_menu),
+                    ("Economy overlays", "economy", config.economy.enabled),
+                    ("Class ability", "class_ability", config.class_ability),
+                    ("Render filters", "render_filters", true),
+                    ("Melody solver", "terminal_melody", config.terminals.melody),
+                    ("Simon Says", "device_simon", config.devices.simon),
+                    ("Arrow align", "device_arrow", config.devices.align),
+                    (
+                        "Device alerts",
+                        "device_alerts",
+                        config.devices.completion_alert,
+                    ),
+                    ("Item list", "economy_item_list", config.economy.browser),
+                    (
+                        "Chest profit",
+                        "economy_chest_profit",
+                        config.economy.profit,
+                    ),
+                ] {
+                    toggle(
+                        &mut widgets,
+                        &mut self.toggles,
+                        label,
+                        key,
+                        value,
+                        left + 145.0,
+                        y,
+                    );
+                    y += 24.0;
+                }
+            }
+        }
+        self.widgets = widgets;
+    }
+}
+
 struct State {
     terminals: Mutex<terminals::Solver>,
     devices: Mutex<devices::Devices>,
@@ -934,7 +1227,8 @@ struct State {
     economy: Mutex<economy::Economy>,
     item_browser: Mutex<item_browser::Browser>,
     chest_profit: Mutex<chest_profit::View>,
-    config: OnceLock<Config>,
+    config: Mutex<Config>,
+    config_loaded: AtomicBool,
     points: OnceLock<Vec<Point>>,
     rooms: OnceLock<Vec<RoomInfo>>,
     inventory: Mutex<inventory::Inventory>,
@@ -981,6 +1275,8 @@ struct State {
     last_boulder_scan: Mutex<Option<Instant>>,
     last_beams_scan: Mutex<Option<Instant>>,
     last_ttt_scan: Mutex<Option<Instant>>,
+    settings_screen: Mutex<Option<SettingsScreen>>,
+    settings_close: AtomicBool,
 }
 
 impl Default for State {
@@ -992,7 +1288,8 @@ impl Default for State {
             economy: Mutex::new(economy::Economy::default()),
             item_browser: Mutex::new(item_browser::Browser::default()),
             chest_profit: Mutex::new(chest_profit::View::default()),
-            config: OnceLock::new(),
+            config: Mutex::new(Config::default()),
+            config_loaded: AtomicBool::new(false),
             points: OnceLock::new(),
             rooms: OnceLock::new(),
             inventory: Mutex::new(inventory::Inventory::default()),
@@ -1039,26 +1336,220 @@ impl Default for State {
             last_boulder_scan: Mutex::new(None),
             last_beams_scan: Mutex::new(None),
             last_ttt_scan: Mutex::new(None),
+            settings_screen: Mutex::new(None),
+            settings_close: AtomicBool::new(false),
+        }
+    }
+}
+
+impl State {
+    fn config_from_loaded(&self) -> Config {
+        self.config.lock().unwrap().clone()
+    }
+
+    fn config(&self, host: &dyn ClientHost) -> Config {
+        if !self.config_loaded.load(Ordering::Acquire) {
+            let loaded = load_config(host);
+            *self.config.lock().unwrap() = loaded;
+            self.config_loaded.store(true, Ordering::Release);
+        }
+        self.config.lock().unwrap().clone()
+    }
+
+    fn save_config(&self, host: &dyn ClientHost) {
+        let config = self.config.lock().unwrap().clone();
+        let mut value = mod_api::ConfigPath::new("skyblock_core/config.json")
+            .ok()
+            .and_then(|path| host.data_files().read(&path).ok())
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .or_else(|| read_json(host, CONFIG_PATH, Some("skyblock_core/config.json")))
+            .unwrap_or_else(|| serde_json::json!({}));
+        value["dungeon_features"]["room_analysis"] = config.room_analysis.into();
+        value["dungeon_features"]["starred_mobs"] = config.dungeon_star_scan.into();
+        value["dungeon_features"]["secrets"] = config.dungeon_secrets.into();
+        value["dungeon_features"]["terminal_solvers"] = config.terminal_solvers.into();
+        value["dungeon_features"]["alerts"] = config.dungeon_alerts.into();
+        value["dungeon_features"]["run_timers"] = config.run_timers.into();
+        value["dungeon_features"]["minimap"] = config.dungeon_minimap.into();
+        value["dungeon_features"]["highlight_secret_bats"] = config.highlight_secret_bats.into();
+        value["dungeon_features"]["highlight_hidden_mobs"] = config.highlight_hidden_mobs.into();
+        value["puzzle_solvers"]["blaze"] = config.puzzle_blaze.into();
+        value["puzzle_solvers"]["three_weirdos"] = config.puzzle_three_weirdos.into();
+        value["puzzle_solvers"]["tic_tac_toe"] = config.puzzle_tic_tac_toe.into();
+        value["puzzle_solvers"]["boulder"] = config.puzzle_boulder.into();
+        value["puzzle_solvers"]["creeper_beams"] = config.puzzle_creeper_beams.into();
+        value["puzzle_solvers"]["quiz"] = config.puzzle_quiz.into();
+        value["puzzle_solvers"]["ice_fill"] = config.puzzle_ice_fill.into();
+        value["puzzle_solvers"]["ice_path"] = config.puzzle_ice_path.into();
+        value["puzzle_solvers"]["water_board"] = config.puzzle_water_board.into();
+        value["puzzle_solvers"]["teleport_maze"] = config.puzzle_teleport_maze.into();
+        value["dungeon_map"]["x"] = config.map_style.x.into();
+        value["dungeon_map"]["y"] = config.map_style.y.into();
+        value["dungeon_map"]["scale"] = config.map_style.scale.into();
+        value["dungeon_map"]["show_outline"] = config.map_style.outline.into();
+        value["dungeon_map"]["fancy"] = config.map_style.fancy.into();
+        value["dungeon_map"]["show_room_labels"] = config.map_style.show_room_labels.into();
+        value["dungeon_map"]["show_self_head"] = config.map_style.show_self_head.into();
+        value["dungeon_splits"]["x"] = config.splits_style.x.into();
+        value["dungeon_splits"]["y"] = config.splits_style.y.into();
+        value["dungeon_splits"]["scale"] = config.splits_style.scale.into();
+        value["waypoints"]["enabled"] = config.waypoints.enabled.into();
+        value["spirit_leap"]["enabled"] = config.leap_menu.into();
+        value["class_ability"]["enabled"] = config.class_ability.into();
+        value["inventory_features"]["item_protection"] = config.item_protection.into();
+        value["inventory_features"]["slot_bindings"] = config.slot_bindings.into();
+        value["economy"]["enabled"] = config.economy.enabled.into();
+        value["economy"]["item_list"] = config.economy.browser.into();
+        value["economy"]["chest_profit"] = config.economy.profit.into();
+        value["terminals"]["melody"] = config.terminals.melody.into();
+        value["devices"]["simon_says"] = config.devices.simon.into();
+        value["devices"]["arrow_align"] = config.devices.align.into();
+        value["devices"]["completion_alert"] = config.devices.completion_alert.into();
+        value["health_mana"]["enabled"] = config.health_mana.enabled.into();
+        value["health_mana"]["show_stats"] = config.health_mana.show_stats.into();
+        value["health_mana"]["x"] = config.health_mana.x.into();
+        value["health_mana"]["y"] = config.health_mana.y.into();
+        value["health_mana"]["scale"] = config.health_mana.scale.into();
+        if let Ok(path) = mod_api::ConfigPath::new("skyblock_core/config.json")
+            && let Ok(bytes) = serde_json::to_vec_pretty(&value)
+        {
+            let _ = host.data_files().write(&path, &bytes);
+        }
+    }
+
+    fn toggle_setting(&self, host: &dyn ClientHost, key: &str) {
+        let mut config = self.config.lock().unwrap();
+        let value = match key {
+            "dungeon_minimap" => &mut config.dungeon_minimap,
+            "room_analysis" => &mut config.room_analysis,
+            "dungeon_secrets" => &mut config.dungeon_secrets,
+            "terminal_solvers" => &mut config.terminal_solvers,
+            "dungeon_alerts" => &mut config.dungeon_alerts,
+            "run_timers" => &mut config.run_timers,
+            "highlight_secret_bats" => &mut config.highlight_secret_bats,
+            "highlight_hidden_mobs" => &mut config.highlight_hidden_mobs,
+            "waypoints" => &mut config.waypoints.enabled,
+            "health_mana" => &mut config.health_mana.enabled,
+            "health_mana_stats" => &mut config.health_mana.show_stats,
+            "item_protection" => &mut config.item_protection,
+            "slot_bindings" => &mut config.slot_bindings,
+            "leap_menu" => &mut config.leap_menu,
+            "economy" => &mut config.economy.enabled,
+            "class_ability" => &mut config.class_ability,
+            "puzzle_blaze" => &mut config.puzzle_blaze,
+            "puzzle_three_weirdos" => &mut config.puzzle_three_weirdos,
+            "puzzle_tic_tac_toe" => &mut config.puzzle_tic_tac_toe,
+            "puzzle_boulder" => &mut config.puzzle_boulder,
+            "puzzle_creeper_beams" => &mut config.puzzle_creeper_beams,
+            "puzzle_quiz" => &mut config.puzzle_quiz,
+            "puzzle_ice_fill" => &mut config.puzzle_ice_fill,
+            "puzzle_ice_path" => &mut config.puzzle_ice_path,
+            "puzzle_water_board" => &mut config.puzzle_water_board,
+            "puzzle_teleport_maze" => &mut config.puzzle_teleport_maze,
+            "map_outline" => &mut config.map_style.outline,
+            "map_fancy" => &mut config.map_style.fancy,
+            "map_room_labels" => &mut config.map_style.show_room_labels,
+            "map_self_head" => &mut config.map_style.show_self_head,
+            "terminal_melody" => &mut config.terminals.melody,
+            "device_simon" => &mut config.devices.simon,
+            "device_arrow" => &mut config.devices.align,
+            "device_alerts" => &mut config.devices.completion_alert,
+            "economy_item_list" => &mut config.economy.browser,
+            "economy_chest_profit" => &mut config.economy.profit,
+            _ => return,
+        };
+        *value = !*value;
+        drop(config);
+        self.save_config(host);
+    }
+
+    fn set_position(&self, host: &dyn ClientHost, key: &str, value: &str) {
+        let Ok(value) = value.parse::<f32>() else {
+            return;
+        };
+        if !value.is_finite() {
+            return;
+        }
+        let mut config = self.config.lock().unwrap();
+        match key {
+            "map_x" => config.map_style.x = value,
+            "map_y" => config.map_style.y = value,
+            "map_scale" => config.map_style.scale = value.clamp(0.25, 4.0),
+            "splits_x" => config.splits_style.x = value,
+            "splits_y" => config.splits_style.y = value,
+            "splits_scale" => config.splits_style.scale = value.clamp(0.25, 4.0),
+            "bars_x" => config.health_mana.x = value,
+            "bars_y" => config.health_mana.y = value,
+            "bars_scale" => config.health_mana.scale = value.clamp(0.25, 4.0),
+            _ => return,
+        }
+        drop(config);
+        self.save_config(host);
+    }
+
+    fn settings_input(
+        &self,
+        host: &dyn ClientHost,
+        input: impl FnOnce(&mut mod_api::client::widgets::Widgets) -> mod_api::client::widgets::Outcome,
+    ) -> Flow {
+        if host.mod_screen() != Some(SETTINGS_SCREEN_ID) {
+            return Flow::Continue;
+        }
+        let mut screen_guard = self.settings_screen.lock().unwrap();
+        let Some(screen) = screen_guard.as_mut() else {
+            return Flow::Continue;
+        };
+        let outcome = input(&mut screen.widgets);
+        use mod_api::client::widgets::Outcome;
+        match outcome {
+            Outcome::Pressed(id) if id == screen.close => {
+                self.settings_close.store(true, Ordering::Release);
+            }
+            Outcome::Pressed(id) => {
+                if let Some(index) = screen.tabs.iter().position(|tab| *tab == id) {
+                    screen.category = index;
+                    let config = self.config(host);
+                    screen.rebuild(&config, screen.left);
+                } else if let Some((_, key)) =
+                    screen.toggles.iter().find(|(toggle, _)| *toggle == id)
+                {
+                    self.toggle_setting(host, key);
+                    let config = self.config(host);
+                    screen.rebuild(&config, screen.left);
+                }
+            }
+            Outcome::Changed(id) | Outcome::Submitted(id) => {
+                if let Some((_, key)) = screen.fields.iter().find(|(field, _)| *field == id)
+                    && let Some(value) = screen.widgets.text_field(id).map(|field| field.value())
+                {
+                    self.set_position(host, key, value);
+                }
+            }
+            _ => {}
+        }
+        if outcome.handled() {
+            Flow::Cancel
+        } else {
+            Flow::Continue
         }
     }
 }
 
 impl State {
     fn terminal_active(&self, host: &dyn ClientHost) -> bool {
+        let config = self.config(host);
         self.zone.lock().unwrap().in_catacombs
-            && self.config.get().is_none_or(|c| c.terminal_solvers)
+            && config.terminal_solvers
             && host.screen_menu().is_some()
             && host.screen_title().is_some_and(|t| {
-                terminal_kind(&clean_zone_text(&t)).is_some_and(|kind| {
-                    kind != TerminalKind::Melody
-                        || self.config.get().is_none_or(|c| c.terminals.melody)
-                })
+                terminal_kind(&clean_zone_text(&t))
+                    .is_some_and(|kind| kind != TerminalKind::Melody || config.terminals.melody)
             })
     }
 
     fn leap_active(&self, host: &dyn ClientHost) -> bool {
         self.zone.lock().unwrap().in_catacombs
-            && self.config.get().is_none_or(|c| c.leap_menu)
+            && self.config(host).leap_menu
             && host
                 .screen_title()
                 .is_some_and(|s| clean_zone_text(&s).trim() == "Spirit Leap")
@@ -1221,6 +1712,23 @@ fn load_config(host: &dyn ClientHost) -> Config {
         config.map_style.show_self_head = bool_field(o, "show_self_head", true);
         config.map_style.show_room_labels = bool_field(o, "show_room_labels", true);
         config.map_style.hide_checkmarks = bool_field(o, "hide_checkmarks", true);
+    }
+    if let Some(o) = value
+        .get("health_mana")
+        .and_then(serde_json::Value::as_object)
+    {
+        let number = |name: &str, default: f32| {
+            o.get(name)
+                .and_then(serde_json::Value::as_f64)
+                .filter(|value| value.is_finite())
+                .map(|value| value as f32)
+                .unwrap_or(default)
+        };
+        config.health_mana.enabled = bool_field(o, "enabled", true);
+        config.health_mana.show_stats = bool_field(o, "show_stats", true);
+        config.health_mana.x = number("x", 0.0);
+        config.health_mana.y = number("y", 0.0);
+        config.health_mana.scale = number("scale", 1.0).clamp(0.25, 4.0);
     }
     if let Some(o) = value
         .get("render_filters")
@@ -7870,7 +8378,12 @@ impl Hooks for State {
         if event.action != mod_api::KeyAction::Press || !host.playing() {
             return;
         }
-        let config = self.config.get_or_init(|| load_config(host));
+        if event.key == "key.keyboard.f8" {
+            *self.settings_screen.lock().unwrap() = None;
+            host.mod_screen_open(SETTINGS_SCREEN_ID);
+            return;
+        }
+        let config = self.config(host);
         if !config.class_ability
             || !self.in_skyblock.load(Ordering::Relaxed)
             || !self.zone.lock().unwrap().in_catacombs
@@ -7892,9 +8405,7 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ExtractBlockScreenEffectEvent,
     ) -> Flow {
-        if self.config.get_or_init(|| load_config(host)).filters.fire
-            && event.effect == mod_api::BlockScreenEffect::Fire
-        {
+        if self.config(host).filters.fire && event.effect == mod_api::BlockScreenEffect::Fire {
             event.cancelled = true;
             return Flow::Cancel;
         }
@@ -7933,7 +8444,7 @@ impl Hooks for State {
         event: &mut mod_api::ScreenRenderPreEvent<'_>,
     ) -> Flow {
         if self.terminal_active(host) {
-            let config = self.config.get_or_init(|| load_config(host));
+            let config = self.config(host);
             if config.terminals.custom_gui {
                 self.terminals.lock().unwrap().render(
                     host,
@@ -7964,7 +8475,7 @@ impl Hooks for State {
         };
         let size = event.draw.size();
         *self.leap_size.lock().unwrap() = size;
-        let scale = self.config.get().map_or(1.0, |c| c.leap_scale);
+        let scale = self.config(host).leap_scale;
         let party = self.leap_party.lock().unwrap();
         let targets = party.targets(host, menu);
         event.draw.fill([0.0, 0.0, size[0], size[1]], 0x88000000);
@@ -8031,6 +8542,11 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenKeyPressedPreEvent<'_>,
     ) -> Flow {
+        if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
+            return self.settings_input(host, |widgets| {
+                widgets.key_pressed(host, event.key, event.modifiers)
+            });
+        }
         if self.terminal_active(host) {
             if event.key == "key.keyboard.escape"
                 || vanilla_key_matches(host, "key.inventory", event.key)
@@ -8042,7 +8558,7 @@ impl Hooks for State {
                     b.owner.is_empty() && b.id.starts_with("key.hotbar.") && b.key == event.key
                 });
             if override_key && !event.repeat {
-                let config = self.config.get_or_init(|| load_config(host));
+                let config = self.config(host);
                 let mut solver = self.terminals.lock().unwrap();
                 if let Some(slot) = solver.hovered(event.screen.mouse) {
                     solver.click(
@@ -8090,7 +8606,7 @@ impl Hooks for State {
                 return Flow::Cancel;
             }
         }
-        let config = self.config.get_or_init(|| load_config(host));
+        let config = self.config(host);
         if config.item_protection
             && host.all_keybinds().iter().any(|b| {
                 b.owner.is_empty()
@@ -8138,7 +8654,7 @@ impl Hooks for State {
         if !self.in_skyblock.load(Ordering::Relaxed) || event.screen.id != "inventory" {
             return Flow::Continue;
         }
-        let config = self.config.get_or_init(|| load_config(host));
+        let config = self.config(host);
         if self.inventory.lock().unwrap().key(
             host,
             event.key,
@@ -8158,6 +8674,12 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>,
     ) -> Flow {
+        if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
+            let (at, button, modifiers) = (event.screen.mouse, event.button, event.modifiers);
+            return self.settings_input(host, |widgets| {
+                widgets.mouse_pressed(host, at, button, modifiers)
+            });
+        }
         if self.terminal_active(host) {
             // Let the writable container input hook handle this same press,
             // without a one-tick delay or falling through to vanilla clicks.
@@ -8183,7 +8705,7 @@ impl Hooks for State {
         }
         if event.button == 0 {
             let size = *self.leap_size.lock().unwrap();
-            let scale = self.config.get().map_or(1.0, |c| c.leap_scale);
+            let scale = self.config(host).leap_scale;
             let count = leap::slots(self.leap_party.lock().unwrap().own).len();
             if let Some(index) =
                 (0..count).find(|&i| leap::hit(leap::button(i, size, scale), event.screen.mouse))
@@ -8194,6 +8716,18 @@ impl Hooks for State {
         Flow::Cancel
     }
 
+    fn screen_mouse_dragged_pre(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut mod_api::ScreenMouseDraggedPreEvent<'_>,
+    ) -> Flow {
+        if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
+            let (at, button) = (event.screen.mouse, event.button);
+            return self.settings_input(host, |widgets| widgets.mouse_dragged(host, at, button));
+        }
+        Flow::Continue
+    }
+
     fn render_tooltip_pre(
         &self,
         host: &dyn ClientHost,
@@ -8201,7 +8735,7 @@ impl Hooks for State {
     ) -> Flow {
         if self.leap_active(host)
             || (self.zone.lock().unwrap().in_catacombs
-                && self.config.get().is_none_or(|c| c.terminal_solvers)
+                && self.config(host).terminal_solvers
                 && host
                     .screen_title()
                     .is_some_and(|t| terminal_kind(&clean_zone_text(&t)).is_some()))
@@ -8220,7 +8754,7 @@ impl Hooks for State {
             if self.in_skyblock.load(Ordering::Relaxed)
                 && host.screen_menu().is_some()
                 && event.stack.is_some()
-                && self.config.get().is_some_and(|c| c.economy.enabled)
+                && self.config(host).economy.enabled
                 && event
                     .elements
                     .iter()
@@ -8249,9 +8783,12 @@ impl Hooks for State {
 
     fn screen_char_typed_pre(
         &self,
-        _: &dyn ClientHost,
+        host: &dyn ClientHost,
         event: &mut mod_api::ScreenCharTypedPreEvent<'_>,
     ) -> Flow {
+        if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
+            return self.settings_input(host, |widgets| widgets.char_typed(host, event.c));
+        }
         if self.in_skyblock.load(Ordering::Relaxed)
             && event.screen.id == "inventory"
             && self.item_browser.lock().unwrap().char_typed(event.c)
@@ -8267,6 +8804,9 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseButtonReleasedPreEvent<'_>,
     ) -> Flow {
+        if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
+            return self.settings_input(host, |widgets| widgets.mouse_released(event.button));
+        }
         if self.terminal_active(host) {
             return Flow::Continue;
         }
@@ -8300,7 +8840,7 @@ impl Hooks for State {
         if !self.in_skyblock.load(Ordering::Relaxed) {
             return;
         }
-        let config = self.config.get_or_init(|| load_config(host));
+        let config = self.config(host);
         if !config.economy.enabled {
             return;
         }
@@ -8367,11 +8907,64 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenRenderPostEvent<'_>,
     ) {
+        if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
+            let [width, height] = event.draw.size();
+            let mut screen_guard = self.settings_screen.lock().unwrap();
+            let screen =
+                screen_guard.get_or_insert_with(|| SettingsScreen::new(width, &self.config(host)));
+            event.draw.fill([0.0, 0.0, width, height], 0xe50b0d14);
+            event
+                .draw
+                .fill([screen.left - 18.0, 0.0, 640.0, height], 0xff151923);
+            event
+                .draw
+                .fill([screen.left - 18.0, 0.0, 116.0, height], 0xff10131c);
+            event
+                .draw
+                .text("SKYCORE", [screen.left, 8.0], 0xff8ca8ff, true);
+            event.draw.text(
+                match screen.category {
+                    0 => "Dungeon",
+                    1 => "HUD layout",
+                    _ => "Other",
+                },
+                [screen.left + 145.0, 52.0],
+                0xffffffff,
+                true,
+            );
+            if screen.category == 1 {
+                for (label, y) in [
+                    ("Map X", 130.0),
+                    ("Map Y", 154.0),
+                    ("Map scale", 178.0),
+                    ("Splits X", 202.0),
+                    ("Splits Y", 226.0),
+                    ("Splits scale", 250.0),
+                    ("Bars X", 274.0),
+                    ("Bars Y", 298.0),
+                    ("Bars scale", 322.0),
+                ] {
+                    event
+                        .draw
+                        .text(label, [screen.left, y + 5.0], 0xffc7cada, false);
+                }
+            }
+            event.draw.text(
+                "Changes are saved automatically",
+                [screen.left, (height - 24.0).max(0.0)],
+                0xff7f879d,
+                true,
+            );
+            let _ = screen
+                .widgets
+                .draw(&mut *event.draw, host, event.screen.mouse);
+            return;
+        }
         if self.terminal_active(host) {
             return;
         }
         if self.in_skyblock.load(Ordering::Relaxed) && !self.leap_active(host) {
-            let config = self.config.get_or_init(|| load_config(host));
+            let config = self.config(host);
             self.inventory.lock().unwrap().render(
                 host,
                 event.draw,
@@ -8400,10 +8993,7 @@ impl Hooks for State {
         }
         if !self.zone.lock().unwrap().in_catacombs
             || self.item_browser.lock().unwrap().viewer()
-            || !self
-                .config
-                .get()
-                .is_none_or(|config| config.terminal_solvers)
+            || !self.config(host).terminal_solvers
         {
             return;
         }
@@ -8416,7 +9006,7 @@ impl Hooks for State {
         event: &mut mod_api::ScreenRenderForegroundEvent<'_>,
     ) {
         if self.terminal_active(host) {
-            let config = self.config.get_or_init(|| load_config(host));
+            let config = self.config(host);
             if !config.terminals.custom_gui {
                 self.terminals.lock().unwrap().render(
                     host,
@@ -8447,13 +9037,17 @@ impl Hooks for State {
         // with insufficient evidence.
         let hud_snapshot = self.hud.lock().unwrap();
         let stats = &hud_snapshot.stats;
-        if stats.health.is_some()
-            || stats.mana.is_some()
-            || stats.vitality.is_some()
-            || stats.defense.is_some()
+        let hud_style = self.config(host).health_mana;
+        if hud_style.enabled
+            && (stats.health.is_some()
+                || stats.mana.is_some()
+                || stats.vitality.is_some()
+                || stats.defense.is_some())
         {
             let [screen_width, screen_height] = event.draw.size();
-            let x = screen_width / 2.0 - 91.0;
+            let x = screen_width / 2.0 - 91.0 + hud_style.x;
+            let bar_width = 182.0 * hud_style.scale;
+            let bar_height = 8.0 * hud_style.scale;
             let stat_line = format!(
                 "{}{}{}{}",
                 stats
@@ -8473,30 +9067,35 @@ impl Hooks for State {
                     .map(|(current, maximum)| format!("✎ {current}/{maximum}"))
                     .unwrap_or_default(),
             );
-            event
-                .draw
-                .text(&stat_line, [x, screen_height - 58.0], 0xffffffff, true);
+            if hud_style.show_stats {
+                event.draw.text(
+                    &stat_line,
+                    [x, screen_height - 58.0 + hud_style.y],
+                    0xffffffff,
+                    true,
+                );
+            }
             for (y, value, color) in [
                 (
-                    screen_height - 44.0,
+                    screen_height - 44.0 + hud_style.y,
                     stats.health.map(|(current, maximum)| (current, maximum)),
                     0xffdd3333,
                 ),
                 (
-                    screen_height - 32.0,
+                    screen_height - 32.0 + hud_style.y,
                     stats.mana.map(|(current, maximum)| (current, maximum)),
                     0xff3366dd,
                 ),
             ] {
-                event.draw.fill([x, y, 182.0, 8.0], 0xaa202020);
+                event.draw.fill([x, y, bar_width, bar_height], 0xaa202020);
                 if let Some((current, maximum)) = value {
                     if maximum > 0 {
                         event.draw.fill(
                             [
                                 x,
                                 y,
-                                182.0 * (current.min(maximum) as f32 / maximum as f32),
-                                8.0,
+                                bar_width * (current.min(maximum) as f32 / maximum as f32),
+                                bar_height,
                             ],
                             color,
                         );
@@ -8509,23 +9108,14 @@ impl Hooks for State {
             return;
         }
         {
-            let config = self.config.get_or_init(|| load_config(host));
+            let config = self.config(host);
             let floor = self.dungeon_splits.lock().unwrap().floor_number();
             blood_camp::hud(host, event.draw, &config.blood_camp, floor);
         }
         let boss_started = self.hud.lock().unwrap().boss_started;
-        if self
-            .config
-            .get()
-            .is_none_or(|config| config.dungeon_minimap)
-            && !boss_started
-        {
+        if self.config(host).dungeon_minimap && !boss_started {
             if let Some(image) = self.map_image.lock().unwrap().as_ref() {
-                let style = self
-                    .config
-                    .get()
-                    .map(|config| config.map_style.clone())
-                    .unwrap_or_default();
+                let style = self.config(host).map_style.clone();
                 let mut draws = skyblocker_map_draws(image, &style, false);
                 draws.pop();
                 draws.extend(
@@ -8546,17 +9136,10 @@ impl Hooks for State {
                 );
             }
         }
-        let style = self
-            .config
-            .get()
-            .map(|config| config.map_style.clone())
-            .unwrap_or_default();
-        if self.config.get().is_none_or(|config| config.run_timers) {
-            let style = self
-                .config
-                .get()
-                .map(|config| config.splits_style.clone())
-                .unwrap_or_default();
+        let config = self.config(host);
+        let style = config.map_style.clone();
+        if config.run_timers {
+            let style = config.splits_style.clone();
             let _ = self
                 .dungeon_splits
                 .lock()
@@ -8564,7 +9147,6 @@ impl Hooks for State {
                 .draw(event.draw, &style, Instant::now());
         };
         let hud = self.hud.lock().unwrap();
-        let config = self.config.get();
         let map_center = style.x + 64.0 * style.scale;
         let map_bottom = style.y + 128.0 * style.scale;
         if !boss_started {
@@ -8594,7 +9176,7 @@ impl Hooks for State {
                 y += 14.0;
             }
         }
-        if config.is_none_or(|config| config.dungeon_alerts) {
+        if config.dungeon_alerts {
             if hud.announced_score >= 270 {
                 let rank = if hud.announced_score >= 300 {
                     "S+ 300"
@@ -8635,7 +9217,7 @@ impl Hooks for State {
         let line = clean_zone_text(&event.message.plain());
         if !event.overlay && self.zone.lock().unwrap().in_catacombs {
             self.devices.lock().unwrap().chat(&line);
-            if self.config.get().is_none_or(|c| c.devices.arrows) {
+            if self.config(host).devices.arrows {
                 self.devices.lock().unwrap().completion_chat(host, &line);
             }
         }
@@ -8669,15 +9251,12 @@ impl Hooks for State {
         });
         update_hud_from_line(&mut self.hud.lock().unwrap(), &line);
         update_dungeon_keys(&mut self.dungeon_keys.lock().unwrap(), &line);
-        if self
-            .config
-            .get()
-            .is_none_or(|config| config.puzzle_three_weirdos)
+        if self.config(host).puzzle_three_weirdos
             && let Some((npc, message)) = parse_npc_message(&line)
         {
             handle_weirdo_npc_message(host, self, npc, message);
         }
-        if self.config.get().is_none_or(|config| config.puzzle_quiz)
+        if self.config(host).puzzle_quiz
             && self
                 .projection
                 .lock()
@@ -8699,14 +9278,13 @@ impl Hooks for State {
             }
         }
         let lower = line.to_ascii_lowercase();
-        if self
-            .config
-            .get()
-            .is_none_or(|config| config.dungeon_secrets && config.waypoints.auto_hide_found)
-            && (count_increased
-                || lower.contains("you found a secret")
-                || lower.contains("secret found")
-                || lower.contains("secret!"))
+        if {
+            let config = self.config(host);
+            config.dungeon_secrets && config.waypoints.auto_hide_found
+        } && (count_increased
+            || lower.contains("you found a secret")
+            || lower.contains("secret found")
+            || lower.contains("secret!"))
         {
             let points = self.points.get_or_init(|| load_points(host, "secrets"));
             let projection = self.projection.lock().unwrap().clone();
@@ -8782,7 +9360,7 @@ impl Hooks for State {
         let mod_api::HostSide::Client(client) = host else {
             return Flow::Continue;
         };
-        let config = self.config.get_or_init(|| load_config(client));
+        let config = self.config(client);
         if config.puzzle_boulder && event.phase == mod_api::UsePhase::Block {
             consume_boulder_click(&mut self.boulder.lock().unwrap(), event.click.pos);
         }
@@ -8821,7 +9399,7 @@ impl Hooks for State {
         if event.pressed
             && event.mapping == "key.drop"
             && self.in_skyblock.load(Ordering::Relaxed)
-            && self.config.get().is_none_or(|c| c.item_protection)
+            && self.config(host).item_protection
             && self
                 .inventory
                 .lock()
@@ -8839,7 +9417,7 @@ impl Hooks for State {
         event: &mut mod_api::ContainerMouseInputPreEvent,
     ) -> Flow {
         if self.terminal_active(host) {
-            let config = self.config.get_or_init(|| load_config(host));
+            let config = self.config(host);
             if let mod_api::ContainerMouseInput::Button {
                 button,
                 pressed: true,
@@ -8860,7 +9438,7 @@ impl Hooks for State {
             return Flow::Cancel;
         }
         if self.in_skyblock.load(Ordering::Relaxed) {
-            let config = self.config.get_or_init(|| load_config(host));
+            let config = self.config(host);
             if self.inventory.lock().unwrap().mouse(
                 host,
                 event.menu,
@@ -8897,8 +9475,11 @@ impl Hooks for State {
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        if self.settings_close.swap(false, Ordering::AcqRel) {
+            host.mod_screen_close(SETTINGS_SCREEN_ID);
+        }
         {
-            let config = self.config.get_or_init(|| load_config(host));
+            let config = self.config(host);
             let clear = self.zone.lock().unwrap().in_catacombs
                 && !self.dungeon_splits.lock().unwrap().in_boss();
             blood_camp::scope(
@@ -8910,10 +9491,7 @@ impl Hooks for State {
                 let _ = host.chat_line(Text::literal(format!("[Odin] {message}")));
             }
         }
-        terminals::set_gui_scale(
-            self.terminal_active(host),
-            &self.config.get_or_init(|| load_config(host)).terminals,
-        );
+        terminals::set_gui_scale(self.terminal_active(host), &self.config(host).terminals);
         if self.terminal_active(host) {
             self.terminals.lock().unwrap().flush(host);
         }
@@ -8931,7 +9509,7 @@ impl Hooks for State {
         if !CORE_TICK_SEEN.swap(true, Ordering::Relaxed) {
             eprintln!("skyblock_core: client_tick_post active (native mod loaded)");
         }
-        let config = self.config.get_or_init(|| load_config(host));
+        let config = self.config(host);
         HIDE_FALLING_BLOCK_MODELS.store(config.filters.falling_blocks, Ordering::Relaxed);
         let points = self
             .points
@@ -9455,7 +10033,7 @@ impl Hooks for State {
             let zone_state = self.zone.lock().unwrap();
             let zone = zone_state.name.clone();
             let in_catacombs = zone_state.in_catacombs;
-            let config = self.config.get().expect("config initialized");
+            let config = self.config(host);
             let detection = self.room_detection.lock().unwrap().clone();
             let active = if in_catacombs {
                 detection.projection.as_ref().map_or(0, |projection| {
@@ -9509,9 +10087,8 @@ impl Hooks for State {
         _context: &dyn mod_api::LoopContext,
         event: &mut ClientParticleAddedEvent<'_>,
     ) -> Flow {
-        let filters = self.config.get().map(|config| &config.filters);
-        let defaults = Filters::default();
-        let filters = filters.unwrap_or(&defaults);
+        let config = self.config_from_loaded();
+        let filters = &config.filters;
         let matches = mod_api::__private::particle_name(event.options.ty).is_some_and(|name| {
             particle_matches(name, filters)
                 || drop_particle_matches(
@@ -9540,12 +10117,13 @@ impl Hooks for State {
             }
             return;
         }
-        if let Some(config) = self.config.get() {
+        let config = self.config(host);
+        {
             let entity = host.entity(event.entity_id);
             let name = entity.and_then(|e| e.name(host));
             let in_catacombs = self.zone.lock().unwrap().in_catacombs;
             if in_catacombs
-                && let Some(color) = dungeon_special_outline(event.kind, name.as_deref(), config)
+                && let Some(color) = dungeon_special_outline(event.kind, name.as_deref(), &config)
             {
                 *event.outline = Some(color);
                 return;
@@ -9601,7 +10179,7 @@ impl Hooks for State {
         if event.stage != RenderLevelStage::AfterLevel {
             return;
         }
-        let config = self.config.get_or_init(|| load_config(host));
+        let config = self.config(host);
         let waypoints_visible = *self.visible.lock().unwrap();
         let points = self
             .points
