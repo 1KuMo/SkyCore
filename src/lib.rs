@@ -992,7 +992,7 @@ impl SettingsScreen {
         use mod_api::client::widgets::{Button, Widgets};
         let left = ((width - 620.0) / 2.0).max(10.0);
         let mut widgets = Widgets::new();
-        let tabs = ["Dungeon", "HUD", "Other"]
+        let tabs = ["Dungeon", "HUD", "Bosses / M7", "Other"]
             .into_iter()
             .enumerate()
             .map(|(i, label)| {
@@ -1029,7 +1029,7 @@ impl SettingsScreen {
         // deterministic and prevents stale controls from hidden categories.
         use mod_api::client::widgets::{Button, TextField};
         let mut widgets = mod_api::client::widgets::Widgets::new();
-        self.tabs = ["Dungeon", "HUD", "Other"]
+        self.tabs = ["Dungeon", "HUD", "Bosses / M7", "Other"]
             .into_iter()
             .enumerate()
             .map(|(i, label)| {
@@ -1220,6 +1220,41 @@ impl SettingsScreen {
                     y += 24.0;
                 }
             }
+            2 => {
+                for (label, key, value) in [
+                    (
+                        "Professor timers",
+                        "professor_timers",
+                        config.professor_timers,
+                    ),
+                    (
+                        "Professor health",
+                        "professor_health",
+                        config.professor_health,
+                    ),
+                    ("Livid colors", "livid_colors", config.livid_colors),
+                    (
+                        "Goldor waypoints",
+                        "goldor_waypoints",
+                        config.goldor_waypoints,
+                    ),
+                    ("Dragon timer", "dragon_timer", config.dragon_timer),
+                    ("Dragon highlight", "dragon_boxes", config.dragon_boxes),
+                    ("Dragon tracer", "dragon_tracer", config.dragon_tracer),
+                    ("Dragon health", "dragon_health", config.dragon_health),
+                ] {
+                    toggle(
+                        &mut widgets,
+                        &mut self.toggles,
+                        label,
+                        key,
+                        value,
+                        left + 145.0,
+                        y,
+                    );
+                    y += 24.0;
+                }
+            }
             _ => {
                 for (label, key, value) in [
                     ("Item protection", "item_protection", config.item_protection),
@@ -1241,32 +1276,6 @@ impl SettingsScreen {
                         "Chest profit",
                         "economy_chest_profit",
                         config.economy.profit,
-                    ),
-                    (
-                        "Professor timers",
-                        "professor_timers",
-                        config.professor_timers,
-                    ),
-                    (
-                        "Professor health",
-                        "professor_health",
-                        config.professor_health,
-                    ),
-                    ("Livid colors", "livid_colors", config.livid_colors),
-                    (
-                        "Goldor waypoints",
-                        "goldor_waypoints",
-                        config.goldor_waypoints,
-                    ),
-                    ("M7 dragon timer", "dragon_timer", config.dragon_timer),
-                    ("M7 dragon boxes", "dragon_boxes", config.dragon_boxes),
-                    ("M7 dragon tracer", "dragon_tracer", config.dragon_tracer),
-                    ("M7 dragon health", "dragon_health", config.dragon_health),
-                    ("Room prediction", "room_prediction", config.room_prediction),
-                    (
-                        "Teammate missing alert",
-                        "teammate_missing_alert",
-                        config.teammate_missing_alert,
                     ),
                 ] {
                     toggle(
@@ -9181,6 +9190,7 @@ impl Hooks for State {
                 match screen.category {
                     0 => "Dungeon",
                     1 => "HUD layout",
+                    2 => "Bosses / M7",
                     _ => "Other",
                 },
                 [screen.left + 145.0, 52.0],
@@ -10423,6 +10433,15 @@ impl Hooks for State {
             let name = entity.and_then(|e| e.name(host));
             let in_catacombs = self.zone.lock().unwrap().in_catacombs;
             if in_catacombs
+                && config.livid_colors
+                && name.as_deref().is_some_and(|name| {
+                    clean_zone_text(name).to_ascii_lowercase().contains("livid")
+                })
+            {
+                *event.outline = Some(0xffff55ff);
+                return;
+            }
+            if in_catacombs
                 && self.dungeon_splits.lock().unwrap().floor_number() == 7
                 && config.dragon_boxes
                 && event.kind == "minecraft:ender_dragon"
@@ -10526,6 +10545,43 @@ impl Hooks for State {
                 &mut lines,
                 &mut quads,
             );
+            if self.dungeon_splits.lock().unwrap().floor_number() == 7
+                && (config.dragon_boxes || config.dragon_tracer)
+                && let Some(level) = host.level("minecraft:overworld")
+                && let Some(dragons) =
+                    level.entities_in(host, [-300.0, 0.0, -300.0], [300.0, 256.0, 300.0])
+            {
+                for dragon in dragons {
+                    if dragon
+                        .kind(host)
+                        .is_none_or(|kind| kind.id(host) != "minecraft:ender_dragon")
+                    {
+                        continue;
+                    }
+                    let Some(at) = dragon.position(host) else {
+                        continue;
+                    };
+                    if config.dragon_boxes {
+                        add_box(
+                            &mut lines,
+                            &mut quads,
+                            [at[0] - 2.0, at[1], at[2] - 2.0],
+                            [at[0] + 2.0, at[1] + 4.0, at[2] + 2.0],
+                            0xffffaa22,
+                            WorldDepth::ThroughWalls,
+                        );
+                    }
+                    if config.dragon_tracer {
+                        lines.push(WorldLine::new(
+                            [pos[0], pos[1] + 1.6, pos[2]],
+                            [at[0], at[1] + 2.0, at[2]],
+                            0xffffaa22,
+                            2.0,
+                            WorldDepth::ThroughWalls,
+                        ));
+                    }
+                }
+            }
         }
         if in_catacombs && config.puzzle_blaze {
             if let Some(projection) = projection.as_ref().filter(|projection| {
