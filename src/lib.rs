@@ -682,7 +682,11 @@ fn dungeon_map_runs(pixels: &[u8]) -> Vec<MapPixelRun> {
     runs
 }
 
-fn skyblocker_map_draws(image: &DungeonMapImage, style: &DungeonMapStyle) -> Vec<mod_api::GuiDraw> {
+fn skyblocker_map_draws(
+    image: &DungeonMapImage,
+    style: &DungeonMapStyle,
+    hide_player_markers: bool,
+) -> Vec<mod_api::GuiDraw> {
     use mod_api::{GuiDraw, client::hud_layout::PoseOp};
     let mut draws = vec![GuiDraw::Push(vec![
         PoseOp::Translate(style.x, style.y),
@@ -717,6 +721,11 @@ fn skyblocker_map_draws(image: &DungeonMapImage, style: &DungeonMapStyle) -> Vec
         });
     }
     for marker in &image.markers {
+        if hide_player_markers
+            && (marker.sprite.contains("/player") || marker.sprite.contains("/frame"))
+        {
+            continue;
+        }
         let [x, y] = marker.hud_position();
         draws.push(GuiDraw::Push(vec![
             PoseOp::Translate(x - 8.0, y - 12.0),
@@ -897,6 +906,9 @@ struct HudState {
     score: Option<String>,
     secrets: Option<String>,
     devices: Option<String>,
+    crypts: Option<String>,
+    stats: PlayerStats,
+    boss_started: bool,
     timers: Vec<(String, Instant, Duration)>,
     secret_count: Option<u32>,
     announced_score: u32,
@@ -905,6 +917,14 @@ struct HudState {
     phase: Option<(&'static str, Instant)>,
     splits: Vec<(&'static str, Duration)>,
     leap: Option<(String, Instant)>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct PlayerStats {
+    health: Option<(u32, u32)>,
+    mana: Option<(u32, u32)>,
+    vitality: Option<u32>,
+    defense: Option<u32>,
 }
 
 struct State {
@@ -4236,6 +4256,12 @@ fn dungeon_special_outline(kind: &str, name: Option<&str>, config: &Config) -> O
 
 fn update_hud_from_line(hud: &mut HudState, line: &str) {
     let lower = line.to_ascii_lowercase();
+    update_player_stats(&mut hud.stats, line);
+    if lower.contains("[npc] mort: here, i found this map")
+        || lower.contains("[npc] mort: right-click the orb")
+    {
+        hud.boss_started = false;
+    }
     if lower.contains("secret") {
         if let Some(value) = line
             .split_whitespace()
@@ -4254,6 +4280,13 @@ fn update_hud_from_line(hud: &mut HudState, line: &str) {
     }
     if lower.contains("terminal") || lower.contains("device") || lower.contains("lever") {
         hud.devices = Some(line.to_owned());
+    }
+    if lower.contains("crypts")
+        && let Some(value) = lower
+            .split_once("crypts")
+            .and_then(|(_, rest)| first_number(rest))
+    {
+        hud.crypts = Some(format!("Crypts: {value}"));
     }
     let proc_message = lower.contains("saved you")
         || lower.contains("second wind")
@@ -4295,6 +4328,9 @@ fn update_hud_from_line(hud: &mut HudState, line: &str) {
         None
     };
     if let Some(phase) = phase {
+        if phase != "Blood" {
+            hud.boss_started = true;
+        }
         let now = Instant::now();
         let started = *hud.run_started.get_or_insert(now);
         if hud
@@ -4523,6 +4559,48 @@ fn first_number(text: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+fn first_comma_number(text: &str) -> Option<u32> {
+    let mut token = String::new();
+    let mut started = false;
+    for ch in text.chars() {
+        if ch.is_ascii_digit() || (ch == ',' && started) {
+            token.push(ch);
+            started = true;
+        } else if started {
+            break;
+        }
+    }
+    (!token.is_empty())
+        .then(|| token.replace(',', "").parse::<u32>().ok())
+        .flatten()
+}
+
+fn resource_pair(line: &str, glyph: char) -> Option<(u32, u32)> {
+    let after = line.split_once(glyph)?.1;
+    let current = first_comma_number(after)?;
+    let maximum = after.split_once('/')?.1;
+    Some((current, first_comma_number(maximum)?))
+}
+
+fn resource_value(line: &str, glyph: char) -> Option<u32> {
+    first_comma_number(line.split_once(glyph)?.1)
+}
+
+fn update_player_stats(stats: &mut PlayerStats, line: &str) {
+    if let Some(value) = resource_pair(line, '❤') {
+        stats.health = Some(value);
+    }
+    if let Some(value) = resource_pair(line, '✎') {
+        stats.mana = Some(value);
+    }
+    if let Some(value) = resource_value(line, '❁') {
+        stats.vitality = Some(value);
+    }
+    if let Some(value) = resource_value(line, '❈') {
+        stats.defense = Some(value);
+    }
+}
+
 fn dungeon_score_from_parts(tab: &str) -> Option<u32> {
     let mut parts = [None; 4];
     for line in tab.lines() {
@@ -4559,8 +4637,11 @@ fn update_hud_from_tab(hud: &mut HudState, tab: &str) {
                 hud.secrets = Some(format!("{value}%"));
             }
         } else if lower.contains("crypts:") {
-            if let Some(value) = first_number(line) {
-                hud.devices = Some(format!("Crypts: {value}"));
+            if let Some(value) = lower
+                .split_once("crypts:")
+                .and_then(|(_, rest)| first_number(rest))
+            {
+                hud.crypts = Some(format!("Crypts: {value}"));
             }
         }
         if lower.contains("dungeon score") || lower.trim_start().starts_with("score:") {
@@ -5853,6 +5934,7 @@ mod odin_clay_tests {
         update_hud_from_line(&mut hud, "[BOSS] The Watcher: That will be enough for now.");
         assert!(hud.blood_ready_at.is_some());
         update_hud_from_line(&mut hud, "[BOSS] Maxor: There you are!");
+        assert!(hud.boss_started);
         assert_eq!(
             hud.splits.iter().map(|(name, _)| *name).collect::<Vec<_>>(),
             vec!["Blood", "Boss", "Maxor"]
@@ -5865,8 +5947,14 @@ mod odin_clay_tests {
         assert_eq!(hud.announced_score, 270);
         update_hud_from_tab(&mut hud, "Dungeon Score: 300\n");
         assert_eq!(hud.announced_score, 300);
-        update_hud_from_tab(&mut hud, "Floor 7    Dungeon Score: 286    Secrets: 9");
+        update_hud_from_tab(&mut hud, "Floor 7    Dungeon Score: 286    Crypts: 9");
         assert_eq!(hud.score.as_deref(), Some("286"));
+        assert_eq!(hud.crypts.as_deref(), Some("Crypts: 9"));
+        update_hud_from_line(&mut hud, "❤ 1,234/2,000   ❈ 456   ❁ 789   ✎ 321/654");
+        assert_eq!(hud.stats.health, Some((1234, 2000)));
+        assert_eq!(hud.stats.defense, Some(456));
+        assert_eq!(hud.stats.vitality, Some(789));
+        assert_eq!(hud.stats.mana, Some((321, 654)));
         assert_eq!(
             dungeon_score_from_parts("Skill: 100\nExplore: 85\nSpeed: 90\nBonus: 25"),
             Some(300)
@@ -8357,10 +8445,67 @@ impl Hooks for State {
         // Keep a small, unambiguous load indicator outside dungeons too: a
         // silent failure to receive client hooks must not look like a puzzle
         // with insufficient evidence.
-        if !in_catacombs {
+        let hud_snapshot = self.hud.lock().unwrap();
+        let stats = &hud_snapshot.stats;
+        if stats.health.is_some()
+            || stats.mana.is_some()
+            || stats.vitality.is_some()
+            || stats.defense.is_some()
+        {
+            let [screen_width, screen_height] = event.draw.size();
+            let x = screen_width / 2.0 - 91.0;
+            let stat_line = format!(
+                "{}{}{}{}",
+                stats
+                    .vitality
+                    .map(|value| format!("❁ {value}  "))
+                    .unwrap_or_default(),
+                stats
+                    .defense
+                    .map(|value| format!("❈ {value}  "))
+                    .unwrap_or_default(),
+                stats
+                    .health
+                    .map(|(current, maximum)| format!("❤ {current}/{maximum}  "))
+                    .unwrap_or_default(),
+                stats
+                    .mana
+                    .map(|(current, maximum)| format!("✎ {current}/{maximum}"))
+                    .unwrap_or_default(),
+            );
             event
                 .draw
-                .text("SkyblockCore: hors donjon", [8.0, 3.0], 0xff55ff55, true);
+                .text(&stat_line, [x, screen_height - 58.0], 0xffffffff, true);
+            for (y, value, color) in [
+                (
+                    screen_height - 44.0,
+                    stats.health.map(|(current, maximum)| (current, maximum)),
+                    0xffdd3333,
+                ),
+                (
+                    screen_height - 32.0,
+                    stats.mana.map(|(current, maximum)| (current, maximum)),
+                    0xff3366dd,
+                ),
+            ] {
+                event.draw.fill([x, y, 182.0, 8.0], 0xaa202020);
+                if let Some((current, maximum)) = value {
+                    if maximum > 0 {
+                        event.draw.fill(
+                            [
+                                x,
+                                y,
+                                182.0 * (current.min(maximum) as f32 / maximum as f32),
+                                8.0,
+                            ],
+                            color,
+                        );
+                    }
+                }
+            }
+        }
+        drop(hud_snapshot);
+        if !in_catacombs {
             return;
         }
         {
@@ -8368,10 +8513,12 @@ impl Hooks for State {
             let floor = self.dungeon_splits.lock().unwrap().floor_number();
             blood_camp::hud(host, event.draw, &config.blood_camp, floor);
         }
+        let boss_started = self.hud.lock().unwrap().boss_started;
         if self
             .config
             .get()
             .is_none_or(|config| config.dungeon_minimap)
+            && !boss_started
         {
             if let Some(image) = self.map_image.lock().unwrap().as_ref() {
                 let style = self
@@ -8379,13 +8526,13 @@ impl Hooks for State {
                     .get()
                     .map(|config| config.map_style.clone())
                     .unwrap_or_default();
-                let mut draws = skyblocker_map_draws(image, &style);
+                let mut draws = skyblocker_map_draws(image, &style, false);
                 draws.pop();
                 draws.extend(
                     self.map_context
                         .lock()
                         .unwrap()
-                        .overlays(host, image, &style),
+                        .overlays(host, image, &style, false),
                 );
                 draws.push(mod_api::GuiDraw::Pop);
                 let _ = event.draw.gui_paint(&draws);
@@ -8404,38 +8551,49 @@ impl Hooks for State {
             .get()
             .map(|config| config.map_style.clone())
             .unwrap_or_default();
-        let splits_height = if self.config.get().is_none_or(|config| config.run_timers) {
+        if self.config.get().is_none_or(|config| config.run_timers) {
             let style = self
                 .config
                 .get()
                 .map(|config| config.splits_style.clone())
                 .unwrap_or_default();
-            self.dungeon_splits
+            let _ = self
+                .dungeon_splits
                 .lock()
                 .unwrap()
-                .draw(event.draw, &style, Instant::now())
-        } else {
-            0.0
+                .draw(event.draw, &style, Instant::now());
         };
-        let shifted = event.draw.push_translation();
-        if shifted {
-            event.draw.translate([
-                (style.x + 128.0 * style.scale + 8.0 - 135.0).max(0.0),
-                splits_height,
-            ]);
-        }
         let hud = self.hud.lock().unwrap();
         let config = self.config.get();
-        let score = hud.score.as_deref().unwrap_or("—");
-        let secrets = hud.secrets.as_deref().unwrap_or("—");
-        let devices = hud.devices.as_deref().unwrap_or("—");
-        event.draw.fill([135.0, 8.0, 182.0, 54.0], 0x99000000);
-        event.draw.text(
-            &format!("Dungeon  Score: {score}"),
-            [141.0, 14.0],
-            0xffffffff,
-            true,
-        );
+        let map_center = style.x + 64.0 * style.scale;
+        let map_bottom = style.y + 128.0 * style.scale;
+        if !boss_started {
+            let score = hud.score.as_deref().unwrap_or("—");
+            let crypts = hud.crypts.as_deref().unwrap_or("Crypts: —");
+            let score_x = (map_center
+                - host
+                    .text_width(&Text::literal(format!("Score: {score}")))
+                    .unwrap_or(0) as f32
+                    / 2.0)
+                .max(0.0);
+            event.draw.text(
+                &format!("Score: {score}"),
+                [score_x, (style.y - 12.0).max(0.0)],
+                0xffffffff,
+                true,
+            );
+            event
+                .draw
+                .text(crypts, [style.x, map_bottom + 4.0], 0xffffcc55, true);
+            let mut y = map_bottom + 18.0;
+            for (name, started, duration) in &hud.timers {
+                let left = duration.saturating_sub(started.elapsed()).as_secs_f32();
+                event
+                    .draw
+                    .text(&format!("{name}: {left:.1}s"), [141.0, y], 0xffff7777, true);
+                y += 14.0;
+            }
+        }
         if config.is_none_or(|config| config.dungeon_alerts) {
             if hud.announced_score >= 270 {
                 let rank = if hud.announced_score >= 300 {
@@ -8443,7 +8601,15 @@ impl Hooks for State {
                 } else {
                     "S 270"
                 };
-                event.draw.text(rank, [325.0, 14.0], 0xff44ff77, true);
+                event.draw.text(
+                    rank,
+                    [
+                        style.x + 128.0 * style.scale + 4.0,
+                        (style.y - 12.0).max(0.0),
+                    ],
+                    0xff44ff77,
+                    true,
+                );
             }
             if hud
                 .blood_ready_at
@@ -8458,29 +8624,6 @@ impl Hooks for State {
             {
                 event.draw.text(line, [135.0, 92.0], 0xff88ffff, true);
             }
-        }
-        event.draw.text(
-            &format!("Secrets: {secrets}"),
-            [141.0, 30.0],
-            0xff55ffff,
-            true,
-        );
-        event.draw.text(
-            &format!("Devices: {devices}"),
-            [141.0, 46.0],
-            0xffffcc55,
-            true,
-        );
-        let mut y = 66.0;
-        for (name, started, duration) in &hud.timers {
-            let left = duration.saturating_sub(started.elapsed()).as_secs_f32();
-            event
-                .draw
-                .text(&format!("{name}: {left:.1}s"), [141.0, y], 0xffff7777, true);
-            y += 14.0;
-        }
-        if shifted {
-            event.draw.pop_translation();
         }
     }
 
@@ -8872,6 +9015,7 @@ impl Hooks for State {
             .tick(host, in_catacombs, &tab_zone, Instant::now());
         if in_catacombs
             && config.dungeon_minimap
+            && !self.hud.lock().unwrap().boss_started
             && due_after(&self.last_map_update, Duration::from_millis(300))
         {
             let id = dungeon_map_id(host);
