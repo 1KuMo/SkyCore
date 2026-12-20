@@ -309,6 +309,12 @@ impl State {
         }
     }
 }
+fn visible(enabled: bool, screen_id: &str, title: Option<&str>) -> bool {
+    enabled
+        && screen_id == "inventory"
+        && !title.is_some_and(|title| crate::clean_zone_text(title).trim() == "Spirit Leap")
+}
+
 pub fn render(
     host: &dyn ClientHost,
     draw: &mut dyn DrawContext,
@@ -316,7 +322,8 @@ pub fn render(
     reserved: Option<Rect>,
     enabled: bool,
 ) {
-    if !enabled || screen.id != "inventory" {
+    if !visible(enabled, screen.id, host.screen_title().as_deref()) {
+        state().lock().unwrap().hover = None;
         return;
     }
     let mut t = state().lock().unwrap();
@@ -372,7 +379,7 @@ pub fn click(
     reserved: Option<Rect>,
     enabled: bool,
 ) -> bool {
-    if !enabled || screen.id != "inventory" || button != 0 {
+    if button != 0 || !visible(enabled, screen.id, host.screen_title().as_deref()) {
         return false;
     }
     let mut t = state().lock().unwrap();
@@ -848,6 +855,16 @@ pub fn editor_char(_host: &dyn ClientHost, c: char) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn leap_hides_buttons_without_hiding_other_inventory_screens() {
+        assert!(!visible(true, "inventory", Some("Spirit Leap")));
+        assert!(!visible(true, "inventory", Some("§5Spirit §rLeap")));
+        assert!(visible(true, "inventory", None));
+        assert!(visible(true, "inventory", Some("SkyBlock Menu")));
+        assert!(!visible(false, "inventory", None));
+        assert!(!visible(true, "pause", None));
+    }
+
     #[test]
     fn imported_anchors_and_scaled_growth_follow_skysoft_canvas() {
         let player = Canvas {

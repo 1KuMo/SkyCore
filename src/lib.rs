@@ -57,6 +57,7 @@ mod economy;
 pub use economy::is_market_cache_file;
 mod inventory;
 mod item_browser;
+pub mod item_crash_cache;
 mod leap;
 mod leap_ui;
 mod map_style;

@@ -11,17 +11,7 @@ fn intercept(game: &Game<'_>) -> ::core::ops::ControlFlow<i32> {
     let Some(option) = skyblock_core::menu_fps_override(game.focused, minimized, menu) else {
         return ::core::ops::ControlFlow::Continue(());
     };
-    // Battery mode still has its explicit cap; otherwise 260 means no limiter
-    // in menus, inventory, chat, pause and other focused screens.
-    let limit = game
-        .settings
-        .horizon
-        .battery_limit(option, game.title.is_none(), game.focused);
-    let mut hooked = limit;
-    game.native_framerate_limit(game.focused, minimized, game.title.is_none(), &mut hooked);
-    ::core::ops::ControlFlow::Break(if hooked >= 1 {
-        hooked.min(limit)
-    } else {
-        limit
-    })
+    // Explicitly uncapped means no battery or native-mod cap either.
+    // Background/minimized windows and gameplay keep Horizon's normal path.
+    ::core::ops::ControlFlow::Break(option)
 }

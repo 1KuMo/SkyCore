@@ -22,6 +22,13 @@ These are references and adaptations, not copied JARs. Any substantially
 derived or separately distributed component must continue to carry the
 applicable upstream notice and license.
 
+The item crash-detail cache wraps Horizon's pinned
+`game/interface/item_draw.rs::item_crash_details` contract: its three report
+keys and full component Debug text are preserved, with a bounded cache for
+unchanged component Arcs. The cache implementation is original SkyCore code;
+no Horizon source workspace or binary is bundled. See
+[the performance notes](docs/INVENTORY_PERFORMANCE.md).
+
 ## Bundled data
 
 The JSON files under `data/skyblock_core/` are not all original code:

@@ -128,6 +128,18 @@ bindings = [
     { name = "hand", ty = "CitHand", value = "hand" },
 ]
 
+# Preserve full crash reports without reformatting unchanged item NBT per draw.
+[[native.mixin]]
+id = "cached_item_crash_details"
+target = "horizon_client::game::item_draw::item_crash_details"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/item_crash_cache.rs"
+bindings = [
+    { name = "stack", ty = "&ItemStack", value = "stack" },
+    { name = "foil", ty = "bool", value = "foil" },
+]
+
 # Odin's temporary terminal GUI scale; does not change/save user preferences.
 [[native.mixin]]
 id = "odin_manual_survival_click"

@@ -57,10 +57,14 @@ utilisateur a échoué sur `head.lore(host)` dans `mask_hud.rs` ; le correctif
   ouvert (`title` présent ou `screen != Playing` : inventaire, chat, pause,
   options, etc.). Il renvoie `260`, la valeur « illimité » de Horizon, au lieu
   du plafond `OutOfLevelMenu => 60` ou de l'option `max_fps` du joueur.
-- Le mode batterie garde son partage d'origine via `battery_limit` (60 en monde
-  focalisé, 30 hors monde ou sans focus) ; `native_framerate_limit` reste
-  appelé et ne peut que baisser la limite. Le benchmark `graphics_tuning`
-  reprend le chemin d'origine.
+- Lorsque l'option est active, le retour illimité est direct : ni
+  `battery_limit` ni `native_framerate_limit` ne peuvent réintroduire un
+  plafond dans un menu focalisé. Le benchmark `graphics_tuning`, le jeu sans
+  menu et les fenêtres non focalisées/minimisées gardent le chemin d'origine.
+- La mesure ultérieure `T: inf (immediate)` confirme que la baisse de FPS
+  observée dans l'inventaire est un coût de rendu, pas un plafond.
+  Voir [INVENTORY_PERFORMANCE.md](INVENTORY_PERFORMANCE.md) pour le diagnostic
+  CPU et le cache ajouté dans les sources, encore à valider en natif.
 - Le throttling d'inactivité/AFK de `framerate_limit` est contourné lorsqu'un
   menu focalisé est ouvert avec l'option active, puisque le mixin court-circuite
   la méthode d'origine. Le comportement AFK, batterie, benchmark et le clic hors
@@ -68,6 +72,10 @@ utilisateur a échoué sur `head.lore(host)` dans `mask_hud.rs` ; le correctif
 
 ## Vérifications autorisées effectuées
 
+- Inventory Buttons : dessin et clics (pression et relâchement) utilisent
+  le même filtre de titre pour exclure `Spirit Leap`, même avec l'overlay
+  Leap désactivé. Les autres inventaires restent inchangés. Un test Rust
+  couvre le titre normal et coloré ; ce test intégré n'a pas été exécuté.
 - `rustfmt --edition 2024 --check` sur les fichiers concernés, dont
   `src/mixins/menu_fps.rs`, `src/menu_fps.rs`, `src/dungeon_score.rs`,
   `src/inventory_buttons.rs`, `src/settings_ui.rs`, `src/settings_schema.rs` et

@@ -1,5 +1,17 @@
 # Port map
 
+## Inventory performance and Leap buttons — pending native validation
+
+A local capture identified a CPU bottleneck, not an FPS cap:
+`item_crash_details` accounted for about 34.6% of main-thread CPU samples.
+The `cached_item_crash_details` mixin caches unchanged component diagnostic
+text without removing crash-report details or changing rendering. Four isolated
+cache tests pass; the mixin still needs native compilation and measurement.
+See [INVENTORY_PERFORMANCE.md](INVENTORY_PERFORMANCE.md).
+
+Inventory Buttons are hidden and non-clickable in Spirit Leap, even if the
+Leap overlay is disabled. Other inventory screens retain their buttons.
+
 ## Live score, Slime pivot and uncapped menus — unvalidated source additions
 
 The Skyblocker-style live dungeon score reads the sidebar on the client tick
@@ -8,8 +20,8 @@ and recovers the clock from `Time Elapsed` when the progress fields are present.
 The Slime pivot is verified from loaded chests for the `Slime` room only (`SW`
 instead of the clay `NE` corner), without rotating other rooms. Focused menus
 (inventory, chat, pause, options, title screen) use Horizon's unlimited `260`
-sentinel via `performance.uncapped_menus` and the `focused_menu_fps` mixin while
-keeping battery mode and `native_framerate_limit`. Details, limits and static
+sentinel via `performance.uncapped_menus` and the `focused_menu_fps` mixin without
+reapplying battery or native-mod caps in those focused menus. Details, limits and static
 checks: [CLEAR_SCORE_SLIME_FPS.md](CLEAR_SCORE_SLIME_FPS.md). No Rust compile,
 Rust test or native validation was run for these adjustments.
 
