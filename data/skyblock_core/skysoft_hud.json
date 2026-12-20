@@ -1,0 +1,695 @@
+{
+  "enabled": true,
+  "petEnabled": true,
+  "source": {
+    "mod": "Skysoft",
+    "version": "0.1.33",
+    "migration": 27
+  },
+  "playerHud": {
+    "selectedItemName": {
+      "enabled": true,
+      "settings": {
+        "alwaysVisible": false
+      },
+      "details": {
+        "background": true,
+        "roundedCorners": true,
+        "backgroundOpacity": 40
+      },
+      "position": {
+        "x": 5,
+        "y": 3,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false,
+        "horizontalAnchor": "CENTER",
+        "verticalAnchor": "END"
+      }
+    },
+    "actionBar": {
+      "background": false,
+      "settings": {
+        "customPosition": false
+      },
+      "details": {
+        "roundedCorners": false,
+        "backgroundOpacity": 63
+      },
+      "position": {
+        "x": 0,
+        "y": -60,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false
+      }
+    },
+    "skillExpDisplay": {
+      "enabled": true,
+      "settings": {
+        "format": "PERCENTAGE"
+      },
+      "details": {
+        "showSkillIcon": false
+      },
+      "position": {
+        "x": 7,
+        "y": 55,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false,
+        "horizontalAnchor": "START",
+        "verticalAnchor": "END"
+      }
+    },
+    "inventoryHud": {
+      "enabled": true,
+      "settings": {
+        "showInScreens": true,
+        "inventory": false,
+        "armor": true,
+        "equipment": false
+      },
+      "details": {
+        "background": true,
+        "backgroundColor": "0:176:16:13:0",
+        "outline": true,
+        "outlineColor": "0:192:34:107:165",
+        "slotBackgrounds": true,
+        "slotBackgroundColor": "0:208:30:30:36",
+        "roundedCorners": true,
+        "itemCountShadow": true,
+        "itemCountColor": "0:255:113:93:158"
+      },
+      "position": {
+        "x": 3,
+        "y": -1,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false,
+        "horizontalAnchor": "CENTER",
+        "verticalAnchor": "END"
+      },
+      "inventoryPosition": {
+        "x": 8,
+        "y": 101,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": true,
+        "horizontalAnchor": "START",
+        "verticalAnchor": "CENTER"
+      },
+      "armorPosition": {
+        "x": -6,
+        "y": -5,
+        "scale": 1.1,
+        "centerX": false,
+        "centerY": false,
+        "horizontalAnchor": "END",
+        "verticalAnchor": "END"
+      },
+      "equipmentPosition": {
+        "x": -8,
+        "y": -9,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false,
+        "horizontalAnchor": "END",
+        "verticalAnchor": "END"
+      }
+    },
+    "customBars": {
+      "enabled": true,
+      "settings": {
+        "displays": {
+          "health": "VANILLA",
+          "mana": "CUSTOM",
+          "vitality": "HIDDEN",
+          "experience": "CUSTOM",
+          "defense": "HIDDEN",
+          "speed": true,
+          "air": "HIDDEN"
+        },
+        "numbers": {
+          "health": true,
+          "mana": true,
+          "vitality": false,
+          "experience": true
+        }
+      },
+      "details": {
+        "icons": "LEFT",
+        "textOutline": true,
+        "textOutlineColor": "0:255:0:0:0",
+        "health": {
+          "barColor": "0:255:255:85:85",
+          "overflowColor": "0:255:255:180:43",
+          "iconColor": "0:255:255:85:85",
+          "showIcon": true,
+          "backgroundColor": "0:192:16:16:16",
+          "textColor": "0:255:255:85:85"
+        },
+        "mana": {
+          "barColor": "0:255:123:184:255",
+          "overflowColor": "0:255:73:116:255",
+          "iconColor": "0:255:71:95:255",
+          "showIcon": true,
+          "backgroundColor": "0:192:16:16:16",
+          "textColor": "0:255:117:111:255"
+        },
+        "vitality": {
+          "barColor": "0:255:170:0:0",
+          "overflowColor": "0:255:170:0:0",
+          "iconColor": "0:255:170:0:0",
+          "showIcon": true,
+          "backgroundColor": "0:192:16:16:16",
+          "textColor": "0:255:170:0:0"
+        },
+        "experience": {
+          "barColor": "0:255:123:255:74",
+          "showIcon": false,
+          "backgroundColor": "0:192:16:16:16",
+          "textColor": "0:255:162:255:199"
+        },
+        "defense": {
+          "iconColor": "0:255:85:255:85",
+          "showIcon": false,
+          "backgroundColor": "0:192:16:16:16",
+          "textColor": "0:255:255:255:255"
+        },
+        "speed": {
+          "iconColor": "0:255:255:255:255",
+          "showIcon": true,
+          "backgroundColor": "0:192:16:16:16",
+          "textColor": "0:255:255:255:255"
+        },
+        "air": {
+          "iconColor": "0:255:255:255:255",
+          "showIcon": true,
+          "backgroundColor": "0:192:16:16:16",
+          "textColor": "0:255:255:255:255"
+        }
+      },
+      "healthPosition": {
+        "x": -46,
+        "y": -35,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false
+      },
+      "manaPosition": {
+        "x": 53,
+        "y": 36,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false,
+        "horizontalAnchor": "CENTER",
+        "verticalAnchor": "END"
+      },
+      "vitalityPosition": {
+        "x": -64,
+        "y": -24,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false
+      },
+      "experiencePosition": {
+        "x": -73,
+        "y": 49,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false,
+        "horizontalAnchor": "END",
+        "verticalAnchor": "END"
+      },
+      "defensePosition": {
+        "x": 117,
+        "y": -34,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false
+      },
+      "speedPosition": {
+        "x": 112,
+        "y": 61,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false,
+        "horizontalAnchor": "CENTER",
+        "verticalAnchor": "END"
+      },
+      "airPosition": {
+        "x": 117,
+        "y": -12,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false
+      },
+      "vanillaHealthPosition": {
+        "x": -38,
+        "y": 38,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false,
+        "horizontalAnchor": "CENTER",
+        "verticalAnchor": "END"
+      },
+      "vanillaExperiencePosition": {
+        "x": 0,
+        "y": -24,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false
+      },
+      "vanillaAirPosition": {
+        "x": 51,
+        "y": -40,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false
+      },
+      "healthDimensions": {
+        "widthOffset": 0,
+        "heightOffset": 0
+      },
+      "manaDimensions": {
+        "widthOffset": 0,
+        "heightOffset": 0
+      },
+      "vitalityDimensions": {
+        "widthOffset": 0,
+        "heightOffset": 0
+      },
+      "experienceDimensions": {
+        "widthOffset": -18,
+        "heightOffset": -2
+      },
+      "healthTextPosition": {
+        "x": -4,
+        "y": -13,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false
+      },
+      "manaTextPosition": {
+        "x": -2,
+        "y": -9,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false
+      },
+      "vitalityTextPosition": {
+        "x": -62,
+        "y": 0,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false
+      },
+      "experienceTextPosition": {
+        "x": 0,
+        "y": -7,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false
+      }
+    },
+    "isSkyBlockLevelBarEnabled": false
+  },
+  "information": {
+    "partyDisplay": {
+      "enabled": true,
+      "settings": {
+        "lootshareDisplay": true
+      },
+      "details": {
+        "alignment": "CENTER",
+        "background": false
+      },
+      "position": {
+        "x": -10,
+        "y": 47,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false,
+        "horizontalAnchor": "END",
+        "verticalAnchor": "START"
+      }
+    },
+    "dayDisplay": {
+      "enabled": false,
+      "settings": {
+        "islands": [
+          "PRIVATE_ISLAND",
+          "THE_END",
+          "KUUDRA",
+          "DWARVEN_MINES",
+          "GLACITE_TUNNELS",
+          "DUNGEON_HUB",
+          "DUNGEONS",
+          "HUB",
+          "THE_FARMING_ISLANDS",
+          "CRYSTAL_HOLLOWS",
+          "THE_PARK",
+          "DEEP_CAVERNS",
+          "GOLD_MINE",
+          "GARDEN",
+          "SPIDERS_DEN",
+          "JERRYS_WORKSHOP",
+          "THE_RIFT",
+          "GLACITE_MINESHAFTS",
+          "CRIMSON_ISLE",
+          "BACKWATER_BAYOU",
+          "GALATEA",
+          "TORRHUS_CANYON",
+          "SAFARI",
+          "LOTUS_ATOLL"
+        ]
+      },
+      "details": {
+        "background": false,
+        "color": "0:255:255:255:255"
+      },
+      "position": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false
+      }
+    },
+    "realTimeDisplay": {
+      "enabled": true,
+      "settings": {
+        "format": "TWENTY_FOUR_HOUR"
+      },
+      "details": {
+        "labelStyle": "SYMBOLS",
+        "background": false,
+        "color": "0:255:240:247:255"
+      },
+      "position": {
+        "x": -111,
+        "y": -4,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false,
+        "horizontalAnchor": "CENTER",
+        "verticalAnchor": "END"
+      }
+    },
+    "serverInfoDisplay": {
+      "enabled": true,
+      "settings": {
+        "metrics": [
+          "FPS",
+          "PING",
+          "TPS"
+        ]
+      },
+      "details": {
+        "style": "SIMPLE",
+        "layout": "VERTICAL",
+        "labelStyle": "SYMBOLS",
+        "background": false,
+        "fpsColor": "0:255:255:255:255",
+        "tpsColor": "0:255:255:255:255",
+        "pingColor": "0:255:255:255:255"
+      },
+      "position": {
+        "x": -110,
+        "y": -19,
+        "scale": 1.0,
+        "centerX": true,
+        "centerY": false,
+        "horizontalAnchor": "CENTER",
+        "verticalAnchor": "END"
+      },
+      "splitFpsPosition": {
+        "x": 8,
+        "y": 30,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false
+      },
+      "splitTpsPosition": {
+        "x": 8,
+        "y": 43,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false
+      },
+      "splitPingPosition": {
+        "x": 8,
+        "y": 56,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false
+      }
+    }
+  },
+  "petDisplay": {
+    "general": {
+      "enabled": true,
+      "settings": {
+        "background": false,
+        "hideInMenus": false,
+        "horizontalAnchor": "CENTER",
+        "visualizeAnchor": false
+      },
+      "position": {
+        "x": -122,
+        "y": -40,
+        "scale": 1.0,
+        "centerX": false,
+        "centerY": false,
+        "horizontalAnchor": "END",
+        "horizontalObjectAnchor": "CENTER",
+        "verticalAnchor": "END"
+      }
+    },
+    "visual": {
+      "equippedPet": {
+        "icon": {
+          "enabled": true,
+          "skinAnimation": true,
+          "skinAnimationSpeed": 1.0,
+          "scale": 1.5,
+          "rotation": {
+            "staticRotation": {
+              "xRotation": 0.0,
+              "yRotation": 0.0,
+              "zRotation": 0.0
+            },
+            "spinRotation": {
+              "speedX": 0.0,
+              "speedY": 0.0,
+              "speedZ": 0.0
+            }
+          }
+        },
+        "rarityBackground": {
+          "enabled": true,
+          "customization": {
+            "padding": 4.25,
+            "commonColor": "0:58:0:0:0",
+            "uncommonColor": "0:58:0:0:0",
+            "rareColor": "0:58:0:0:0",
+            "epicColor": "0:58:0:0:0",
+            "legendaryColor": "0:58:0:0:0",
+            "mythicColor": "0:59:0:0:0"
+          },
+          "borderRing": {
+            "enabled": false,
+            "progress": {
+              "filledColor": "0:255:255:158:175",
+              "unfilledColor": "0:255:192:192:192",
+              "padding": 2.0
+            },
+            "divider": {
+              "enabled": true,
+              "color": "0:255:128:128:128",
+              "padding": 2.0
+            }
+          }
+        },
+        "petItem": {
+          "enabled": true,
+          "placement": "BOTTOM_RIGHT",
+          "scale": 1.0
+        }
+      },
+      "expSharePets": {
+        "enabled": false,
+        "organization": {
+          "placement": "ORBIT",
+          "groupOrientation": "VERTICAL",
+          "subOrbit": {
+            "orbitDistance": 1.0,
+            "orbitDirection": "CLOCKWISE",
+            "orbitSpeed": 20.0
+          }
+        },
+        "icon": {
+          "iconSpacing": 1.0,
+          "enabled": true,
+          "skinAnimation": true,
+          "skinAnimationSpeed": 1.0,
+          "scale": 1.0,
+          "rotation": {
+            "staticRotation": {
+              "xRotation": 0.0,
+              "yRotation": 0.0,
+              "zRotation": 0.0
+            },
+            "spinRotation": {
+              "speedX": 0.0,
+              "speedY": 0.0,
+              "speedZ": 0.0
+            }
+          }
+        },
+        "rarityBackground": {
+          "enabled": true,
+          "customization": {
+            "padding": 2.4,
+            "commonColor": "0:255:255:255:255",
+            "uncommonColor": "0:255:85:255:85",
+            "rareColor": "0:255:85:85:255",
+            "epicColor": "0:255:170:0:170",
+            "legendaryColor": "0:255:255:170:0",
+            "mythicColor": "0:255:255:85:255"
+          },
+          "borderRing": {
+            "enabled": true,
+            "progress": {
+              "filledColor": "0:255:0:255:255",
+              "unfilledColor": "0:255:192:192:192",
+              "padding": 2.0
+            },
+            "divider": {
+              "enabled": true,
+              "color": "0:255:128:128:128",
+              "padding": 2.0
+            }
+          }
+        },
+        "petItem": {
+          "enabled": true,
+          "placement": "BOTTOM_RIGHT",
+          "scale": 1.0
+        },
+        "activeSlotsOnly": false,
+        "disabledOpacity": 0.5
+      }
+    },
+    "text": {
+      "equippedPet": {
+        "enabledTexts": [
+          "PET_NAME",
+          "NEXT_LEVEL",
+          "HELD_ITEM"
+        ],
+        "textLabels": false,
+        "nameLevel": true,
+        "nameSkinSymbol": true,
+        "showOverflowXp": false,
+        "nextLevelPercent": true,
+        "xpFormat": "FORMATTED",
+        "textScale": 1.0,
+        "textLocation": "LEFT",
+        "centerTarget": "ALL_PET_VISUALS",
+        "verticalAlign": "CENTER",
+        "horizontalAlign": "CENTER"
+      },
+      "expSharePets": {
+        "enabled": false,
+        "textMode": "BUNDLED_WITH_MAIN",
+        "bundledLocation": "BELOW",
+        "bundledSpacing": 9,
+        "textScale": 1.0,
+        "enabledTexts": [
+          "PET_NAME",
+          "NEXT_LEVEL",
+          "TOTAL_XP"
+        ],
+        "textLabels": true,
+        "nameLevel": true,
+        "nameSkinSymbol": true,
+        "nextLevelPercent": true,
+        "xpFormat": "DEFAULT",
+        "textLocation": "RIGHT",
+        "verticalAlign": "CENTER",
+        "horizontalAlign": "LEFT"
+      }
+    },
+    "preview": {
+      "scale": 1.1
+    }
+  },
+  "chat": {
+    "smoothChat": {
+      "animateMessages": true,
+      "animateChatOpen": true,
+      "settings": {
+        "messageAnimationDuration": 150,
+        "chatOpenAnimationDuration": 170
+      },
+      "details": {
+        "hideMessageIndicator": true
+      }
+    },
+    "chatPeek": {
+      "enabled": false,
+      "settings": {
+        "key": 90
+      }
+    },
+    "history": {
+      "isLongerHistoryEnabled": true,
+      "isHistoryRetained": false,
+      "settings": {
+        "messageLimit": 100
+      }
+    },
+    "compacting": {
+      "enabled": true,
+      "settings": {
+        "durationSeconds": 60,
+        "noBlankLines": false
+      }
+    },
+    "notify": {
+      "enabled": false,
+      "settings": {
+        "isOwnMessagesIgnored": true,
+        "words": []
+      }
+    },
+    "playerBadges": {
+      "enabled": false
+    },
+    "tabs": {
+      "enabled": true,
+      "settings": {
+        "position": "ABOVE",
+        "channels": [
+          "ALL",
+          "DM",
+          "PARTY"
+        ]
+      }
+    },
+    "timestamps": {
+      "enabled": true,
+      "settings": {
+        "format": "TWENTY_FOUR_HOUR"
+      }
+    },
+    "copyChat": {
+      "enabled": true,
+      "settings": {
+        "key": 1
+      }
+    }
+  }
+}

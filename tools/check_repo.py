@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check public-repository hygiene, configuration and owner-required README formatting."""
 import json
+import hashlib
 import pathlib
 import re
 import subprocess
@@ -20,6 +21,12 @@ SIGNATURE = (
     "           (__) \\__/ \\_/\\_/(____/\n"
     "```"
 )
+LICENSED_PNG = {
+    "assets/skyblock_core/textures/gui/stella_caret_down.png": "7ee585b713973a0830b9d54ae7c22b06e1f27c448d325b5e9b91655b1e70829f",
+    "assets/skyblock_core/textures/gui/stella_caret_right.png": "2a1acabfbc8d16242115f2e614f0c8623a7eba548511884670ab7769056fd641",
+    "assets/skyblock_core/textures/gui/stella_edit_locations.png": "1a9276c673b6f155d47d0101d32d59ee95dec20442cba7fbef278f2d39e53333",
+    "assets/skyblock_core/textures/gui/stella_font.png": "1eb7c6bff7df27bb07fb156f09b0f8917c4b483c856e394c51c527fddb5c7491",
+}
 
 
 def check():
@@ -36,6 +43,11 @@ def check():
             failures.append(f"Generated/private/binary file: {name}")
         if path.stat().st_size > 10 * 1024 * 1024:
             failures.append(f"File over 10 MiB: {name}")
+        if name in LICENSED_PNG:
+            data = path.read_bytes()
+            if not data.startswith(b"\x89PNG\r\n\x1a\n") or hashlib.sha256(data).hexdigest() != LICENSED_PNG[name]:
+                failures.append(f"Unreviewed licensed UI asset: {name}")
+            continue
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeError:

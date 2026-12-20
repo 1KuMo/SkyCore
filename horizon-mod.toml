@@ -7,6 +7,52 @@ api = "0.2"
 side = "client"
 capabilities = ["registries"]
 
+# Stella meshes need fractional positions, per-vertex colours and standalone
+# linear-filtered font pages. Render the current screen's queue in this frame.
+[[native.mixin]]
+id = "stella_settings_metrics"
+target = "horizon_client::game::Game<'_>::hud_into"
+kind = "HEAD"
+helper = "src/mixins/settings_metrics.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "size", ty = "[u32;2]", value = "size" },
+]
+
+[[native.mixin]]
+id = "stella_settings_paint"
+target = "horizon_client::game::Game<'_>::hud_into"
+kind = "AFTER_CALL"
+selector = "self.draw_pad_over_hud"
+result = "()"
+require = 1
+ordinal = 0
+helper = "src/mixins/settings_paint.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" },
+]
+
+# Read-only client inventory snapshot for the imported Skysoft HUD.
+[[native.mixin]]
+id = "skysoft_client_hud_snapshot"
+target = "horizon_client::game::Game<'_>::hud_into"
+kind = "HEAD"
+helper = "src/mixins/skysoft_snapshot.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
+
+# Preserve vanilla's real heart sprites and animation, not invented health.
+[[native.mixin]]
+id = "skysoft_vanilla_hearts"
+target = "horizon_client::game::hud_room::Game<'_>::keep_status_rows"
+kind = "HEAD"
+helper = "src/mixins/skysoft_hearts.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "draws", ty = "&[hud_layout::GuiDraw]", value = "draws" },
+    { name = "height", ty = "i32", value = "h" },
+]
+
 # Best-effort market snapshots only: fsync must not run on the game thread.
 [[native.mixin]]
 id = "async_market_cache"
@@ -131,6 +177,122 @@ bindings = [
 game = "26.3"
 horizon = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+[[native.mixin]]
+id = "skysoft_chat_tab_filter"
+target = "horizon_client_render::chat::Chat::add_lines"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/chat_tab_filter.rs"
+bindings = [{ name = "message", ty = "&Message", value = "message" }]
+
+[[native.mixin]]
+id = "skysoft_chat_tab_open"
+target = "horizon_client::game::chat::Game<'_>::begin_chat_screen"
+kind = "HEAD"
+helper = "src/mixins/chat_tab_open.rs"
+
+[[native.mixin]]
+id = "skysoft_chat_tab_click"
+target = "horizon_client::game::chat::Game<'_>::chat_click"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/chat_tab_click.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.mixin]]
+id = "skysoft_chat_tab_outgoing_plain"
+target = "horizon_client::game::remote::input::Game<'_>::send_chat_from_screen_body"
+kind = "WRAP_OPERATION"
+selector = "self.send_signed_chat_input"
+require = 1
+ordinal = 0
+helper = "src/mixins/chat_tab_outgoing.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "$receiver" },
+    { name = "message", ty = "&str", value = "$arg0" },
+    { name = "operation", ty = "impl FnOnce(&mut Game<'_>, &str) -> ()", value = "$operation" },
+]
+
+[[native.mixin]]
+id = "skysoft_chat_tab_outgoing_event"
+target = "horizon_client::game::remote::input::Game<'_>::send_chat_from_screen_body"
+kind = "WRAP_OPERATION"
+selector = "self.send_signed_chat"
+require = 1
+ordinal = 0
+helper = "src/mixins/chat_tab_outgoing.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "$receiver" },
+    { name = "message", ty = "&str", value = "$arg0" },
+    { name = "operation", ty = "impl FnOnce(&mut Game<'_>, &str) -> ()", value = "$operation" },
+]
+
+[[native.mixin]]
+id = "skysoft_chat_message_motion"
+target = "horizon_client::game::chat::Game<'_>::draw_chat"
+kind = "MODIFY_VARIABLE"
+variable = { name = "offset", ordinal = 0, at = "STORE" }
+require = 1
+ordinal = 0
+helper = "src/mixins/chat_motion.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "offset", ty = "[f32; 2]", value = "$value" },
+]
+
+[[native.mixin]]
+id = "skysoft_chat_input_frame"
+target = "horizon_client::game::chat::Game<'_>::draw_chat_screen"
+kind = "HEAD"
+helper = "src/mixins/chat_input_frame.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "batch", ty = "&HudBatch", value = "&*batch" },
+]
+
+[[native.mixin]]
+id = "skysoft_chat_input_motion"
+target = "horizon_client::game::chat::Game<'_>::draw_chat_screen"
+kind = "WRAP_OPERATION"
+selector = "horizon_client::screen_draw::paint"
+require = 2
+ordinal = 0
+helper = "src/mixins/chat_input_motion.rs"
+bindings = [
+    { name = "batch", ty = "&mut HudBatch", value = "$arg0" },
+    { name = "atlas", ty = "&::horizon_client_render::hud::HudAtlas", value = "$arg1" },
+    { name = "draws", ty = "&[::horizon_client_render::screen_draw::Draw]", value = "$arg2" },
+    { name = "operation", ty = "impl FnOnce(&mut HudBatch, &::horizon_client_render::hud::HudAtlas, &[::horizon_client_render::screen_draw::Draw]) -> Option<usize>", value = "$operation" },
+]
+
+# Read the hovered parent synchronously before the API's input dispatch.
+# Clipboard writes stay in the native API input callback.
+[[native.mixin]]
+id = "skysoft_chat_copy_mouse"
+target = "horizon_client::game::native_hooks::base::Game<'_>::native_screen_mouse_button_pressed_pre"
+kind = "HEAD"
+helper = "src/mixins/chat_copy_snapshot.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
+
+[[native.mixin]]
+id = "skysoft_chat_copy_keyboard"
+target = "horizon_client::game::native_hooks::base::Game<'_>::native_screen_key_pressed_pre"
+kind = "HEAD"
+helper = "src/mixins/chat_copy_snapshot.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
+
+# Replace the previous displayed chat line when the repeat counter merges it;
+# keep the incoming message's real styles, events, tag and signature.
+[[native.mixin]]
+id = "skysoft_chat_compaction"
+target = "horizon_client_render::chat::Chat::push_message"
+kind = "HEAD"
+helper = "src/mixins/chat_compaction.rs"
+bindings = [
+    { name = "chat", ty = "&mut Chat", value = "&mut *self" },
+    { name = "message", ty = "&mut Message", value = "&mut message" },
+]
 
 # Read the same received map storage as the held-map renderer. API map_data
 # incorrectly requires a logical server in the official pinned prebuild.

@@ -1,0 +1,333 @@
+//! Existing SkyblockCore options, presented by Stella's category/subcategory UI.
+#[derive(Clone, Copy)]
+pub enum Kind {
+    Toggle,
+    HudEditor(&'static str),
+    Number { min: f32, max: f32, step: f32 },
+}
+pub struct Item {
+    pub label: &'static str,
+    pub path: &'static str,
+    pub kind: Kind,
+}
+pub struct Group {
+    pub label: &'static str,
+    pub main: Option<&'static str>,
+    pub items: Vec<Item>,
+}
+pub struct Panel {
+    pub label: &'static str,
+    pub groups: Vec<Group>,
+}
+fn toggle(label: &'static str, path: &'static str) -> Item {
+    Item {
+        label,
+        path,
+        kind: Kind::Toggle,
+    }
+}
+fn slider(label: &'static str, path: &'static str, min: f32, max: f32, step: f32) -> Item {
+    Item {
+        label,
+        path,
+        kind: Kind::Number { min, max, step },
+    }
+}
+fn group(label: &'static str, main: Option<&'static str>, items: Vec<Item>) -> Group {
+    Group { label, main, items }
+}
+pub fn panels() -> Vec<Panel> {
+    let mut panels = vec![
+        Panel {
+            label: "Dungeons",
+            groups: vec![
+                group(
+                    "Room Analysis",
+                    Some("/dungeon_features/room_analysis"),
+                    vec![],
+                ),
+                group(
+                    "Starred Mobs",
+                    Some("/dungeon_features/starred_mobs"),
+                    vec![],
+                ),
+                group(
+                    "Puzzle Solvers",
+                    None,
+                    vec![
+                        toggle("Blaze", "/puzzle_solvers/blaze"),
+                        toggle("Three Weirdos", "/puzzle_solvers/three_weirdos"),
+                        toggle("Tic Tac Toe", "/puzzle_solvers/tic_tac_toe"),
+                        toggle("Boulder", "/puzzle_solvers/boulder"),
+                        toggle("Creeper Beams", "/puzzle_solvers/creeper_beams"),
+                        toggle("Quiz", "/puzzle_solvers/quiz"),
+                        toggle("Ice Fill", "/puzzle_solvers/ice_fill"),
+                        toggle("Ice Path", "/puzzle_solvers/ice_path"),
+                        toggle("Water Board", "/puzzle_solvers/water_board"),
+                        toggle("Teleport Maze", "/puzzle_solvers/teleport_maze"),
+                    ],
+                ),
+                group(
+                    "Terminals",
+                    Some("/dungeon_features/terminal_solvers"),
+                    vec![
+                        toggle("Melody", "/terminals/melody"),
+                        toggle("Rubix Left Only", "/terminals/rubix_left_only"),
+                        toggle("Client Prediction", "/terminals/client_prediction"),
+                        slider("Normal Scale", "/terminals/normal_term_size", 1.0, 6.0, 1.0),
+                    ],
+                ),
+                group(
+                    "Devices",
+                    None,
+                    vec![
+                        toggle("Simon Says", "/devices/simon_says"),
+                        toggle("Arrow Align", "/devices/arrow_align"),
+                        toggle("Arrows Device", "/devices/arrows_device"),
+                        toggle("Completion Alert", "/devices/completion_alert"),
+                    ],
+                ),
+                group("Class Ability", Some("/class_ability/enabled"), vec![]),
+                group(
+                    "Fairy Entrance",
+                    Some("/dungeon_features/fairy_entrance/enabled"),
+                    vec![],
+                ),
+                group("Alerts", Some("/dungeon_features/alerts"), vec![]),
+            ],
+        },
+        Panel {
+            label: "HUD & Layout",
+            groups: vec![
+                group(
+                    "Dungeon HUD",
+                    Some("/dungeon_hud/enabled"),
+                    vec![
+                        toggle("Score", "/dungeon_hud/score"),
+                        toggle("Secrets", "/dungeon_hud/secrets"),
+                        toggle("Devices", "/dungeon_hud/devices"),
+                        toggle("Alerts", "/dungeon_hud/alerts"),
+                        toggle("Timers", "/dungeon_hud/timers"),
+                        toggle("Boss Phase", "/dungeon_hud/phase"),
+                        slider("Scale", "/dungeon_hud/scale", 0.5, 4.0, 0.1),
+                    ],
+                ),
+                group(
+                    "Dungeon Splits",
+                    Some("/dungeon_features/run_timers"),
+                    vec![
+                        toggle("Minimal", "/dungeon_splits/minimal"),
+                        toggle("Draw Border", "/dungeon_splits/draw_border"),
+                        toggle("Draw Title", "/dungeon_splits/draw_title"),
+                        slider("Scale", "/dungeon_splits/scale", 0.5, 4.0, 0.1),
+                        slider(
+                            "Background Opacity",
+                            "/dungeon_splits/background_opacity",
+                            0.0,
+                            1.0,
+                            0.05,
+                        ),
+                    ],
+                ),
+                group(
+                    "Blood Camp",
+                    Some("/blood_camp/enabled"),
+                    vec![
+                        toggle("Assist", "/blood_camp/assist"),
+                        toggle("Line", "/blood_camp/line"),
+                        toggle("Time Left", "/blood_camp/time_left"),
+                        toggle("Move Alert", "/blood_camp/move_alert"),
+                        toggle("Move HUD", "/blood_camp/move_hud"),
+                        toggle("Watcher Bar", "/blood_camp/watcher_bar"),
+                        slider("HUD Scale", "/blood_camp/hud_scale", 0.2, 5.0, 0.1),
+                        slider("Offset (ms)", "/blood_camp/offset_ms", -200.0, 200.0, 5.0),
+                    ],
+                ),
+                group(
+                    "Spirit Leap",
+                    Some("/spirit_leap/enabled"),
+                    vec![slider("Scale", "/spirit_leap/scale", 0.5, 2.0, 0.1)],
+                ),
+                group("SkySoft Pet", Some("/skysoft_pet/enabled"), vec![]),
+            ],
+        },
+        Panel {
+            label: "Boss Overlays",
+            groups: vec![
+                group(
+                    "Boss Overlays",
+                    Some("/boss_overlays/enabled"),
+                    vec![
+                        toggle("Boxes", "/boss_overlays/boxes"),
+                        toggle("Titles", "/boss_overlays/titles"),
+                        toggle("Health", "/boss_overlays/health"),
+                        toggle("Tracers", "/boss_overlays/tracers"),
+                    ],
+                ),
+                group(
+                    "M7 Dragons",
+                    Some("/dungeon_features/m7_dragons/enabled"),
+                    vec![
+                        toggle("Timer", "/dungeon_features/m7_dragons/timer"),
+                        toggle("Boxes", "/dungeon_features/m7_dragons/boxes"),
+                        toggle("Tracer", "/dungeon_features/m7_dragons/tracer"),
+                        toggle("Title", "/dungeon_features/m7_dragons/title"),
+                        toggle("Health", "/dungeon_features/m7_dragons/health"),
+                        toggle("HUD", "/dungeon_features/m7_dragons/hud"),
+                        slider(
+                            "HUD Scale",
+                            "/dungeon_features/m7_dragons/hud_scale",
+                            0.2,
+                            5.0,
+                            0.1,
+                        ),
+                    ],
+                ),
+            ],
+        },
+        Panel {
+            label: "Map & Waypoints",
+            groups: vec![
+                group(
+                    "Dungeon Map",
+                    Some("/dungeon_map/enabled"),
+                    vec![
+                        toggle("Fancy Map", "/dungeon_map/fancy"),
+                        toggle("Room Labels", "/dungeon_map/show_room_labels"),
+                        toggle("Hide Checkmarks", "/dungeon_map/hide_checkmarks"),
+                        toggle("Outline", "/dungeon_map/show_outline"),
+                        toggle("Self Head", "/dungeon_map/show_self_head"),
+                        slider("Scale", "/dungeon_map/scale", 0.25, 4.0, 0.05),
+                    ],
+                ),
+                group(
+                    "Waypoints",
+                    Some("/waypoints/enabled"),
+                    vec![
+                        toggle("Secrets", "/dungeon_features/secrets"),
+                        toggle("Hide Found", "/waypoints/auto_hide_found"),
+                        toggle("Through Walls", "/waypoints/through_walls"),
+                        slider(
+                            "Render Radius",
+                            "/waypoints/render_radius",
+                            16.0,
+                            256.0,
+                            8.0,
+                        ),
+                    ],
+                ),
+            ],
+        },
+        Panel {
+            label: "Visuals",
+            groups: vec![
+                group(
+                    "Render Filters",
+                    None,
+                    vec![
+                        toggle(
+                            "Block Break Particles",
+                            "/render_filters/block_break_particles",
+                        ),
+                        toggle("Crop Drop Particles", "/render_filters/crop_drop_particles"),
+                        toggle(
+                            "Block Drop Particles",
+                            "/render_filters/block_drop_particles",
+                        ),
+                        toggle("Explosion Particles", "/render_filters/explosion_particles"),
+                        toggle("Lightning", "/render_filters/lightning"),
+                        toggle("Falling Blocks", "/render_filters/falling_blocks"),
+                        toggle("XP Orbs", "/render_filters/xp_orbs"),
+                        toggle("Fire Overlay", "/render_filters/fire_overlay"),
+                        toggle("Dead Mobs", "/render_filters/dead_mobs"),
+                    ],
+                ),
+                group(
+                    "Entity Highlights",
+                    None,
+                    vec![
+                        toggle("Secret Bats", "/dungeon_features/highlight_secret_bats"),
+                        toggle("Hidden Mobs", "/dungeon_features/highlight_hidden_mobs"),
+                        toggle("Slayer Bosses", "/entity_glow/slayer_bosses"),
+                        toggle("Player Classes", "/entity_glow/player_class_glow"),
+                    ],
+                ),
+                group("Detexturify", Some("/detexturify/enabled"), vec![]),
+            ],
+        },
+        Panel {
+            label: "Inventory & Economy",
+            groups: vec![
+                group(
+                    "Item Protection",
+                    Some("/inventory_features/item_protection"),
+                    vec![],
+                ),
+                group(
+                    "Slot Bindings",
+                    Some("/inventory_features/slot_bindings"),
+                    vec![],
+                ),
+                group(
+                    "Economy",
+                    Some("/economy/enabled"),
+                    vec![
+                        toggle("Item List", "/economy/item_list"),
+                        toggle("Chest Profit", "/economy/chest_profit"),
+                        toggle("Croesus Profit", "/economy/croesus_profit"),
+                        toggle("Include Essence", "/economy/include_essence"),
+                        toggle("Include Kismet", "/economy/include_kismet"),
+                        toggle("NPC Sell Price", "/economy/npc_sell_price"),
+                        toggle("Bazaar Sell Price", "/economy/bazaar_sell_price"),
+                        toggle("Bazaar Buy Price", "/economy/bazaar_buy_price"),
+                    ],
+                ),
+            ],
+        },
+    ];
+    for (label, elements) in [
+        (
+            "SkySoft Inventory",
+            vec![
+                ("Hotbar", "hotbar"),
+                ("Armor", "armor"),
+                ("Item Name", "selected_item"),
+            ],
+        ),
+        (
+            "SkySoft Resources",
+            vec![
+                ("Health", "health"),
+                ("Mana", "mana"),
+                ("Experience", "experience"),
+                ("Speed", "speed"),
+                ("Pet", "pet"),
+                ("HP Text", "health_text"),
+            ],
+        ),
+    ] {
+        panels.push(Panel {
+            label,
+            groups: elements
+                .into_iter()
+                .map(|(label, key)| {
+                    group(
+                        label,
+                        None,
+                        vec![Item {
+                            label: "Move / Resize",
+                            path: "/skysoft_layout",
+                            kind: Kind::HudEditor(key),
+                        }],
+                    )
+                })
+                .collect(),
+        });
+    }
+    panels.last_mut().unwrap().groups.push(group(
+        "Steady Hearts",
+        Some("/skysoft_hearts/stop_bobbing"),
+        vec![],
+    ));
+    panels
+}

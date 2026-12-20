@@ -401,7 +401,6 @@ impl MapHudContext {
         host: &dyn ClientHost,
         image: &DungeonMapImage,
         style: &DungeonMapStyle,
-        hide_player_markers: bool,
     ) -> Vec<GuiDraw> {
         let mut draws = Vec::new();
         for label in &image.labels {
@@ -436,9 +435,6 @@ impl MapHudContext {
             return draws;
         }
         let calibration = self.calibration(&image.pixels);
-        if hide_player_markers {
-            return draws;
-        }
         let mut other = 1;
         for marker in &image.markers {
             let own = marker.sprite == "map/decorations/frame";
@@ -593,7 +589,7 @@ mod tests {
                 rotation: 4,
             }],
         };
-        let draws = skyblocker_map_draws(&image, &DungeonMapStyle::default(), false);
+        let draws = skyblocker_map_draws(&image, &DungeonMapStyle::default());
         assert_eq!(
             draws[0],
             GuiDraw::Push(vec![PoseOp::Translate(2.0, 2.0), PoseOp::Scale(1.4, 1.4)])

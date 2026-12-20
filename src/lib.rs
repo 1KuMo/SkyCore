@@ -1,12 +1,40 @@
-//! SkyBlock Core: client-side visual helpers for Horizon.
-//! Rust adaptations and modifications for SkyCore; upstream attribution,
-//! source versions and data exceptions are documented in THIRD_PARTY.md.
+// SPDX-License-Identifier: GPL-3.0-only
+//! SkyCore: client-side visual helpers for Horizon.
 mod bindings;
 mod blood_camp;
+mod chat_compaction;
+mod chat_copy;
+mod chat_motion;
+mod chat_tabs;
+pub use chat_copy::{
+    hovered_row as chat_copy_hovered_row, is_timestamp_node as is_chat_timestamp_node,
+    observe as observe_chat_copy,
+};
+pub use chat_motion::{
+    Settings as ChatMotionSettings, arrived as chat_message_arrived,
+    input_frame as chat_input_frame, input_offset as chat_input_offset,
+    message_offset as chat_message_offset, set_input_frame as set_chat_input_frame,
+    settings as chat_motion_settings,
+};
+pub use chat_tabs::{
+    clear_keyboard_focus as clear_chat_tab_focus, click as click_chat_tab,
+    keyboard_ready as chat_tab_keyboard_ready, widgets as chat_tab_widgets,
+};
+pub use chat_tabs::{
+    forget as forget_chat_tab_id, geometry as chat_tab_geometry, outgoing as chat_tab_outgoing,
+    prune_due as chat_tabs_prune_due, refresh_due as chat_tabs_refresh_due,
+    retain as retain_chat_tab_ids, visible as chat_tab_visible,
+};
+mod chat_timestamp;
 pub use blood_camp::{
     active as blood_camp_active, head_kind as blood_head_kind, moved as observe_blood_movement,
     ping as blood_server_ping, retain as retain_blood_entities,
     take_title as take_blood_camp_title,
+};
+pub use chat_compaction::{
+    LineId as ChatLineId, Merge as ChatCompaction, canonical_key_json as canonical_chat_key,
+    clear as clear_chat_compaction, compact as compact_chat_line, counter as chat_counter,
+    identify as identify_chat_line,
 };
 mod chest_profit;
 mod class_ability;
@@ -21,6 +49,8 @@ static HIDE_BLOCK_PARTICLES: std::sync::atomic::AtomicBool =
 pub fn hide_block_particles() -> bool {
     HIDE_BLOCK_PARTICLES.load(Ordering::Relaxed)
 }
+mod boss_overlays;
+mod dragons;
 mod dungeon_splits;
 mod economy;
 pub use economy::is_market_cache_file;
@@ -32,6 +62,25 @@ pub use devices::{observe_active_device_name, take_device_completion_title};
 pub use terminals::claim_manual_terminal_clone;
 pub use terminals::gui_scale_override as terminal_gui_scale_override;
 mod protection;
+mod settings_paint;
+mod settings_schema;
+mod settings_ui;
+pub use settings_paint::{
+    Command as SettingsPaintCommand, Frame as SettingsPaintFrame, metrics as settings_metrics,
+    take as take_settings_frame,
+};
+mod skysoft_actionbar;
+mod skysoft_hud;
+mod skysoft_hud_draw;
+mod skysoft_layout;
+mod skysoft_pet;
+mod skysoft_pet_render;
+pub use skysoft_hud::{
+    Snapshot as SkysoftHudSnapshot, active as skysoft_hud_active, chat_timestamp_prefix,
+    current_chat_history_limit, observe_hearts as observe_skysoft_hearts,
+    observe_snapshot as observe_skysoft_snapshot, snapshot_due as skysoft_snapshot_due,
+    stable_heart_y as skysoft_stable_heart_y, stop_heart_bobbing as skysoft_stop_heart_bobbing,
+};
 mod terminals;
 mod valuation;
 #[cfg(test)]
@@ -345,50 +394,51 @@ impl Default for WaypointConfig {
 
 #[derive(Clone, Debug)]
 struct DungeonMapStyle {
+    enabled: bool,
     x: f32,
     y: f32,
     scale: f32,
     outline: bool,
     fancy: bool,
+    background_blur: bool,
     show_self_head: bool,
     show_room_labels: bool,
     hide_checkmarks: bool,
-}
-
-#[derive(Clone, Debug)]
-struct HudStyle {
-    enabled: bool,
-    x: f32,
-    y: f32,
-    scale: f32,
-    show_stats: bool,
-}
-
-impl Default for HudStyle {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            x: 0.0,
-            y: 0.0,
-            scale: 1.0,
-            show_stats: true,
-        }
-    }
 }
 
 impl Default for DungeonMapStyle {
     fn default() -> Self {
         // SkyBlock Enhanced (Hypixel)/config/skyblocker.json, dungeons.dungeonMap.
         Self {
+            enabled: true,
             x: 2.0,
             y: 2.0,
             scale: 1.4,
             outline: true,
             fancy: true,
+            background_blur: false,
             show_self_head: true,
             show_room_labels: true,
             hide_checkmarks: true,
         }
+    }
+}
+
+#[derive(Default)]
+struct ConfigStore(std::sync::RwLock<Option<std::sync::Arc<Config>>>);
+impl ConfigStore {
+    fn get(&self) -> Option<std::sync::Arc<Config>> {
+        self.0.read().unwrap().clone()
+    }
+    fn get_or_init(&self, init: impl FnOnce() -> Config) -> std::sync::Arc<Config> {
+        if let Some(config) = self.get() {
+            return config;
+        }
+        let config = std::sync::Arc::new(init());
+        self.0.write().unwrap().get_or_insert(config).clone()
+    }
+    fn replace(&self, config: Config) {
+        *self.0.write().unwrap() = Some(std::sync::Arc::new(config));
     }
 }
 
@@ -399,6 +449,9 @@ struct Config {
     devices: devices::Settings,
     economy: economy::Settings,
     leap_menu: bool,
+    skysoft_pet: bool,
+    skysoft_layout: serde_json::Value,
+    stop_heart_bobbing: bool,
     leap_scale: f32,
     item_protection: bool,
     slot_bindings: bool,
@@ -432,22 +485,11 @@ struct Config {
     highlight_secret_bats: bool,
     highlight_hidden_mobs: bool,
     dungeon_minimap: bool,
+    dragons: dragons::Settings,
+    fairy_entrance: FairyEntranceSettings,
+    dungeon_hud: DungeonHudSettings,
+    boss_overlays: boss_overlays::Settings,
     map_style: DungeonMapStyle,
-    health_mana: HudStyle,
-    speed_hud: bool,
-    held_item_hud: bool,
-    armor_hud: bool,
-    equipment_hud: bool,
-    professor_timers: bool,
-    professor_health: bool,
-    livid_colors: bool,
-    goldor_waypoints: bool,
-    dragon_timer: bool,
-    dragon_boxes: bool,
-    dragon_tracer: bool,
-    dragon_health: bool,
-    room_prediction: bool,
-    teammate_missing_alert: bool,
     core_aliases: HashMap<i32, String>,
 }
 impl Default for Config {
@@ -458,6 +500,9 @@ impl Default for Config {
             devices: devices::Settings::default(),
             economy: economy::Settings::default(),
             leap_menu: true,
+            skysoft_pet: false,
+            skysoft_layout: serde_json::Value::Null,
+            stop_heart_bobbing: true,
             leap_scale: 1.0,
             item_protection: true,
             slot_bindings: true,
@@ -488,23 +533,58 @@ impl Default for Config {
             highlight_secret_bats: true,
             highlight_hidden_mobs: true,
             dungeon_minimap: true,
+            dragons: dragons::Settings::default(),
+            fairy_entrance: FairyEntranceSettings::default(),
+            dungeon_hud: DungeonHudSettings::default(),
+            boss_overlays: boss_overlays::Settings::default(),
             map_style: DungeonMapStyle::default(),
-            health_mana: HudStyle::default(),
-            speed_hud: true,
-            held_item_hud: true,
-            armor_hud: true,
-            equipment_hud: false,
-            professor_timers: true,
-            professor_health: true,
-            livid_colors: true,
-            goldor_waypoints: true,
-            dragon_timer: true,
-            dragon_boxes: true,
-            dragon_tracer: true,
-            dragon_health: true,
-            room_prediction: true,
-            teammate_missing_alert: true,
             core_aliases: HashMap::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct FairyEntranceSettings {
+    enabled: bool,
+    color: u32,
+}
+
+#[derive(Clone, Debug)]
+struct DungeonHudSettings {
+    enabled: bool,
+    x: f32,
+    y: f32,
+    scale: f32,
+    score: bool,
+    secrets: bool,
+    devices: bool,
+    alerts: bool,
+    timers: bool,
+    phase: bool,
+}
+
+impl Default for DungeonHudSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            x: 190.0,
+            y: 8.0,
+            scale: 1.0,
+            score: true,
+            secrets: true,
+            devices: true,
+            alerts: true,
+            timers: true,
+            phase: true,
+        }
+    }
+}
+
+impl Default for FairyEntranceSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            color: 0xffff1493,
         }
     }
 }
@@ -733,16 +813,21 @@ fn dungeon_map_runs(pixels: &[u8]) -> Vec<MapPixelRun> {
     runs
 }
 
-fn skyblocker_map_draws(
-    image: &DungeonMapImage,
-    style: &DungeonMapStyle,
-    hide_player_markers: bool,
-) -> Vec<mod_api::GuiDraw> {
+fn skyblocker_map_draws(image: &DungeonMapImage, style: &DungeonMapStyle) -> Vec<mod_api::GuiDraw> {
     use mod_api::{GuiDraw, client::hud_layout::PoseOp};
     let mut draws = vec![GuiDraw::Push(vec![
         PoseOp::Translate(style.x, style.y),
         PoseOp::Scale(style.scale, style.scale),
     ])];
+    if style.background_blur {
+        draws.push(GuiDraw::Fill {
+            x0: 0,
+            y0: 0,
+            x1: 128,
+            y1: 128,
+            color: 0x66000000,
+        });
+    }
     if style.outline {
         for [x0, y0, x1, y1] in [
             [0, 0, 128, 1],
@@ -772,11 +857,6 @@ fn skyblocker_map_draws(
         });
     }
     for marker in &image.markers {
-        if hide_player_markers
-            && (marker.sprite.contains("/player") || marker.sprite.contains("/frame"))
-        {
-            continue;
-        }
         let [x, y] = marker.hud_position();
         draws.push(GuiDraw::Push(vec![
             PoseOp::Translate(x - 8.0, y - 12.0),
@@ -957,9 +1037,6 @@ struct HudState {
     score: Option<String>,
     secrets: Option<String>,
     devices: Option<String>,
-    crypts: Option<String>,
-    stats: PlayerStats,
-    boss_started: bool,
     timers: Vec<(String, Instant, Duration)>,
     secret_count: Option<u32>,
     announced_score: u32,
@@ -970,380 +1047,6 @@ struct HudState {
     leap: Option<(String, Instant)>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct PlayerStats {
-    health: Option<(u32, u32)>,
-    mana: Option<(u32, u32)>,
-    vitality: Option<u32>,
-    defense: Option<u32>,
-    speed: Option<u32>,
-}
-
-const SETTINGS_SCREEN_ID: &str = "skycore_settings";
-
-struct SettingsScreen {
-    widgets: mod_api::client::widgets::Widgets,
-    tabs: Vec<mod_api::client::widgets::WidgetId>,
-    toggles: Vec<(mod_api::client::widgets::WidgetId, &'static str)>,
-    fields: Vec<(mod_api::client::widgets::WidgetId, &'static str)>,
-    close: mod_api::client::widgets::WidgetId,
-    category: usize,
-    left: f32,
-    width: f32,
-    height: f32,
-    drag_mode: bool,
-    drag_target: Option<u8>,
-    drag_last: [f32; 2],
-}
-
-impl SettingsScreen {
-    fn new(width: f32, config: &Config) -> Self {
-        use mod_api::client::widgets::{Button, Widgets};
-        let left = ((width - 620.0) / 2.0).max(10.0);
-        let mut widgets = Widgets::new();
-        let tabs = ["Dungeon", "HUD", "Bosses / M7", "Other"]
-            .into_iter()
-            .enumerate()
-            .map(|(i, label)| {
-                widgets.add_button(Button::new(
-                    [left - 8.0, 60.0 + i as f32 * 30.0, 100.0, 20.0],
-                    Text::literal(label),
-                ))
-            })
-            .collect();
-        let close = widgets.add_button(Button::new(
-            [left + 500.0, 30.0, 100.0, 20.0],
-            Text::literal("Save & close"),
-        ));
-        let mut screen = Self {
-            widgets,
-            tabs,
-            toggles: Vec::new(),
-            fields: Vec::new(),
-            close,
-            category: 0,
-            left,
-            width,
-            height: 600.0,
-            drag_mode: false,
-            drag_target: None,
-            drag_last: [0.0, 0.0],
-        };
-        screen.rebuild(config, left);
-        screen
-    }
-
-    fn rebuild(&mut self, config: &Config, left: f32) {
-        // The widget group is rebuilt on tab changes; this keeps the controls
-        // deterministic and prevents stale controls from hidden categories.
-        use mod_api::client::widgets::{Button, TextField};
-        let mut widgets = mod_api::client::widgets::Widgets::new();
-        self.tabs = ["Dungeon", "HUD", "Bosses / M7", "Other"]
-            .into_iter()
-            .enumerate()
-            .map(|(i, label)| {
-                widgets.add_button(Button::new(
-                    [left - 8.0, 60.0 + i as f32 * 30.0, 100.0, 20.0],
-                    Text::literal(label),
-                ))
-            })
-            .collect();
-        self.close = widgets.add_button(Button::new(
-            [left + 500.0, 30.0, 100.0, 20.0],
-            Text::literal("Save & close"),
-        ));
-        self.toggles.clear();
-        self.fields.clear();
-        let mut y = 70.0;
-        let toggle = |widgets: &mut mod_api::client::widgets::Widgets,
-                      list: &mut Vec<_>,
-                      label,
-                      key,
-                      value,
-                      x,
-                      y| {
-            let id = widgets.add_button(Button::new(
-                [x, y, 285.0, 20.0],
-                Text::literal(format!("{}: {}", label, if value { "ON" } else { "OFF" })),
-            ));
-            list.push((id, key));
-        };
-        let field = |widgets: &mut mod_api::client::widgets::Widgets,
-                     list: &mut Vec<_>,
-                     label,
-                     key,
-                     value: f32,
-                     x,
-                     y| {
-            let id = widgets.add_text_field(TextField::new([x + 145.0, y, 140.0, 20.0], 12));
-            if let Some(input) = widgets.text_field_mut(id) {
-                input.set_value(&format!("{value:.2}"));
-            }
-            list.push((id, key));
-            let _ = label;
-        };
-        match self.category {
-            0 => {
-                for (label, key, value) in [
-                    ("Dungeon minimap", "dungeon_minimap", config.dungeon_minimap),
-                    ("Room analysis", "room_analysis", config.room_analysis),
-                    ("Secrets", "dungeon_secrets", config.dungeon_secrets),
-                    (
-                        "Terminal solvers",
-                        "terminal_solvers",
-                        config.terminal_solvers,
-                    ),
-                    ("Dungeon alerts", "dungeon_alerts", config.dungeon_alerts),
-                    ("Run timers", "run_timers", config.run_timers),
-                    (
-                        "Secret bats",
-                        "highlight_secret_bats",
-                        config.highlight_secret_bats,
-                    ),
-                    (
-                        "Hidden mobs",
-                        "highlight_hidden_mobs",
-                        config.highlight_hidden_mobs,
-                    ),
-                    ("Waypoints", "waypoints", config.waypoints.enabled),
-                    ("Blaze puzzle", "puzzle_blaze", config.puzzle_blaze),
-                    (
-                        "Three Weirdos",
-                        "puzzle_three_weirdos",
-                        config.puzzle_three_weirdos,
-                    ),
-                    (
-                        "Tic-tac-toe",
-                        "puzzle_tic_tac_toe",
-                        config.puzzle_tic_tac_toe,
-                    ),
-                    ("Boulder puzzle", "puzzle_boulder", config.puzzle_boulder),
-                    (
-                        "Creeper beams",
-                        "puzzle_creeper_beams",
-                        config.puzzle_creeper_beams,
-                    ),
-                    ("Quiz puzzle", "puzzle_quiz", config.puzzle_quiz),
-                    ("Ice fill", "puzzle_ice_fill", config.puzzle_ice_fill),
-                    ("Ice path", "puzzle_ice_path", config.puzzle_ice_path),
-                    (
-                        "Water board",
-                        "puzzle_water_board",
-                        config.puzzle_water_board,
-                    ),
-                    (
-                        "Teleport maze",
-                        "puzzle_teleport_maze",
-                        config.puzzle_teleport_maze,
-                    ),
-                ] {
-                    toggle(
-                        &mut widgets,
-                        &mut self.toggles,
-                        label,
-                        key,
-                        value,
-                        left + 145.0,
-                        y,
-                    );
-                    y += 24.0;
-                }
-                for (label, key, value) in [
-                    ("Map outline", "map_outline", config.map_style.outline),
-                    ("Fancy map", "map_fancy", config.map_style.fancy),
-                    (
-                        "Room labels",
-                        "map_room_labels",
-                        config.map_style.show_room_labels,
-                    ),
-                    (
-                        "Self head",
-                        "map_self_head",
-                        config.map_style.show_self_head,
-                    ),
-                ] {
-                    toggle(
-                        &mut widgets,
-                        &mut self.toggles,
-                        label,
-                        key,
-                        value,
-                        left + 145.0,
-                        y,
-                    );
-                    y += 24.0;
-                }
-            }
-            1 => {
-                toggle(
-                    &mut widgets,
-                    &mut self.toggles,
-                    "Drag HUD elements",
-                    "__drag_hud",
-                    true,
-                    left + 145.0,
-                    y,
-                );
-                y += 28.0;
-                toggle(
-                    &mut widgets,
-                    &mut self.toggles,
-                    "Health / mana HUD",
-                    "health_mana",
-                    config.health_mana.enabled,
-                    left + 145.0,
-                    y,
-                );
-                y += 28.0;
-                toggle(
-                    &mut widgets,
-                    &mut self.toggles,
-                    "Stats above bars",
-                    "health_mana_stats",
-                    config.health_mana.show_stats,
-                    left + 145.0,
-                    y,
-                );
-                y += 32.0;
-                toggle(
-                    &mut widgets,
-                    &mut self.toggles,
-                    "Armor HUD",
-                    "armor_hud",
-                    config.armor_hud,
-                    left + 145.0,
-                    y,
-                );
-                y += 24.0;
-                toggle(
-                    &mut widgets,
-                    &mut self.toggles,
-                    "Equipment HUD",
-                    "equipment_hud",
-                    config.equipment_hud,
-                    left + 145.0,
-                    y,
-                );
-                y += 32.0;
-                toggle(
-                    &mut widgets,
-                    &mut self.toggles,
-                    "Speed HUD",
-                    "speed_hud",
-                    config.speed_hud,
-                    left + 145.0,
-                    y,
-                );
-                y += 24.0;
-                toggle(
-                    &mut widgets,
-                    &mut self.toggles,
-                    "Held item HUD",
-                    "held_item_hud",
-                    config.held_item_hud,
-                    left + 145.0,
-                    y,
-                );
-                y += 32.0;
-                for (label, key, value) in [
-                    ("Map X", "map_x", config.map_style.x),
-                    ("Map Y", "map_y", config.map_style.y),
-                    ("Map scale", "map_scale", config.map_style.scale),
-                    ("Splits X", "splits_x", config.splits_style.x),
-                    ("Splits Y", "splits_y", config.splits_style.y),
-                    ("Splits scale", "splits_scale", config.splits_style.scale),
-                    ("Bars X", "bars_x", config.health_mana.x),
-                    ("Bars Y", "bars_y", config.health_mana.y),
-                    ("Bars scale", "bars_scale", config.health_mana.scale),
-                ] {
-                    let _ = label;
-                    field(
-                        &mut widgets,
-                        &mut self.fields,
-                        label,
-                        key,
-                        value,
-                        left + 145.0,
-                        y,
-                    );
-                    y += 24.0;
-                }
-            }
-            2 => {
-                for (label, key, value) in [
-                    (
-                        "Professor timers",
-                        "professor_timers",
-                        config.professor_timers,
-                    ),
-                    (
-                        "Professor health",
-                        "professor_health",
-                        config.professor_health,
-                    ),
-                    ("Livid colors", "livid_colors", config.livid_colors),
-                    (
-                        "Goldor waypoints",
-                        "goldor_waypoints",
-                        config.goldor_waypoints,
-                    ),
-                    ("Dragon timer", "dragon_timer", config.dragon_timer),
-                    ("Dragon highlight", "dragon_boxes", config.dragon_boxes),
-                    ("Dragon tracer", "dragon_tracer", config.dragon_tracer),
-                    ("Dragon health", "dragon_health", config.dragon_health),
-                ] {
-                    toggle(
-                        &mut widgets,
-                        &mut self.toggles,
-                        label,
-                        key,
-                        value,
-                        left + 145.0,
-                        y,
-                    );
-                    y += 24.0;
-                }
-            }
-            _ => {
-                for (label, key, value) in [
-                    ("Item protection", "item_protection", config.item_protection),
-                    ("Slot bindings", "slot_bindings", config.slot_bindings),
-                    ("Spirit leap menu", "leap_menu", config.leap_menu),
-                    ("Economy overlays", "economy", config.economy.enabled),
-                    ("Class ability", "class_ability", config.class_ability),
-                    ("Render filters", "render_filters", true),
-                    ("Melody solver", "terminal_melody", config.terminals.melody),
-                    ("Simon Says", "device_simon", config.devices.simon),
-                    ("Arrow align", "device_arrow", config.devices.align),
-                    (
-                        "Device alerts",
-                        "device_alerts",
-                        config.devices.completion_alert,
-                    ),
-                    ("Item list", "economy_item_list", config.economy.browser),
-                    (
-                        "Chest profit",
-                        "economy_chest_profit",
-                        config.economy.profit,
-                    ),
-                ] {
-                    toggle(
-                        &mut widgets,
-                        &mut self.toggles,
-                        label,
-                        key,
-                        value,
-                        left + 145.0,
-                        y,
-                    );
-                    y += 24.0;
-                }
-            }
-        }
-        self.widgets = widgets;
-    }
-}
-
 struct State {
     terminals: Mutex<terminals::Solver>,
     devices: Mutex<devices::Devices>,
@@ -1351,8 +1054,9 @@ struct State {
     economy: Mutex<economy::Economy>,
     item_browser: Mutex<item_browser::Browser>,
     chest_profit: Mutex<chest_profit::View>,
-    config: Mutex<Config>,
-    config_loaded: AtomicBool,
+    config: ConfigStore,
+    settings: Mutex<settings_ui::Screen>,
+    chat_world: Mutex<Option<mod_api::LevelRef>>,
     points: OnceLock<Vec<Point>>,
     rooms: OnceLock<Vec<RoomInfo>>,
     inventory: Mutex<inventory::Inventory>,
@@ -1377,9 +1081,11 @@ struct State {
     explored_tiles: Mutex<HashMap<(i32, i32), String>>,
     last_party_scan: Mutex<Option<Instant>>,
     dungeon_doors: Mutex<HashMap<[i32; 3], &'static str>>,
+    fairy_entry: Mutex<Option<[i32; 3]>>,
     map_image: Mutex<Option<DungeonMapImage>>,
     map_context: Mutex<map_style::MapHudContext>,
     dungeon_splits: Mutex<dungeon_splits::Splits>,
+    dragons: Mutex<dragons::Tracker>,
     last_map_update: Mutex<Option<Instant>>,
     map_packets_seen: AtomicU64,
     map_packets_seen_dungeon: AtomicU64,
@@ -1396,11 +1102,10 @@ struct State {
     last_ice_fill_scan: Mutex<Option<Instant>>,
     water_board: Mutex<WaterBoardState>,
     last_water_scan: Mutex<Option<Instant>>,
+    last_dragon_scan: Mutex<Option<Instant>>,
     last_boulder_scan: Mutex<Option<Instant>>,
     last_beams_scan: Mutex<Option<Instant>>,
     last_ttt_scan: Mutex<Option<Instant>>,
-    settings_screen: Mutex<Option<SettingsScreen>>,
-    settings_close: AtomicBool,
 }
 
 impl Default for State {
@@ -1412,8 +1117,9 @@ impl Default for State {
             economy: Mutex::new(economy::Economy::default()),
             item_browser: Mutex::new(item_browser::Browser::default()),
             chest_profit: Mutex::new(chest_profit::View::default()),
-            config: Mutex::new(Config::default()),
-            config_loaded: AtomicBool::new(false),
+            config: ConfigStore::default(),
+            settings: Mutex::new(settings_ui::Screen::default()),
+            chat_world: Mutex::new(None),
             points: OnceLock::new(),
             rooms: OnceLock::new(),
             inventory: Mutex::new(inventory::Inventory::default()),
@@ -1438,9 +1144,11 @@ impl Default for State {
             explored_tiles: Mutex::new(HashMap::new()),
             last_party_scan: Mutex::new(None),
             dungeon_doors: Mutex::new(HashMap::new()),
+            fairy_entry: Mutex::new(None),
             map_image: Mutex::new(None),
             map_context: Mutex::new(map_style::MapHudContext::default()),
             dungeon_splits: Mutex::new(dungeon_splits::Splits::default()),
+            dragons: Mutex::new(dragons::Tracker::default()),
             last_map_update: Mutex::new(None),
             map_packets_seen: AtomicU64::new(0),
             map_packets_seen_dungeon: AtomicU64::new(0),
@@ -1457,348 +1165,30 @@ impl Default for State {
             last_ice_fill_scan: Mutex::new(None),
             water_board: Mutex::new(WaterBoardState::default()),
             last_water_scan: Mutex::new(None),
+            last_dragon_scan: Mutex::new(None),
             last_boulder_scan: Mutex::new(None),
             last_beams_scan: Mutex::new(None),
             last_ttt_scan: Mutex::new(None),
-            settings_screen: Mutex::new(None),
-            settings_close: AtomicBool::new(false),
         }
-    }
-}
-
-impl State {
-    fn config_from_loaded(&self) -> Config {
-        self.config.lock().unwrap().clone()
-    }
-
-    fn config(&self, host: &dyn ClientHost) -> Config {
-        if !self.config_loaded.load(Ordering::Acquire) {
-            let loaded = load_config(host);
-            *self.config.lock().unwrap() = loaded;
-            self.config_loaded.store(true, Ordering::Release);
-        }
-        self.config.lock().unwrap().clone()
-    }
-
-    fn save_config(&self, host: &dyn ClientHost) {
-        let config = self.config.lock().unwrap().clone();
-        let mut value = mod_api::ConfigPath::new("skyblock_core/config.json")
-            .ok()
-            .and_then(|path| host.data_files().read(&path).ok())
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .or_else(|| read_json(host, CONFIG_PATH, Some("skyblock_core/config.json")))
-            .unwrap_or_else(|| serde_json::json!({}));
-        value["dungeon_features"]["room_analysis"] = config.room_analysis.into();
-        value["dungeon_features"]["starred_mobs"] = config.dungeon_star_scan.into();
-        value["dungeon_features"]["secrets"] = config.dungeon_secrets.into();
-        value["dungeon_features"]["terminal_solvers"] = config.terminal_solvers.into();
-        value["dungeon_features"]["alerts"] = config.dungeon_alerts.into();
-        value["dungeon_features"]["run_timers"] = config.run_timers.into();
-        value["dungeon_features"]["minimap"] = config.dungeon_minimap.into();
-        value["dungeon_features"]["highlight_secret_bats"] = config.highlight_secret_bats.into();
-        value["dungeon_features"]["highlight_hidden_mobs"] = config.highlight_hidden_mobs.into();
-        value["puzzle_solvers"]["blaze"] = config.puzzle_blaze.into();
-        value["puzzle_solvers"]["three_weirdos"] = config.puzzle_three_weirdos.into();
-        value["puzzle_solvers"]["tic_tac_toe"] = config.puzzle_tic_tac_toe.into();
-        value["puzzle_solvers"]["boulder"] = config.puzzle_boulder.into();
-        value["puzzle_solvers"]["creeper_beams"] = config.puzzle_creeper_beams.into();
-        value["puzzle_solvers"]["quiz"] = config.puzzle_quiz.into();
-        value["puzzle_solvers"]["ice_fill"] = config.puzzle_ice_fill.into();
-        value["puzzle_solvers"]["ice_path"] = config.puzzle_ice_path.into();
-        value["puzzle_solvers"]["water_board"] = config.puzzle_water_board.into();
-        value["puzzle_solvers"]["teleport_maze"] = config.puzzle_teleport_maze.into();
-        value["dungeon_map"]["x"] = config.map_style.x.into();
-        value["dungeon_map"]["y"] = config.map_style.y.into();
-        value["dungeon_map"]["scale"] = config.map_style.scale.into();
-        value["dungeon_map"]["show_outline"] = config.map_style.outline.into();
-        value["dungeon_map"]["fancy"] = config.map_style.fancy.into();
-        value["dungeon_map"]["show_room_labels"] = config.map_style.show_room_labels.into();
-        value["dungeon_map"]["show_self_head"] = config.map_style.show_self_head.into();
-        value["dungeon_splits"]["x"] = config.splits_style.x.into();
-        value["dungeon_splits"]["y"] = config.splits_style.y.into();
-        value["dungeon_splits"]["scale"] = config.splits_style.scale.into();
-        value["waypoints"]["enabled"] = config.waypoints.enabled.into();
-        value["spirit_leap"]["enabled"] = config.leap_menu.into();
-        value["class_ability"]["enabled"] = config.class_ability.into();
-        value["inventory_features"]["item_protection"] = config.item_protection.into();
-        value["inventory_features"]["slot_bindings"] = config.slot_bindings.into();
-        value["economy"]["enabled"] = config.economy.enabled.into();
-        value["economy"]["item_list"] = config.economy.browser.into();
-        value["economy"]["chest_profit"] = config.economy.profit.into();
-        value["terminals"]["melody"] = config.terminals.melody.into();
-        value["devices"]["simon_says"] = config.devices.simon.into();
-        value["devices"]["arrow_align"] = config.devices.align.into();
-        value["devices"]["completion_alert"] = config.devices.completion_alert.into();
-        value["health_mana"]["enabled"] = config.health_mana.enabled.into();
-        value["health_mana"]["show_stats"] = config.health_mana.show_stats.into();
-        value["health_mana"]["x"] = config.health_mana.x.into();
-        value["health_mana"]["y"] = config.health_mana.y.into();
-        value["health_mana"]["scale"] = config.health_mana.scale.into();
-        value["hud"]["speed_hud"] = config.speed_hud.into();
-        value["hud"]["held_item_hud"] = config.held_item_hud.into();
-        value["hud"]["armor_hud"] = config.armor_hud.into();
-        value["hud"]["equipment_hud"] = config.equipment_hud.into();
-        value["dungeon_features"]["professor_timers"] = config.professor_timers.into();
-        value["dungeon_features"]["professor_health"] = config.professor_health.into();
-        value["dungeon_features"]["livid_colors"] = config.livid_colors.into();
-        value["dungeon_features"]["goldor_waypoints"] = config.goldor_waypoints.into();
-        value["dungeon_features"]["dragon_timer"] = config.dragon_timer.into();
-        value["dungeon_features"]["dragon_boxes"] = config.dragon_boxes.into();
-        value["dungeon_features"]["dragon_tracer"] = config.dragon_tracer.into();
-        value["dungeon_features"]["dragon_health"] = config.dragon_health.into();
-        value["dungeon_features"]["room_prediction"] = config.room_prediction.into();
-        value["dungeon_features"]["teammate_missing_alert"] = config.teammate_missing_alert.into();
-        if let Ok(path) = mod_api::ConfigPath::new("skyblock_core/config.json")
-            && let Ok(bytes) = serde_json::to_vec_pretty(&value)
-        {
-            let _ = host.data_files().write(&path, &bytes);
-        }
-    }
-
-    fn toggle_setting(&self, host: &dyn ClientHost, key: &str) {
-        let mut config = self.config.lock().unwrap();
-        let value = match key {
-            "dungeon_minimap" => &mut config.dungeon_minimap,
-            "room_analysis" => &mut config.room_analysis,
-            "dungeon_secrets" => &mut config.dungeon_secrets,
-            "terminal_solvers" => &mut config.terminal_solvers,
-            "dungeon_alerts" => &mut config.dungeon_alerts,
-            "run_timers" => &mut config.run_timers,
-            "highlight_secret_bats" => &mut config.highlight_secret_bats,
-            "highlight_hidden_mobs" => &mut config.highlight_hidden_mobs,
-            "waypoints" => &mut config.waypoints.enabled,
-            "health_mana" => &mut config.health_mana.enabled,
-            "health_mana_stats" => &mut config.health_mana.show_stats,
-            "speed_hud" => &mut config.speed_hud,
-            "held_item_hud" => &mut config.held_item_hud,
-            "armor_hud" => &mut config.armor_hud,
-            "equipment_hud" => &mut config.equipment_hud,
-            "item_protection" => &mut config.item_protection,
-            "slot_bindings" => &mut config.slot_bindings,
-            "leap_menu" => &mut config.leap_menu,
-            "economy" => &mut config.economy.enabled,
-            "class_ability" => &mut config.class_ability,
-            "puzzle_blaze" => &mut config.puzzle_blaze,
-            "puzzle_three_weirdos" => &mut config.puzzle_three_weirdos,
-            "puzzle_tic_tac_toe" => &mut config.puzzle_tic_tac_toe,
-            "puzzle_boulder" => &mut config.puzzle_boulder,
-            "puzzle_creeper_beams" => &mut config.puzzle_creeper_beams,
-            "puzzle_quiz" => &mut config.puzzle_quiz,
-            "puzzle_ice_fill" => &mut config.puzzle_ice_fill,
-            "puzzle_ice_path" => &mut config.puzzle_ice_path,
-            "puzzle_water_board" => &mut config.puzzle_water_board,
-            "puzzle_teleport_maze" => &mut config.puzzle_teleport_maze,
-            "map_outline" => &mut config.map_style.outline,
-            "map_fancy" => &mut config.map_style.fancy,
-            "map_room_labels" => &mut config.map_style.show_room_labels,
-            "map_self_head" => &mut config.map_style.show_self_head,
-            "terminal_melody" => &mut config.terminals.melody,
-            "device_simon" => &mut config.devices.simon,
-            "device_arrow" => &mut config.devices.align,
-            "device_alerts" => &mut config.devices.completion_alert,
-            "economy_item_list" => &mut config.economy.browser,
-            "economy_chest_profit" => &mut config.economy.profit,
-            "professor_timers" => &mut config.professor_timers,
-            "professor_health" => &mut config.professor_health,
-            "livid_colors" => &mut config.livid_colors,
-            "goldor_waypoints" => &mut config.goldor_waypoints,
-            "dragon_timer" => &mut config.dragon_timer,
-            "dragon_boxes" => &mut config.dragon_boxes,
-            "dragon_tracer" => &mut config.dragon_tracer,
-            "dragon_health" => &mut config.dragon_health,
-            "room_prediction" => &mut config.room_prediction,
-            "teammate_missing_alert" => &mut config.teammate_missing_alert,
-            _ => return,
-        };
-        *value = !*value;
-        drop(config);
-        self.save_config(host);
-    }
-
-    fn set_position(&self, host: &dyn ClientHost, key: &str, value: &str) {
-        let Ok(value) = value.parse::<f32>() else {
-            return;
-        };
-        if !value.is_finite() {
-            return;
-        }
-        let mut config = self.config.lock().unwrap();
-        match key {
-            "map_x" => config.map_style.x = value,
-            "map_y" => config.map_style.y = value,
-            "map_scale" => config.map_style.scale = value.clamp(0.25, 4.0),
-            "splits_x" => config.splits_style.x = value,
-            "splits_y" => config.splits_style.y = value,
-            "splits_scale" => config.splits_style.scale = value.clamp(0.25, 4.0),
-            "bars_x" => config.health_mana.x = value,
-            "bars_y" => config.health_mana.y = value,
-            "bars_scale" => config.health_mana.scale = value.clamp(0.25, 4.0),
-            _ => return,
-        }
-        drop(config);
-        self.save_config(host);
-    }
-
-    fn settings_input(
-        &self,
-        host: &dyn ClientHost,
-        input: impl FnOnce(&mut mod_api::client::widgets::Widgets) -> mod_api::client::widgets::Outcome,
-    ) -> Flow {
-        if host.mod_screen() != Some(SETTINGS_SCREEN_ID) {
-            return Flow::Continue;
-        }
-        let mut screen_guard = self.settings_screen.lock().unwrap();
-        let Some(screen) = screen_guard.as_mut() else {
-            return Flow::Continue;
-        };
-        let outcome = input(&mut screen.widgets);
-        use mod_api::client::widgets::Outcome;
-        match outcome {
-            Outcome::Pressed(id) if id == screen.close => {
-                self.settings_close.store(true, Ordering::Release);
-            }
-            Outcome::Pressed(id) => {
-                if let Some(index) = screen.tabs.iter().position(|tab| *tab == id) {
-                    screen.category = index;
-                    let config = self.config(host);
-                    screen.rebuild(&config, screen.left);
-                } else if let Some((_, key)) =
-                    screen.toggles.iter().find(|(toggle, _)| *toggle == id)
-                {
-                    if *key == "__drag_hud" {
-                        screen.drag_mode = true;
-                    } else {
-                        self.toggle_setting(host, key);
-                        let config = self.config(host);
-                        screen.rebuild(&config, screen.left);
-                    }
-                }
-            }
-            Outcome::Changed(id) | Outcome::Submitted(id) => {
-                if let Some((_, key)) = screen.fields.iter().find(|(field, _)| *field == id)
-                    && let Some(value) = screen.widgets.text_field(id).map(|field| field.value())
-                {
-                    self.set_position(host, key, value);
-                }
-            }
-            _ => {}
-        }
-        if outcome.handled() {
-            Flow::Cancel
-        } else {
-            Flow::Continue
-        }
-    }
-
-    fn settings_drag_press(&self, host: &dyn ClientHost, at: [f32; 2], button: i32) -> Flow {
-        if button != 0 {
-            return Flow::Continue;
-        }
-        let mut screen = self.settings_screen.lock().unwrap();
-        let Some(screen) = screen.as_mut() else {
-            return Flow::Continue;
-        };
-        if !screen.drag_mode {
-            return Flow::Continue;
-        }
-        let config = self.config(host);
-        let map = [
-            config.map_style.x,
-            config.map_style.y,
-            128.0 * config.map_style.scale,
-            128.0 * config.map_style.scale,
-        ];
-        let splits = [
-            config.splits_style.x,
-            config.splits_style.y,
-            170.0 * config.splits_style.scale,
-            90.0 * config.splits_style.scale,
-        ];
-        let bars = [
-            screen.width / 2.0 - 91.0 + config.health_mana.x,
-            screen.height - 44.0 + config.health_mana.y,
-            182.0 * config.health_mana.scale,
-            20.0 * config.health_mana.scale,
-        ];
-        screen.drag_target = [map, splits, bars]
-            .iter()
-            .position(|rect| {
-                at[0] >= rect[0]
-                    && at[0] <= rect[0] + rect[2]
-                    && at[1] >= rect[1]
-                    && at[1] <= rect[1] + rect[3]
-            })
-            .map(|index| index as u8);
-        screen.drag_last = at;
-        if screen.drag_target.is_some() {
-            Flow::Cancel
-        } else {
-            Flow::Continue
-        }
-    }
-
-    fn settings_drag_move(&self, host: &dyn ClientHost, at: [f32; 2], button: i32) -> Flow {
-        if button != 0 {
-            return Flow::Continue;
-        }
-        let mut screen = self.settings_screen.lock().unwrap();
-        let Some(screen) = screen.as_mut() else {
-            return Flow::Continue;
-        };
-        let Some(target) = screen.drag_target else {
-            return Flow::Continue;
-        };
-        let delta = [at[0] - screen.drag_last[0], at[1] - screen.drag_last[1]];
-        screen.drag_last = at;
-        let mut config = self.config.lock().unwrap();
-        match target {
-            0 => {
-                config.map_style.x += delta[0];
-                config.map_style.y += delta[1];
-            }
-            1 => {
-                config.splits_style.x += delta[0];
-                config.splits_style.y += delta[1];
-            }
-            2 => {
-                config.health_mana.x += delta[0];
-                config.health_mana.y += delta[1];
-            }
-            _ => {}
-        }
-        drop(config);
-        self.save_config(host);
-        Flow::Cancel
-    }
-
-    fn settings_drag_release(&self, button: i32) -> Flow {
-        if button != 0 {
-            return Flow::Continue;
-        }
-        let mut screen = self.settings_screen.lock().unwrap();
-        if let Some(screen) = screen.as_mut() {
-            screen.drag_target = None;
-            return Flow::Cancel;
-        }
-        Flow::Continue
     }
 }
 
 impl State {
     fn terminal_active(&self, host: &dyn ClientHost) -> bool {
-        let config = self.config(host);
         self.zone.lock().unwrap().in_catacombs
-            && config.terminal_solvers
+            && self.config.get().is_none_or(|c| c.terminal_solvers)
             && host.screen_menu().is_some()
             && host.screen_title().is_some_and(|t| {
-                terminal_kind(&clean_zone_text(&t))
-                    .is_some_and(|kind| kind != TerminalKind::Melody || config.terminals.melody)
+                terminal_kind(&clean_zone_text(&t)).is_some_and(|kind| {
+                    kind != TerminalKind::Melody
+                        || self.config.get().is_none_or(|c| c.terminals.melody)
+                })
             })
     }
 
     fn leap_active(&self, host: &dyn ClientHost) -> bool {
         self.zone.lock().unwrap().in_catacombs
-            && self.config(host).leap_menu
+            && self.config.get().is_none_or(|c| c.leap_menu)
             && host
                 .screen_title()
                 .is_some_and(|s| clean_zone_text(&s).trim() == "Spirit Leap")
@@ -1894,7 +1284,7 @@ fn bool_field(
 }
 
 fn load_config(host: &dyn ClientHost) -> Config {
-    let mut config = Config::default();
+    let config = Config::default();
     // Per-instance settings override the bundled defaults. read_json is
     // resource-first for solver data; that order must not swallow a user's
     // render-filter or map-layout override.
@@ -1913,6 +1303,16 @@ fn load_config(host: &dyn ClientHost) -> Config {
     else {
         return config;
     };
+    config_from_value(&value)
+}
+
+fn config_from_value(value: &serde_json::Value) -> Config {
+    let mut config = Config::default();
+    config.skysoft_pet = value["skysoft_pet"]["enabled"].as_bool().unwrap_or(false);
+    config.skysoft_layout = value["skysoft_layout"].clone();
+    config.stop_heart_bobbing = value["skysoft_hearts"]["stop_bobbing"]
+        .as_bool()
+        .unwrap_or(true);
     config.economy = economy::Settings::load(&value["economy"]);
     config.blood_camp = blood_camp::Settings::load(&value["blood_camp"]);
     config.class_ability = value["class_ability"]["enabled"].as_bool().unwrap_or(true);
@@ -1946,6 +1346,7 @@ fn load_config(host: &dyn ClientHost) -> Config {
         .get("dungeon_map")
         .and_then(serde_json::Value::as_object)
     {
+        config.map_style.enabled = bool_field(o, "enabled", true);
         let number = |name: &str, default: f32| {
             o.get(name)
                 .and_then(serde_json::Value::as_f64)
@@ -1958,32 +1359,10 @@ fn load_config(host: &dyn ClientHost) -> Config {
         config.map_style.scale = number("scale", 1.4).clamp(0.25, 4.0);
         config.map_style.outline = bool_field(o, "show_outline", true);
         config.map_style.fancy = bool_field(o, "fancy", true);
+        config.map_style.background_blur = bool_field(o, "background_blur", false);
         config.map_style.show_self_head = bool_field(o, "show_self_head", true);
         config.map_style.show_room_labels = bool_field(o, "show_room_labels", true);
         config.map_style.hide_checkmarks = bool_field(o, "hide_checkmarks", true);
-    }
-    if let Some(o) = value
-        .get("health_mana")
-        .and_then(serde_json::Value::as_object)
-    {
-        let number = |name: &str, default: f32| {
-            o.get(name)
-                .and_then(serde_json::Value::as_f64)
-                .filter(|value| value.is_finite())
-                .map(|value| value as f32)
-                .unwrap_or(default)
-        };
-        config.health_mana.enabled = bool_field(o, "enabled", true);
-        config.health_mana.show_stats = bool_field(o, "show_stats", true);
-        config.health_mana.x = number("x", 0.0);
-        config.health_mana.y = number("y", 0.0);
-        config.health_mana.scale = number("scale", 1.0).clamp(0.25, 4.0);
-    }
-    if let Some(o) = value.get("hud").and_then(serde_json::Value::as_object) {
-        config.speed_hud = bool_field(o, "speed_hud", true);
-        config.held_item_hud = bool_field(o, "held_item_hud", true);
-        config.armor_hud = bool_field(o, "armor_hud", true);
-        config.equipment_hud = bool_field(o, "equipment_hud", false);
     }
     if let Some(o) = value
         .get("render_filters")
@@ -2047,17 +1426,60 @@ fn load_config(host: &dyn ClientHost) -> Config {
         config.highlight_secret_bats = bool_field(o, "highlight_secret_bats", true);
         config.highlight_hidden_mobs = bool_field(o, "highlight_hidden_mobs", true);
         config.dungeon_minimap = bool_field(o, "minimap", true);
-        config.professor_timers = bool_field(o, "professor_timers", true);
-        config.professor_health = bool_field(o, "professor_health", true);
-        config.livid_colors = bool_field(o, "livid_colors", true);
-        config.goldor_waypoints = bool_field(o, "goldor_waypoints", true);
-        config.dragon_timer = bool_field(o, "dragon_timer", true);
-        config.dragon_boxes = bool_field(o, "dragon_boxes", true);
-        config.dragon_tracer = bool_field(o, "dragon_tracer", true);
-        config.dragon_health = bool_field(o, "dragon_health", true);
-        config.room_prediction = bool_field(o, "room_prediction", true);
-        config.teammate_missing_alert = bool_field(o, "teammate_missing_alert", true);
+        config.dragons =
+            dragons::Settings::load(o.get("m7_dragons").unwrap_or(&serde_json::Value::Null));
+        if let Some(fairy) = o
+            .get("fairy_entrance")
+            .and_then(serde_json::Value::as_object)
+        {
+            config.fairy_entrance.enabled = bool_field(fairy, "enabled", true);
+            config.fairy_entrance.color = fairy
+                .get("color")
+                .and_then(serde_json::Value::as_str)
+                .and_then(|value| {
+                    u32::from_str_radix(
+                        value
+                            .trim()
+                            .strip_prefix("0x")
+                            .or_else(|| value.trim().strip_prefix('#'))
+                            .unwrap_or(value.trim()),
+                        16,
+                    )
+                    .ok()
+                })
+                .unwrap_or(0xffff1493);
+        }
     }
+    if let Some(o) = value
+        .get("dungeon_hud")
+        .and_then(serde_json::Value::as_object)
+    {
+        config.dungeon_hud.enabled = bool_field(o, "enabled", true);
+        config.dungeon_hud.x = o
+            .get("x")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(190.0) as f32;
+        config.dungeon_hud.y = o
+            .get("y")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(8.0) as f32;
+        config.dungeon_hud.scale = o
+            .get("scale")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(1.0)
+            .clamp(0.5, 4.0) as f32;
+        config.dungeon_hud.score = bool_field(o, "score", true);
+        config.dungeon_hud.secrets = bool_field(o, "secrets", true);
+        config.dungeon_hud.devices = bool_field(o, "devices", true);
+        config.dungeon_hud.alerts = bool_field(o, "alerts", true);
+        config.dungeon_hud.timers = bool_field(o, "timers", true);
+        config.dungeon_hud.phase = bool_field(o, "phase", true);
+    }
+    config.boss_overlays = boss_overlays::Settings::load(
+        value
+            .get("boss_overlays")
+            .unwrap_or(&serde_json::Value::Null),
+    );
     if let Some(o) = value
         .get("puzzle_solvers")
         .and_then(serde_json::Value::as_object)
@@ -2586,44 +2008,9 @@ fn scan_doors(
     doors
 }
 
-fn fairy_room_door(
-    host: &dyn ClientHost,
-    level: mod_api::LevelRef,
-    room: &RoomProjection,
-    rooms: &[RoomInfo],
-    doors: &HashMap<[i32; 3], &'static str>,
-) -> Option<[i32; 3]> {
-    for &tile in &room.tiles {
-        for next in [
-            (tile.0 + 1, tile.1),
-            (tile.0 - 1, tile.1),
-            (tile.0, tile.1 + 1),
-            (tile.0, tile.1 - 1),
-        ] {
-            let x = (dungeon_center(tile.0) + dungeon_center(next.0)) / 2;
-            let z = (dungeon_center(tile.1) + dungeon_center(next.1)) / 2;
-            let Some(scan) = scan_core(host, level, dungeon_center(next.0), dungeon_center(next.1))
-            else {
-                continue;
-            };
-            if rooms.iter().any(|candidate| {
-                candidate.name.to_ascii_lowercase().contains("fairy")
-                    && room_tile_matches(candidate, scan.hash, scan.legacy_hash)
-            }) {
-                let position = [x, 69, z];
-                if doors.contains_key(&position) {
-                    return Some(position);
-                }
-            }
-        }
-    }
-    None
-}
-
 fn door_color(state: &str) -> u32 {
     match state {
         "wither_ready" | "blood_ready" => 0xff00e676,
-        "fairy_entry" => 0xffff66cc,
         _ => 0xffff1744,
     }
 }
@@ -2642,6 +2029,49 @@ fn door_bounds([x, y, z]: [i32; 3]) -> ([f64; 3], [f64; 3]) {
             [(x + 3) as f64, 74.0, (z + 1) as f64],
         )
     }
+}
+
+fn fairy_entry_door(
+    host: &dyn ClientHost,
+    level: mod_api::LevelRef,
+    projection: &RoomProjection,
+    rooms: &[RoomInfo],
+    doors: &HashMap<[i32; 3], &'static str>,
+) -> Option<[i32; 3]> {
+    if projection.room == "Fairy" || !blood_camp::active() {
+        return None;
+    }
+    for &(tile_x, tile_z) in &projection.tiles {
+        for next in [
+            (tile_x + 1, tile_z),
+            (tile_x - 1, tile_z),
+            (tile_x, tile_z + 1),
+            (tile_x, tile_z - 1),
+        ] {
+            let door = [
+                (dungeon_center(tile_x) + dungeon_center(next.0)) / 2,
+                69,
+                (dungeon_center(tile_z) + dungeon_center(next.1)) / 2,
+            ];
+            if !doors.contains_key(&door) {
+                continue;
+            }
+            let Some(scan) = scan_core(host, level, dungeon_center(next.0), dungeon_center(next.1))
+            else {
+                continue;
+            };
+            if rooms.iter().any(|room| {
+                room.name == "Fairy"
+                    && room
+                        .cores
+                        .iter()
+                        .any(|core| *core == scan.hash || *core == scan.legacy_hash)
+            }) {
+                return Some(door);
+            }
+        }
+    }
+    None
 }
 
 fn refresh_projection_tiles(
@@ -5064,12 +4494,6 @@ fn dungeon_special_outline(kind: &str, name: Option<&str>, config: &Config) -> O
 
 fn update_hud_from_line(hud: &mut HudState, line: &str) {
     let lower = line.to_ascii_lowercase();
-    update_player_stats(&mut hud.stats, line);
-    if lower.contains("[npc] mort: here, i found this map")
-        || lower.contains("[npc] mort: right-click the orb")
-    {
-        hud.boss_started = false;
-    }
     if lower.contains("secret") {
         if let Some(value) = line
             .split_whitespace()
@@ -5088,13 +4512,6 @@ fn update_hud_from_line(hud: &mut HudState, line: &str) {
     }
     if lower.contains("terminal") || lower.contains("device") || lower.contains("lever") {
         hud.devices = Some(line.to_owned());
-    }
-    if lower.contains("crypts")
-        && let Some(value) = lower
-            .split_once("crypts")
-            .and_then(|(_, rest)| first_number(rest))
-    {
-        hud.crypts = Some(format!("Crypts: {value}"));
     }
     let proc_message = lower.contains("saved you")
         || lower.contains("second wind")
@@ -5136,9 +4553,6 @@ fn update_hud_from_line(hud: &mut HudState, line: &str) {
         None
     };
     if let Some(phase) = phase {
-        if phase != "Blood" {
-            hud.boss_started = true;
-        }
         let now = Instant::now();
         let started = *hud.run_started.get_or_insert(now);
         if hud
@@ -5367,57 +4781,6 @@ fn first_number(text: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn first_comma_number(text: &str) -> Option<u32> {
-    let mut token = String::new();
-    let mut started = false;
-    for ch in text.chars() {
-        if ch.is_ascii_digit() || (ch == ',' && started) {
-            token.push(ch);
-            started = true;
-        } else if started {
-            break;
-        }
-    }
-    (!token.is_empty())
-        .then(|| token.replace(',', "").parse::<u32>().ok())
-        .flatten()
-}
-
-fn resource_pair(line: &str, glyph: char) -> Option<(u32, u32)> {
-    let after = line.split_once(glyph)?.1;
-    let current = first_comma_number(after)?;
-    let maximum = after.split_once('/')?.1;
-    Some((current, first_comma_number(maximum)?))
-}
-
-fn resource_value(line: &str, glyph: char) -> Option<u32> {
-    first_comma_number(line.split_once(glyph)?.1)
-}
-
-fn update_player_stats(stats: &mut PlayerStats, line: &str) {
-    if let Some(value) = resource_pair(line, '❤') {
-        stats.health = Some(value);
-    }
-    if let Some(value) = resource_pair(line, '✎') {
-        stats.mana = Some(value);
-    }
-    if let Some(value) = resource_value(line, '❁') {
-        stats.vitality = Some(value);
-    }
-    if let Some(value) = resource_value(line, '❈') {
-        stats.defense = Some(value);
-    }
-    let lower = clean_zone_text(line).to_ascii_lowercase();
-    if lower.contains("speed")
-        && let Some(value) = lower
-            .split_once("speed")
-            .and_then(|(_, rest)| first_number(rest))
-            .and_then(|value| value.parse::<u32>().ok())
-    {
-        stats.speed = Some(value);
-    }
-}
-
 fn dungeon_score_from_parts(tab: &str) -> Option<u32> {
     let mut parts = [None; 4];
     for line in tab.lines() {
@@ -5454,11 +4817,8 @@ fn update_hud_from_tab(hud: &mut HudState, tab: &str) {
                 hud.secrets = Some(format!("{value}%"));
             }
         } else if lower.contains("crypts:") {
-            if let Some(value) = lower
-                .split_once("crypts:")
-                .and_then(|(_, rest)| first_number(rest))
-            {
-                hud.crypts = Some(format!("Crypts: {value}"));
+            if let Some(value) = first_number(line) {
+                hud.devices = Some(format!("Crypts: {value}"));
             }
         }
         if lower.contains("dungeon score") || lower.trim_start().starts_with("score:") {
@@ -6751,7 +6111,6 @@ mod odin_clay_tests {
         update_hud_from_line(&mut hud, "[BOSS] The Watcher: That will be enough for now.");
         assert!(hud.blood_ready_at.is_some());
         update_hud_from_line(&mut hud, "[BOSS] Maxor: There you are!");
-        assert!(hud.boss_started);
         assert_eq!(
             hud.splits.iter().map(|(name, _)| *name).collect::<Vec<_>>(),
             vec!["Blood", "Boss", "Maxor"]
@@ -6764,14 +6123,8 @@ mod odin_clay_tests {
         assert_eq!(hud.announced_score, 270);
         update_hud_from_tab(&mut hud, "Dungeon Score: 300\n");
         assert_eq!(hud.announced_score, 300);
-        update_hud_from_tab(&mut hud, "Floor 7    Dungeon Score: 286    Crypts: 9");
+        update_hud_from_tab(&mut hud, "Floor 7    Dungeon Score: 286    Secrets: 9");
         assert_eq!(hud.score.as_deref(), Some("286"));
-        assert_eq!(hud.crypts.as_deref(), Some("Crypts: 9"));
-        update_hud_from_line(&mut hud, "❤ 1,234/2,000   ❈ 456   ❁ 789   ✎ 321/654");
-        assert_eq!(hud.stats.health, Some((1234, 2000)));
-        assert_eq!(hud.stats.defense, Some(456));
-        assert_eq!(hud.stats.vitality, Some(789));
-        assert_eq!(hud.stats.mana, Some((321, 654)));
         assert_eq!(
             dungeon_score_from_parts("Skill: 100\nExplore: 85\nSpeed: 90\nBonus: 25"),
             Some(300)
@@ -8683,16 +8036,32 @@ fn vanilla_key_matches(host: &dyn ClientHost, mapping: &str, key: &str) -> bool 
 
 #[mod_api::horizon_mod]
 impl Hooks for State {
+    fn chat_history_capacity(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut mod_api::ChatHistoryCapacityEvent,
+    ) -> Option<u32> {
+        Some(event.vanilla.max(skysoft_hud::chat_history_limit(host)))
+    }
+
     fn input_key(&self, host: &mut dyn ClientHost, event: &mut mod_api::InputKeyEvent<'_>) {
         if event.action != mod_api::KeyAction::Press || !host.playing() {
             return;
         }
-        if event.key == "key.keyboard.f8" {
-            *self.settings_screen.lock().unwrap() = None;
-            host.mod_screen_open(SETTINGS_SCREEN_ID);
+        if host
+            .mod_key(MOD_ID, "settings")
+            .is_some_and(|(key, modifiers)| event.key == key && event.modifiers == modifiers.bits)
+        {
+            if host.mod_screen() == Some(MOD_ID) {
+                self.settings.lock().unwrap().close(host);
+                host.mod_screen_close(MOD_ID);
+                return;
+            }
+            self.settings.lock().unwrap().reset();
+            let _ = host.mod_screen_open(MOD_ID);
             return;
         }
-        let config = self.config(host);
+        let config = self.config.get_or_init(|| load_config(host));
         if !config.class_ability
             || !self.in_skyblock.load(Ordering::Relaxed)
             || !self.zone.lock().unwrap().in_catacombs
@@ -8714,7 +8083,9 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ExtractBlockScreenEffectEvent,
     ) -> Flow {
-        if self.config(host).filters.fire && event.effect == mod_api::BlockScreenEffect::Fire {
+        if self.config.get_or_init(|| load_config(host)).filters.fire
+            && event.effect == mod_api::BlockScreenEffect::Fire
+        {
             event.cancelled = true;
             return Flow::Cancel;
         }
@@ -8729,6 +8100,10 @@ impl Hooks for State {
         registrar.register_key_mapping(
             mod_api::KeyRegistration::new("toggle_waypoints", "key.keyboard.u")
                 .label("key.skyblock_core.toggle_waypoints"),
+        );
+        registrar.register_key_mapping(
+            mod_api::KeyRegistration::new("settings", "key.keyboard.f8")
+                .label("key.skyblock_core.settings"),
         );
         // Explicit user-approved exception: these five manually pressed
         // bindings may send their fixed chat commands. All puzzle hooks remain
@@ -8753,7 +8128,7 @@ impl Hooks for State {
         event: &mut mod_api::ScreenRenderPreEvent<'_>,
     ) -> Flow {
         if self.terminal_active(host) {
-            let config = self.config(host);
+            let config = self.config.get_or_init(|| load_config(host));
             if config.terminals.custom_gui {
                 self.terminals.lock().unwrap().render(
                     host,
@@ -8784,7 +8159,7 @@ impl Hooks for State {
         };
         let size = event.draw.size();
         *self.leap_size.lock().unwrap() = size;
-        let scale = self.config(host).leap_scale;
+        let scale = self.config.get().map_or(1.0, |c| c.leap_scale);
         let party = self.leap_party.lock().unwrap();
         let targets = party.targets(host, menu);
         event.draw.fill([0.0, 0.0, size[0], size[1]], 0x88000000);
@@ -8851,23 +8226,25 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenKeyPressedPreEvent<'_>,
     ) -> Flow {
-        if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
-            if event.key == "key.keyboard.escape"
-                && self
-                    .settings_screen
-                    .lock()
-                    .unwrap()
-                    .as_ref()
-                    .is_some_and(|screen| screen.drag_mode)
+        if event.screen.id == "chat"
+            && chat_copy::keyboard_code(event.key).is_some_and(|code| chat_copy::copy(host, code))
+        {
+            return Flow::Cancel;
+        }
+        if event.screen.id == "chat" && chat_tabs::key(event.key, event.modifiers) {
+            return Flow::Cancel;
+        }
+        if event.screen.id == "mod" && host.mod_screen() == Some(MOD_ID) {
+            return if self
+                .settings
+                .lock()
+                .unwrap()
+                .key(host, event.key, event.modifiers)
             {
-                if let Some(screen) = self.settings_screen.lock().unwrap().as_mut() {
-                    screen.drag_mode = false;
-                }
-                return Flow::Cancel;
-            }
-            return self.settings_input(host, |widgets| {
-                widgets.key_pressed(host, event.key, event.modifiers)
-            });
+                Flow::Cancel
+            } else {
+                Flow::Continue
+            };
         }
         if self.terminal_active(host) {
             if event.key == "key.keyboard.escape"
@@ -8880,7 +8257,7 @@ impl Hooks for State {
                     b.owner.is_empty() && b.id.starts_with("key.hotbar.") && b.key == event.key
                 });
             if override_key && !event.repeat {
-                let config = self.config(host);
+                let config = self.config.get_or_init(|| load_config(host));
                 let mut solver = self.terminals.lock().unwrap();
                 if let Some(slot) = solver.hovered(event.screen.mouse) {
                     solver.click(
@@ -8928,7 +8305,7 @@ impl Hooks for State {
                 return Flow::Cancel;
             }
         }
-        let config = self.config(host);
+        let config = self.config.get_or_init(|| load_config(host));
         if config.item_protection
             && host.all_keybinds().iter().any(|b| {
                 b.owner.is_empty()
@@ -8973,10 +8350,13 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenKeyReleasedPreEvent<'_>,
     ) -> Flow {
+        if event.screen.id == "chat" {
+            chat_tabs::key_released(event.key);
+        }
         if !self.in_skyblock.load(Ordering::Relaxed) || event.screen.id != "inventory" {
             return Flow::Continue;
         }
-        let config = self.config(host);
+        let config = self.config.get_or_init(|| load_config(host));
         if self.inventory.lock().unwrap().key(
             host,
             event.key,
@@ -8996,15 +8376,25 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>,
     ) -> Flow {
-        if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
-            let (at, button, modifiers) = (event.screen.mouse, event.button, event.modifiers);
-            let drag = self.settings_drag_press(host, at, button);
-            if matches!(drag, Flow::Cancel) {
-                return drag;
+        if event.screen.id == "chat" {
+            chat_tabs::clear_keyboard_focus();
+        }
+        if event.screen.id == "chat" && chat_tabs::click(event.screen.mouse, event.button) {
+            return Flow::Cancel;
+        }
+        if event.screen.id == "chat" && chat_copy::copy(host, event.button) {
+            return Flow::Cancel;
+        }
+        if event.screen.id == "mod" && host.mod_screen() == Some(MOD_ID) {
+            if self
+                .settings
+                .lock()
+                .unwrap()
+                .mouse_pressed(host, event.screen.mouse, event.button)
+            {
+                return Flow::Cancel;
             }
-            return self.settings_input(host, |widgets| {
-                widgets.mouse_pressed(host, at, button, modifiers)
-            });
+            return Flow::Cancel;
         }
         if self.terminal_active(host) {
             // Let the writable container input hook handle this same press,
@@ -9031,7 +8421,7 @@ impl Hooks for State {
         }
         if event.button == 0 {
             let size = *self.leap_size.lock().unwrap();
-            let scale = self.config(host).leap_scale;
+            let scale = self.config.get().map_or(1.0, |c| c.leap_scale);
             let count = leap::slots(self.leap_party.lock().unwrap().own).len();
             if let Some(index) =
                 (0..count).find(|&i| leap::hit(leap::button(i, size, scale), event.screen.mouse))
@@ -9047,13 +8437,12 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseDraggedPreEvent<'_>,
     ) -> Flow {
-        if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
-            let (at, button) = (event.screen.mouse, event.button);
-            let drag = self.settings_drag_move(host, at, button);
-            if matches!(drag, Flow::Cancel) {
-                return drag;
-            }
-            return self.settings_input(host, |widgets| widgets.mouse_dragged(host, at, button));
+        if event.screen.id == "mod" && host.mod_screen() == Some(MOD_ID) {
+            self.settings
+                .lock()
+                .unwrap()
+                .mouse_dragged(event.screen.mouse);
+            return Flow::Cancel;
         }
         Flow::Continue
     }
@@ -9065,7 +8454,7 @@ impl Hooks for State {
     ) -> Flow {
         if self.leap_active(host)
             || (self.zone.lock().unwrap().in_catacombs
-                && self.config(host).terminal_solvers
+                && self.config.get().is_none_or(|c| c.terminal_solvers)
                 && host
                     .screen_title()
                     .is_some_and(|t| terminal_kind(&clean_zone_text(&t)).is_some()))
@@ -9084,7 +8473,7 @@ impl Hooks for State {
             if self.in_skyblock.load(Ordering::Relaxed)
                 && host.screen_menu().is_some()
                 && event.stack.is_some()
-                && self.config(host).economy.enabled
+                && self.config.get().is_some_and(|c| c.economy.enabled)
                 && event
                     .elements
                     .iter()
@@ -9116,8 +8505,12 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenCharTypedPreEvent<'_>,
     ) -> Flow {
-        if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
-            return self.settings_input(host, |widgets| widgets.char_typed(host, event.c));
+        if event.screen.id == "chat" && chat_tabs::char_typed(event.c) {
+            return Flow::Cancel;
+        }
+        if event.screen.id == "mod" && host.mod_screen() == Some(MOD_ID) {
+            self.settings.lock().unwrap().char_typed(event.c);
+            return Flow::Cancel;
         }
         if self.in_skyblock.load(Ordering::Relaxed)
             && event.screen.id == "inventory"
@@ -9134,12 +8527,9 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseButtonReleasedPreEvent<'_>,
     ) -> Flow {
-        if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
-            let drag = self.settings_drag_release(event.button);
-            if matches!(drag, Flow::Cancel) {
-                return drag;
-            }
-            return self.settings_input(host, |widgets| widgets.mouse_released(event.button));
+        if event.screen.id == "mod" && host.mod_screen() == Some(MOD_ID) {
+            self.settings.lock().unwrap().mouse_released(host);
+            return Flow::Cancel;
         }
         if self.terminal_active(host) {
             return Flow::Continue;
@@ -9153,9 +8543,18 @@ impl Hooks for State {
 
     fn screen_mouse_scrolled_pre(
         &self,
-        _: &dyn ClientHost,
+        host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseScrolledPreEvent<'_>,
     ) -> Flow {
+        if event.screen.id == "mod" && host.mod_screen() == Some(MOD_ID) {
+            self.settings.lock().unwrap().scroll(
+                host,
+                event.screen.mouse,
+                event.scroll[1],
+                event.scroll[0],
+            );
+            return Flow::Cancel;
+        }
         if self.in_skyblock.load(Ordering::Relaxed)
             && event.screen.id == "inventory"
             && self
@@ -9174,7 +8573,7 @@ impl Hooks for State {
         if !self.in_skyblock.load(Ordering::Relaxed) {
             return;
         }
-        let config = self.config(host);
+        let config = self.config.get_or_init(|| load_config(host));
         if !config.economy.enabled {
             return;
         }
@@ -9241,108 +8640,26 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenRenderPostEvent<'_>,
     ) {
-        if host.mod_screen() == Some(SETTINGS_SCREEN_ID) {
-            let [width, height] = event.draw.size();
-            let mut screen_guard = self.settings_screen.lock().unwrap();
-            let screen =
-                screen_guard.get_or_insert_with(|| SettingsScreen::new(width, &self.config(host)));
-            screen.width = width;
-            screen.height = height;
-            event.draw.fill([0.0, 0.0, width, height], 0xe50b0d14);
-            event
-                .draw
-                .fill([screen.left - 18.0, 0.0, 640.0, height], 0xff151923);
-            event
-                .draw
-                .fill([screen.left - 18.0, 0.0, 116.0, height], 0xff10131c);
-            event
-                .draw
-                .text("SKYCORE", [screen.left, 8.0], 0xff8ca8ff, true);
-            event.draw.text(
-                match screen.category {
-                    0 => "Dungeon",
-                    1 => "HUD layout",
-                    2 => "Bosses / M7",
-                    _ => "Other",
-                },
-                [screen.left + 145.0, 52.0],
-                0xffffffff,
-                true,
-            );
-            if screen.category == 1 {
-                for (label, y) in [
-                    ("Map X", 130.0),
-                    ("Map Y", 154.0),
-                    ("Map scale", 178.0),
-                    ("Splits X", 202.0),
-                    ("Splits Y", 226.0),
-                    ("Splits scale", 250.0),
-                    ("Bars X", 274.0),
-                    ("Bars Y", 298.0),
-                    ("Bars scale", 322.0),
-                ] {
-                    event
-                        .draw
-                        .text(label, [screen.left, y + 5.0], 0xffc7cada, false);
-                }
-            }
-            if screen.drag_mode {
-                let config = self.config(host);
-                let cards = [
-                    (
-                        "MINIMAP",
-                        config.map_style.x,
-                        config.map_style.y,
-                        128.0 * config.map_style.scale,
-                        128.0 * config.map_style.scale,
-                        0xff4b73d1,
-                    ),
-                    (
-                        "SPLITS",
-                        config.splits_style.x,
-                        config.splits_style.y,
-                        170.0 * config.splits_style.scale,
-                        90.0 * config.splits_style.scale,
-                        0xff7c58c7,
-                    ),
-                    (
-                        "HEALTH / MANA",
-                        width / 2.0 - 91.0 + config.health_mana.x,
-                        height - 44.0 + config.health_mana.y,
-                        182.0 * config.health_mana.scale,
-                        20.0 * config.health_mana.scale,
-                        0xffc84955,
-                    ),
-                ];
-                event.draw.text(
-                    "Drag an element • Esc to return",
-                    [screen.left + 145.0, height - 48.0],
-                    0xffd5d9e8,
-                    true,
-                );
-                for (label, x, y, w, h, color) in cards {
-                    event.draw.fill([x, y, w, h], 0x50202030);
-                    event.draw.fill([x, y, w, 2.0], color);
-                    event.draw.text(label, [x + 5.0, y + 5.0], 0xffffffff, true);
-                }
-                return;
-            }
-            event.draw.text(
-                "Changes are saved automatically",
-                [screen.left, (height - 24.0).max(0.0)],
-                0xff7f879d,
-                true,
-            );
-            let _ = screen
-                .widgets
-                .draw(&mut *event.draw, host, event.screen.mouse);
+        if event.screen.id == "chat" {
+            chat_tabs::render(event.draw, event.screen.mouse);
+            return;
+        }
+        // Horizon's native mod screen is intentionally empty; draw the complete
+        // Stella-style UI after the screen pass, as the native screen contract
+        // specifies. Drawing it in Render.Pre can be lost when the empty screen
+        // is rebuilt during resize/open transitions.
+        if event.screen.id == "mod" && host.mod_screen() == Some(MOD_ID) {
+            self.settings
+                .lock()
+                .unwrap()
+                .render(host, event.draw, event.screen.mouse);
             return;
         }
         if self.terminal_active(host) {
             return;
         }
         if self.in_skyblock.load(Ordering::Relaxed) && !self.leap_active(host) {
-            let config = self.config(host);
+            let config = self.config.get_or_init(|| load_config(host));
             self.inventory.lock().unwrap().render(
                 host,
                 event.draw,
@@ -9371,7 +8688,10 @@ impl Hooks for State {
         }
         if !self.zone.lock().unwrap().in_catacombs
             || self.item_browser.lock().unwrap().viewer()
-            || !self.config(host).terminal_solvers
+            || !self
+                .config
+                .get()
+                .is_none_or(|config| config.terminal_solvers)
         {
             return;
         }
@@ -9384,7 +8704,7 @@ impl Hooks for State {
         event: &mut mod_api::ScreenRenderForegroundEvent<'_>,
     ) {
         if self.terminal_active(host) {
-            let config = self.config(host);
+            let config = self.config.get_or_init(|| load_config(host));
             if !config.terminals.custom_gui {
                 self.terminals.lock().unwrap().render(
                     host,
@@ -9396,7 +8716,8 @@ impl Hooks for State {
         }
     }
 
-    fn screen_closing(&self, _: &dyn ClientHost, _: &mut mod_api::ScreenClosingEvent<'_>) {
+    fn screen_closing(&self, host: &dyn ClientHost, _: &mut mod_api::ScreenClosingEvent<'_>) {
+        self.settings.lock().unwrap().close(host);
         terminals::set_gui_scale(false, &terminals::Settings::default());
         self.terminals.lock().unwrap().close();
         *self.price_tooltip.lock().unwrap() = None;
@@ -9405,172 +8726,61 @@ impl Hooks for State {
         *self.leap_pending.lock().unwrap() = None;
     }
 
+    fn gui_layer_pre(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut mod_api::GuiLayerPreEvent<'_>,
+    ) -> Flow {
+        if skysoft_hud::layer_pre(host, event.layer, event.draw) {
+            event.cancelled = true;
+        }
+        Flow::Continue
+    }
+
     fn gui_layer_draw(&self, host: &dyn ClientHost, event: &mut GuiLayerDrawEvent<'_>) {
         if event.layer != "skyblock_core:dungeon_hud" {
             return;
         }
+        skysoft_hud::render(host, event.draw);
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;
         // Keep a small, unambiguous load indicator outside dungeons too: a
         // silent failure to receive client hooks must not look like a puzzle
         // with insufficient evidence.
-        let hud_snapshot = self.hud.lock().unwrap();
-        let stats = &hud_snapshot.stats;
-        let config = self.config(host);
-        let hud_style = config.health_mana;
-        let [screen_width, screen_height] = event.draw.size();
-        if hud_style.enabled {
-            let x = screen_width / 2.0 - 91.0 + hud_style.x;
-            let bar_width = 182.0 * hud_style.scale;
-            let bar_height = 8.0 * hud_style.scale;
-            let stat_line = format!(
-                "{}{}{}{}{}",
-                stats
-                    .vitality
-                    .map(|value| format!("❁ {value}  "))
-                    .unwrap_or_default(),
-                stats
-                    .defense
-                    .map(|value| format!("❈ {value}  "))
-                    .unwrap_or_default(),
-                stats
-                    .health
-                    .map(|(current, maximum)| format!("❤ {current}/{maximum}  "))
-                    .unwrap_or_default(),
-                stats
-                    .mana
-                    .map(|(current, maximum)| format!("✎ {current}/{maximum}"))
-                    .unwrap_or_default(),
-                if config.speed_hud {
-                    stats
-                        .speed
-                        .map(|value| format!("  ✦ {value}"))
-                        .unwrap_or_default()
-                } else {
-                    String::new()
-                },
-            );
-            if hud_style.show_stats
-                && (stats.health.is_some()
-                    || stats.mana.is_some()
-                    || stats.vitality.is_some()
-                    || stats.defense.is_some()
-                    || (config.speed_hud && stats.speed.is_some()))
-            {
-                event.draw.text(
-                    &stat_line,
-                    [x, screen_height - 58.0 + hud_style.y],
-                    0xffffffff,
-                    true,
-                );
-            }
-            for (y, value, color) in [
-                (
-                    screen_height - 44.0 + hud_style.y,
-                    stats.health.map(|(current, maximum)| (current, maximum)),
-                    0xffdd3333,
-                ),
-                (
-                    screen_height - 32.0 + hud_style.y,
-                    stats.mana.map(|(current, maximum)| (current, maximum)),
-                    0xff3366dd,
-                ),
-            ] {
-                event.draw.fill([x, y, bar_width, bar_height], 0xaa202020);
-                if let Some((current, maximum)) = value {
-                    if maximum > 0 {
-                        event.draw.fill(
-                            [
-                                x,
-                                y,
-                                bar_width * (current.min(maximum) as f32 / maximum as f32),
-                                bar_height,
-                            ],
-                            color,
-                        );
-                    }
-                }
-            }
-        }
-        if config.held_item_hud
-            && let Some(stack) = host.local_held_stack(mod_api::Hand::Main)
-            && let Some(name) = stack.display_name_plain(host)
-        {
-            let label = format!("Held: {}", clean_zone_text(&name));
-            let width = host.text_width(&Text::literal(&label)).unwrap_or(0) as f32;
-            event.draw.text(
-                &label,
-                [screen_width / 2.0 - width / 2.0, screen_height - 20.0],
-                0xffdddddd,
-                true,
-            );
-        }
-        if (config.armor_hud || config.equipment_hud)
-            && let Some(player) = host.local_player()
-            && let Some(living) = host.living(player.entity())
-        {
-            if config.armor_hud {
-                for (index, slot) in [
-                    mod_api::EquipmentSlot::Head,
-                    mod_api::EquipmentSlot::Chest,
-                    mod_api::EquipmentSlot::Legs,
-                    mod_api::EquipmentSlot::Feet,
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    if let Some(stack) = living.equipment(host, slot) {
-                        event.draw.item_stack(
-                            &stack,
-                            [
-                                screen_width - 22.0,
-                                screen_height - 82.0 - index as f32 * 20.0,
-                            ],
-                            18.0,
-                        );
-                    }
-                }
-            }
-            if config.equipment_hud {
-                for (index, slot) in [
-                    mod_api::EquipmentSlot::MainHand,
-                    mod_api::EquipmentSlot::OffHand,
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    if let Some(stack) = living.equipment(host, slot) {
-                        event.draw.item_stack(
-                            &stack,
-                            [
-                                screen_width - 42.0 - index as f32 * 20.0,
-                                screen_height - 22.0,
-                            ],
-                            18.0,
-                        );
-                    }
-                }
-            }
-        }
-        drop(hud_snapshot);
         if !in_catacombs {
+            event
+                .draw
+                .text("SkyblockCore: hors donjon", [8.0, 3.0], 0xff55ff55, true);
             return;
         }
         {
-            let config = self.config(host);
+            let config = self.config.get_or_init(|| load_config(host));
             let floor = self.dungeon_splits.lock().unwrap().floor_number();
             blood_camp::hud(host, event.draw, &config.blood_camp, floor);
+            dragons::hud(
+                &self.dragons.lock().unwrap(),
+                event.draw,
+                &config.dragons,
+                Instant::now(),
+            );
         }
-        let boss_started = self.hud.lock().unwrap().boss_started;
-        if self.config(host).dungeon_minimap && !boss_started {
+        if self
+            .config
+            .get()
+            .is_none_or(|config| config.dungeon_minimap && config.map_style.enabled)
+        {
             if let Some(image) = self.map_image.lock().unwrap().as_ref() {
-                let style = self.config(host).map_style.clone();
-                let mut draws = skyblocker_map_draws(image, &style, false);
+                let style = self
+                    .config
+                    .get()
+                    .map(|config| config.map_style.clone())
+                    .unwrap_or_default();
+                let mut draws = skyblocker_map_draws(image, &style);
                 draws.pop();
                 draws.extend(
                     self.map_context
                         .lock()
                         .unwrap()
-                        .overlays(host, image, &style, false),
+                        .overlays(host, image, &style),
                 );
                 draws.push(mod_api::GuiDraw::Pop);
                 let _ = event.draw.gui_paint(&draws);
@@ -9584,78 +8794,140 @@ impl Hooks for State {
                 );
             }
         }
-        let style = config.map_style.clone();
-        if config.run_timers {
-            let style = config.splits_style.clone();
-            let _ = self
-                .dungeon_splits
+        let splits_height = if self.config.get().is_none_or(|config| config.run_timers) {
+            let style = self
+                .config
+                .get()
+                .map(|config| config.splits_style.clone())
+                .unwrap_or_default();
+            self.dungeon_splits
                 .lock()
                 .unwrap()
-                .draw(event.draw, &style, Instant::now());
+                .draw(event.draw, &style, Instant::now())
+        } else {
+            0.0
         };
         let hud = self.hud.lock().unwrap();
-        let map_bottom = style.y + 128.0 * style.scale;
-        if !boss_started {
-            let score = hud.score.as_deref().unwrap_or("—");
-            let crypts = hud.crypts.as_deref().unwrap_or("Crypts: —");
-            event.draw.text(
-                &format!("Score: {score}"),
-                [style.x, map_bottom + 4.0],
-                0xffffffff,
-                true,
-            );
-            event
-                .draw
-                .text(crypts, [style.x, map_bottom + 18.0], 0xffffcc55, true);
+        let config = self.config.get_or_init(|| load_config(host));
+        if !config.dungeon_hud.enabled {
+            return;
         }
-        if config.run_timers {
-            let [screen_width, screen_height] = event.draw.size();
-            let mut y = if boss_started {
-                screen_height - 120.0
-            } else {
-                map_bottom + 32.0
-            };
-            let x = if boss_started {
-                screen_width / 2.0 - 70.0
-            } else {
-                style.x
-            };
-            for (name, started, duration) in &hud.timers {
-                let left = duration.saturating_sub(started.elapsed()).as_secs_f32();
-                event
-                    .draw
-                    .text(&format!("{name}: {left:.1}s"), [x, y], 0xffff7777, true);
-                y += 14.0;
-            }
+        let score = hud.score.as_deref().unwrap_or("—");
+        let secrets = hud.secrets.as_deref().unwrap_or("—");
+        let devices = hud.devices.as_deref().unwrap_or("—");
+        let mut draws = vec![
+            mod_api::GuiDraw::Push(vec![
+                mod_api::client::hud_layout::PoseOp::Translate(
+                    config.dungeon_hud.x,
+                    config.dungeon_hud.y + splits_height,
+                ),
+                mod_api::client::hud_layout::PoseOp::Scale(
+                    config.dungeon_hud.scale,
+                    config.dungeon_hud.scale,
+                ),
+            ]),
+            mod_api::GuiDraw::Fill {
+                x0: 0,
+                y0: 0,
+                x1: 182,
+                y1: 54,
+                color: 0x99000000,
+            },
+        ];
+        if config.dungeon_hud.score {
+            draws.push(mod_api::GuiDraw::Text {
+                text: Text::literal(format!("Dungeon  Score: {score}")),
+                x: 6,
+                y: 6,
+                color: 0xffffffff,
+                shadow: true,
+            });
         }
-        if config.dungeon_alerts {
+        if config.dungeon_hud.alerts {
             if hud.announced_score >= 270 {
                 let rank = if hud.announced_score >= 300 {
                     "S+ 300"
                 } else {
                     "S 270"
                 };
-                event.draw.text(
-                    rank,
-                    [style.x + 72.0 * style.scale, map_bottom + 4.0],
-                    0xff44ff77,
-                    true,
-                );
+                draws.push(mod_api::GuiDraw::Text {
+                    text: Text::literal(rank),
+                    x: 190,
+                    y: 6,
+                    color: 0xff44ff77,
+                    shadow: true,
+                });
             }
             if hud
                 .blood_ready_at
                 .is_some_and(|at| at.elapsed() < Duration::from_secs(8))
             {
-                event
-                    .draw
-                    .text("BLOOD READY", [135.0, 78.0], 0xffff5555, true);
+                draws.push(mod_api::GuiDraw::Text {
+                    text: Text::literal("BLOOD READY"),
+                    x: 0,
+                    y: 70,
+                    color: 0xffff5555,
+                    shadow: true,
+                });
             }
             if let Some((line, at)) = &hud.leap
                 && at.elapsed() < Duration::from_secs(5)
             {
-                event.draw.text(line, [135.0, 92.0], 0xff88ffff, true);
+                draws.push(mod_api::GuiDraw::Text {
+                    text: Text::literal(line),
+                    x: 0,
+                    y: 84,
+                    color: 0xff88ffff,
+                    shadow: true,
+                });
             }
         }
+        if config.dungeon_hud.secrets {
+            draws.push(mod_api::GuiDraw::Text {
+                text: Text::literal(format!("Secrets: {secrets}")),
+                x: 6,
+                y: 22,
+                color: 0xff55ffff,
+                shadow: true,
+            });
+        }
+        if config.dungeon_hud.devices {
+            draws.push(mod_api::GuiDraw::Text {
+                text: Text::literal(format!("Devices: {devices}")),
+                x: 6,
+                y: 38,
+                color: 0xffffcc55,
+                shadow: true,
+            });
+        }
+        if config.dungeon_hud.phase
+            && let Some((phase, started)) = hud.phase
+        {
+            let elapsed = started.elapsed().as_secs_f32();
+            draws.push(mod_api::GuiDraw::Text {
+                text: Text::literal(format!("Phase: {phase} ({elapsed:.1}s)")),
+                x: 6,
+                y: 54,
+                color: 0xffffaa55,
+                shadow: true,
+            });
+        }
+        if config.dungeon_hud.timers {
+            let mut y = if config.dungeon_hud.phase { 70 } else { 58 };
+            for (name, started, duration) in &hud.timers {
+                let left = duration.saturating_sub(started.elapsed()).as_secs_f32();
+                draws.push(mod_api::GuiDraw::Text {
+                    text: Text::literal(format!("{name}: {left:.1}s")),
+                    x: 6,
+                    y,
+                    color: 0xffff7777,
+                    shadow: true,
+                });
+                y += 14;
+            }
+        }
+        draws.push(mod_api::GuiDraw::Pop);
+        let _ = event.draw.gui_paint(&draws);
     }
 
     fn client_chat_received(
@@ -9663,10 +8935,16 @@ impl Hooks for State {
         host: &mut dyn ClientHost,
         event: &mut mod_api::ClientChatReceivedEvent<'_>,
     ) -> Flow {
+        if event.system && !event.overlay {
+            skysoft_hud::pet_chat(&event.message);
+        }
         let line = clean_zone_text(&event.message.plain());
+        if event.overlay {
+            skysoft_hud::actionbar(&line);
+        }
         if !event.overlay && self.zone.lock().unwrap().in_catacombs {
             self.devices.lock().unwrap().chat(&line);
-            if self.config(host).devices.arrows {
+            if self.config.get().is_none_or(|c| c.devices.arrows) {
                 self.devices.lock().unwrap().completion_chat(host, &line);
             }
         }
@@ -9700,12 +8978,15 @@ impl Hooks for State {
         });
         update_hud_from_line(&mut self.hud.lock().unwrap(), &line);
         update_dungeon_keys(&mut self.dungeon_keys.lock().unwrap(), &line);
-        if self.config(host).puzzle_three_weirdos
+        if self
+            .config
+            .get()
+            .is_none_or(|config| config.puzzle_three_weirdos)
             && let Some((npc, message)) = parse_npc_message(&line)
         {
             handle_weirdo_npc_message(host, self, npc, message);
         }
-        if self.config(host).puzzle_quiz
+        if self.config.get().is_none_or(|config| config.puzzle_quiz)
             && self
                 .projection
                 .lock()
@@ -9727,13 +9008,14 @@ impl Hooks for State {
             }
         }
         let lower = line.to_ascii_lowercase();
-        if {
-            let config = self.config(host);
-            config.dungeon_secrets && config.waypoints.auto_hide_found
-        } && (count_increased
-            || lower.contains("you found a secret")
-            || lower.contains("secret found")
-            || lower.contains("secret!"))
+        if self
+            .config
+            .get()
+            .is_none_or(|config| config.dungeon_secrets && config.waypoints.auto_hide_found)
+            && (count_increased
+                || lower.contains("you found a secret")
+                || lower.contains("secret found")
+                || lower.contains("secret!"))
         {
             let points = self.points.get_or_init(|| load_points(host, "secrets"));
             let projection = self.projection.lock().unwrap().clone();
@@ -9798,6 +9080,14 @@ impl Hooks for State {
             }
             self.reset_puzzle_solvers();
         }
+        if event.overlay
+            && skysoft_hud::replaces_server_stats()
+            && let Some(message) = skysoft_actionbar::filter(&event.message)
+        {
+            // All passive observers above see the original server message.
+            // An empty overlay clears stale stats instead of leaving them visible.
+            *event.message = message;
+        }
         Flow::Continue
     }
 
@@ -9809,7 +9099,7 @@ impl Hooks for State {
         let mod_api::HostSide::Client(client) = host else {
             return Flow::Continue;
         };
-        let config = self.config(client);
+        let config = self.config.get_or_init(|| load_config(client));
         if config.puzzle_boulder && event.phase == mod_api::UsePhase::Block {
             consume_boulder_click(&mut self.boulder.lock().unwrap(), event.click.pos);
         }
@@ -9848,7 +9138,7 @@ impl Hooks for State {
         if event.pressed
             && event.mapping == "key.drop"
             && self.in_skyblock.load(Ordering::Relaxed)
-            && self.config(host).item_protection
+            && self.config.get().is_none_or(|c| c.item_protection)
             && self
                 .inventory
                 .lock()
@@ -9866,7 +9156,7 @@ impl Hooks for State {
         event: &mut mod_api::ContainerMouseInputPreEvent,
     ) -> Flow {
         if self.terminal_active(host) {
-            let config = self.config(host);
+            let config = self.config.get_or_init(|| load_config(host));
             if let mod_api::ContainerMouseInput::Button {
                 button,
                 pressed: true,
@@ -9887,7 +9177,7 @@ impl Hooks for State {
             return Flow::Cancel;
         }
         if self.in_skyblock.load(Ordering::Relaxed) {
-            let config = self.config(host);
+            let config = self.config.get_or_init(|| load_config(host));
             if self.inventory.lock().unwrap().mouse(
                 host,
                 event.menu,
@@ -9924,11 +9214,28 @@ impl Hooks for State {
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
-        if self.settings_close.swap(false, Ordering::AcqRel) {
-            host.mod_screen_close(SETTINGS_SCREEN_ID);
+        chat_copy::feedback(host);
+        {
+            let level = host.local_player().and_then(|p| p.level(host));
+            let mut world = self.chat_world.lock().unwrap();
+            if *world != level {
+                *world = level;
+                chat_compaction::clear();
+                chat_tabs::clear();
+            }
+        }
+        let (update, close) = {
+            let mut settings = self.settings.lock().unwrap();
+            (settings.take_update(), settings.take_close())
+        };
+        if let Some(value) = update {
+            self.config.replace(config_from_value(&value));
+        }
+        if close && host.mod_screen() == Some(MOD_ID) {
+            host.mod_screen_close(MOD_ID);
         }
         {
-            let config = self.config(host);
+            let config = self.config.get_or_init(|| load_config(host));
             let clear = self.zone.lock().unwrap().in_catacombs
                 && !self.dungeon_splits.lock().unwrap().in_boss();
             blood_camp::scope(
@@ -9940,7 +9247,10 @@ impl Hooks for State {
                 let _ = host.chat_line(Text::literal(format!("[Odin] {message}")));
             }
         }
-        terminals::set_gui_scale(self.terminal_active(host), &self.config(host).terminals);
+        terminals::set_gui_scale(
+            self.terminal_active(host),
+            &self.config.get_or_init(|| load_config(host)).terminals,
+        );
         if self.terminal_active(host) {
             self.terminals.lock().unwrap().flush(host);
         }
@@ -9958,7 +9268,7 @@ impl Hooks for State {
         if !CORE_TICK_SEEN.swap(true, Ordering::Relaxed) {
             eprintln!("skyblock_core: client_tick_post active (native mod loaded)");
         }
-        let config = self.config(host);
+        let config = self.config.get_or_init(|| load_config(host));
         HIDE_FALLING_BLOCK_MODELS.store(config.filters.falling_blocks, Ordering::Relaxed);
         let points = self
             .points
@@ -9987,6 +9297,23 @@ impl Hooks for State {
             zone.name.clear();
         }
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;
+        if in_catacombs
+            && config.dragons.enabled
+            && self.dungeon_splits.lock().unwrap().floor_number() == 7
+        {
+            if due_after(&self.last_dragon_scan, Duration::from_millis(100)) {
+                if let Some(level) = dungeon_map_level(host) {
+                    self.dragons
+                        .lock()
+                        .unwrap()
+                        .scan(host, level, Instant::now());
+                }
+                *self.last_dragon_scan.lock().unwrap() = Some(Instant::now());
+            }
+        } else {
+            self.dragons.lock().unwrap().clear();
+            *self.last_dragon_scan.lock().unwrap() = None;
+        }
         let sidebar_skyblock =
             SKYBLOCK_SIDEBAR
                 .lock()
@@ -10012,6 +9339,9 @@ impl Hooks for State {
             .lock()
             .unwrap()
             .tick(host, skyblock, &config.economy);
+        skysoft_layout::configure(&config.skysoft_layout);
+        skysoft_hud::set_stop_heart_bobbing(config.stop_heart_bobbing && skyblock);
+        skysoft_hud::tick(host, skyblock, config.skysoft_pet);
         if skyblock && config.economy.enabled {
             self.item_browser
                 .lock()
@@ -10042,7 +9372,6 @@ impl Hooks for State {
             .tick(host, in_catacombs, &tab_zone, Instant::now());
         if in_catacombs
             && config.dungeon_minimap
-            && !self.hud.lock().unwrap().boss_started
             && due_after(&self.last_map_update, Duration::from_millis(300))
         {
             let id = dungeon_map_id(host);
@@ -10133,22 +9462,14 @@ impl Hooks for State {
                             }
                             if due_after(&self.last_entity_scan, Duration::from_millis(250)) {
                                 let keys = self.dungeon_keys.lock().unwrap();
-                                let mut doors = scan_doors(host, level, &projection, &keys);
-                                let blood_rush = self
-                                    .hud
-                                    .lock()
-                                    .unwrap()
-                                    .phase
-                                    .as_ref()
-                                    .is_some_and(|(phase, _)| *phase == "Blood");
-                                if blood_rush
-                                    && !projection.room.to_ascii_lowercase().contains("fairy")
-                                    && let Some(fairy_door) =
-                                        fairy_room_door(host, level, &projection, rooms, &doors)
-                                {
-                                    doors.insert(fairy_door, "fairy_entry");
-                                }
+                                let doors = scan_doors(host, level, &projection, &keys);
+                                let fairy_entry = if config.fairy_entrance.enabled {
+                                    fairy_entry_door(host, level, &projection, rooms, &doors)
+                                } else {
+                                    None
+                                };
                                 *self.dungeon_doors.lock().unwrap() = doors;
+                                *self.fairy_entry.lock().unwrap() = fairy_entry;
                                 if config.dungeon_secrets
                                     && config.waypoints.auto_hide_found
                                     && projection.terracotta_found
@@ -10449,6 +9770,7 @@ impl Hooks for State {
             *self.map_context.lock().unwrap() = map_style::MapHudContext::default();
             *self.last_map_update.lock().unwrap() = None;
             *self.dungeon_keys.lock().unwrap() = DungeonKeys::default();
+            *self.fairy_entry.lock().unwrap() = None;
             self.reset_puzzle_solvers();
             *self.hud.lock().unwrap() = HudState::default();
         }
@@ -10496,7 +9818,7 @@ impl Hooks for State {
             let zone_state = self.zone.lock().unwrap();
             let zone = zone_state.name.clone();
             let in_catacombs = zone_state.in_catacombs;
-            let config = self.config(host);
+            let config = self.config.get().expect("config initialized");
             let detection = self.room_detection.lock().unwrap().clone();
             let active = if in_catacombs {
                 detection.projection.as_ref().map_or(0, |projection| {
@@ -10550,8 +9872,10 @@ impl Hooks for State {
         _context: &dyn mod_api::LoopContext,
         event: &mut ClientParticleAddedEvent<'_>,
     ) -> Flow {
-        let config = self.config_from_loaded();
-        let filters = &config.filters;
+        let config = self.config.get();
+        let filters = config.as_ref().map(|config| &config.filters);
+        let defaults = Filters::default();
+        let filters = filters.unwrap_or(&defaults);
         let matches = mod_api::__private::particle_name(event.options.ty).is_some_and(|name| {
             particle_matches(name, filters)
                 || drop_particle_matches(
@@ -10580,28 +9904,10 @@ impl Hooks for State {
             }
             return;
         }
-        let config = self.config(host);
-        {
+        if let Some(config) = self.config.get() {
             let entity = host.entity(event.entity_id);
             let name = entity.and_then(|e| e.name(host));
             let in_catacombs = self.zone.lock().unwrap().in_catacombs;
-            if in_catacombs
-                && config.livid_colors
-                && name.as_deref().is_some_and(|name| {
-                    clean_zone_text(name).to_ascii_lowercase().contains("livid")
-                })
-            {
-                *event.outline = Some(0xffff55ff);
-                return;
-            }
-            if in_catacombs
-                && self.dungeon_splits.lock().unwrap().floor_number() == 7
-                && config.dragon_boxes
-                && event.kind == "minecraft:ender_dragon"
-            {
-                *event.outline = Some(0xffaa44);
-                return;
-            }
             if in_catacombs
                 && let Some(color) = dungeon_special_outline(event.kind, name.as_deref(), &config)
             {
@@ -10635,7 +9941,7 @@ impl Hooks for State {
                         ..Config::default()
                     }
                 } else {
-                    config.clone()
+                    (*config).clone()
                 };
                 if let Some(color) = glow_kind(event.kind, name.as_deref(), &glow_config) {
                     *event.outline = Some(color);
@@ -10659,7 +9965,7 @@ impl Hooks for State {
         if event.stage != RenderLevelStage::AfterLevel {
             return;
         }
-        let config = self.config(host);
+        let config = self.config.get_or_init(|| load_config(host));
         let waypoints_visible = *self.visible.lock().unwrap();
         let points = self
             .points
@@ -10698,42 +10004,31 @@ impl Hooks for State {
                 &mut lines,
                 &mut quads,
             );
-            if self.dungeon_splits.lock().unwrap().floor_number() == 7
-                && (config.dragon_boxes || config.dragon_tracer)
+            if config.dragons.enabled && self.dungeon_splits.lock().unwrap().floor_number() == 7 {
+                dragons::render(
+                    &self.dragons.lock().unwrap(),
+                    host,
+                    pos,
+                    &config.dragons,
+                    &mut lines,
+                    &mut quads,
+                    Instant::now(),
+                    event.draw,
+                );
+            }
+            if config.boss_overlays.enabled
                 && let Some(level) = host.level("minecraft:overworld")
-                && let Some(dragons) =
-                    level.entities_in(host, [-300.0, 0.0, -300.0], [300.0, 256.0, 300.0])
             {
-                for dragon in dragons {
-                    if dragon
-                        .kind(host)
-                        .is_none_or(|kind| kind.id(host) != "minecraft:ender_dragon")
-                    {
-                        continue;
-                    }
-                    let Some(at) = dragon.position(host) else {
-                        continue;
-                    };
-                    if config.dragon_boxes {
-                        add_box(
-                            &mut lines,
-                            &mut quads,
-                            [at[0] - 2.0, at[1], at[2] - 2.0],
-                            [at[0] + 2.0, at[1] + 4.0, at[2] + 2.0],
-                            0xffffaa22,
-                            WorldDepth::ThroughWalls,
-                        );
-                    }
-                    if config.dragon_tracer {
-                        lines.push(WorldLine::new(
-                            [pos[0], pos[1] + 1.6, pos[2]],
-                            [at[0], at[1] + 2.0, at[2]],
-                            0xffffaa22,
-                            2.0,
-                            WorldDepth::ThroughWalls,
-                        ));
-                    }
-                }
+                boss_overlays::render(
+                    host,
+                    level,
+                    self.dungeon_splits.lock().unwrap().floor_number(),
+                    pos,
+                    &config.boss_overlays,
+                    &mut lines,
+                    &mut quads,
+                    event.draw,
+                );
             }
         }
         if in_catacombs && config.puzzle_blaze {
@@ -10993,6 +10288,26 @@ impl Hooks for State {
                 door_color(kind),
                 WorldDepth::ThroughWalls,
             );
+        }
+        if in_catacombs
+            && config.fairy_entrance.enabled
+            && let Some(door) = *self.fairy_entry.lock().unwrap()
+        {
+            let (min, max) = door_bounds(door);
+            add_box(
+                &mut lines,
+                &mut quads,
+                min,
+                max,
+                config.fairy_entrance.color,
+                WorldDepth::ThroughWalls,
+            );
+            let _ = event.draw.text(&WorldText::new(
+                [f64::from(door[0]), 75.0, f64::from(door[2])],
+                "FAIRY ENTRY",
+                config.fairy_entrance.color,
+                WorldDepth::ThroughWalls,
+            ));
         }
         if in_catacombs && config.star_mobs && config.dungeon_star_scan {
             for id in self.starred_entity_ids.lock().unwrap().iter().copied() {

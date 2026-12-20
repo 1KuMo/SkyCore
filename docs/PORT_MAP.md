@@ -1,5 +1,19 @@
 # Port map
 
+## Stella F8 and SkySoft HUD/chat — December 2026
+
+The native Stella-style F8 UI and SkySoft HUD/chat port supersede the earlier
+flat settings and provisional resource-text HUD described below. Boss overlays
+and M7 dragons now live in dedicated modules; existing dungeon behavior remains
+passive. Current feature scope, fixture results, licensing and limitations:
+[SkySoft status](SKYSOFT_PARITY.md), [Stella UI](STELLA_UI_PARITY.md).
+
+The experimental preset is enabled. Nine HUD placement targets include separate
+HP text; steady hearts and duplicate-server-stat suppression are implemented.
+All/DM/Party tabs, compaction, timestamps, copy, history capacity and animation
+have native graphical fixture coverage. No complete Hypixel or Java pixel-parity
+claim is made. Personal overrides and feature-audit exports are not published.
+
 ## Skysoft HUD subset — 19 décembre
 
 - L’actionbar est observée passivement pour afficher la vitesse, ainsi que les

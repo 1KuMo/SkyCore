@@ -31,7 +31,7 @@ def main():
         for name in ("Cargo.toml", "Cargo.lock", "horizon-mod.toml",
                      "README.md", "LICENSE"):
             shutil.copy2(ROOT / name, package / name)
-        for name in ("src", "data"):
+        for name in ("src", "data", "assets", "licenses"):
             shutil.copytree(ROOT / name, package / name)
         sdk = ROOT / ".horizon"
         if sdk.is_dir():

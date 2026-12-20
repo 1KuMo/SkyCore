@@ -26,6 +26,9 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Spirit Leap | Class-based menu with manual keyboard/mouse selection |
 | Economy | Dungeon-chest and Croesus profit, Lowest BIN / estimated item value, selectable Bazaar price lines |
 | Visual filtering | Configurable particles, fire overlay, falling-block models, Detexturify item models and other visual clutter |
+| F8 interface | Stella-style categories, live settings, HUD dragging, resizing and snapping |
+| SkySoft HUD | Hotbar, armor, resource bars, independently movable HP text, steady hearts and experimental pet rendering |
+| Chat | Duplicate compaction, timestamps, copy, longer history, animations and All / DM / Party tabs |
 
 These are ports/adaptations of selected behaviors, **not complete replacements for every feature of the original mods**. Terminal hints work on the real server slots; an optional Odin-style GUI and scale override are visual only, and a click is sent only for an explicit manual gesture. Sources and credits: [THIRD_PARTY.md](THIRD_PARTY.md).
 
@@ -116,6 +119,8 @@ Common default controls:
 | Context | Control |
 | --- | --- |
 | Waypoints | `U` toggles visibility |
+| Settings | `F8` opens categories; `Shift` + mouse wheel scrolls categories horizontally |
+| HUD placement | Open an element's **Move / Resize**, drag to move, wheel to resize, `S` to toggle snapping |
 | Item List | `Tab` focuses search; right-click clears it |
 | Item details | Click an item or press `I` while hovering |
 | Favorites | `A` over an Item List entry |
@@ -126,6 +131,13 @@ Common default controls:
 | Terminal click | Drop or hotbar key while hovering a suggested slot; one manual click per press |
 
 Key behavior is context-sensitive. Item List editing consumes typing before inventory shortcuts. Public defaults contain **no protected item UUIDs or preconfigured personal slot bindings**.
+
+SkySoft settings also use `skyblock_core/skysoft_hud.json`. The experimental
+HUD and pet are enabled in the bundled preset. Existing instance overrides
+remain authoritative. HP text can be moved separately under **F8 → SkySoft
+Resources → HP Text**. Duplicate server HP/defense/mana/vitality text is hidden
+only while its SkySoft replacement is ready; useful action-bar messages remain.
+See [the port status](docs/SKYSOFT_PARITY.md) for known limits.
 
 ## Limitations & safety
 

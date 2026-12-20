@@ -12,10 +12,10 @@ work or grant rights to Minecraft, Hypixel, or downloaded game assets.
 | [Horizon](https://github.com/horizon-rust/horizon) | Native engine, mod API, pinned SDK | Follow Horizon's repository license and notices. SkyCore targets commit [`7ec3f5b46c2cd06bff377e8080bffef3e7edff19`](https://github.com/horizon-rust/horizon/commit/7ec3f5b46c2cd06bff377e8080bffef3e7edff19). Horizon is not bundled here. |
 | [Odin](https://github.com/odtheking/Odin) | Dungeon room, terminal, device and inventory behavior references | BSD-3-Clause; see the upstream [license](https://github.com/odtheking/Odin/blob/main/LICENSE). |
 | [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) | Room, puzzle and waypoint behavior references and selected data | LGPL-3.0-or-later; see the upstream repository and notices. |
-| [Skysoft](https://github.com/1KuMo/Skysoft) | Item List, protection and valuation behavior references | Preserve the license and notices distributed with the referenced release. Skysoft is not bundled as a JAR. |
+| [Skysoft](https://github.com/1KuMo/Skysoft) | Item List, protection, valuation, chat, HUD and pet adaptations | The 0.1.33 adaptations retain LGPL-3.0-only and the separately applicable LGPL-2.1-only notices. See [licenses/skysoft/NOTICE.md](licenses/skysoft/NOTICE.md). No JAR is bundled. |
 | [NoammAddons](https://github.com/Noamm9/NoammAddons) | Puzzle layouts, solver and class-ability behavior references | Preserve the upstream license and attribution. NoammAddons is not a runtime dependency. |
 | [Detexturify](https://modrinth.com/mod/detexturify) | Item model/head restoration behavior and item metadata snapshot | BSD-3-Clause; Detexturify 0.1.5+26.2 by Starred. The data snapshot comes from <https://data.starred.foo/items.json>; see `docs/DETEXTURIFY.md`. |
-| [Stella](https://github.com/skuqre/Stella) | Route/waypoint behavior references | Preserve the upstream LGPL notices. |
+| [Stella](https://github.com/Eclipse-5214/stella) | Route/waypoint references and 1.0.7 F8 UI adaptation | LGPL-3.0-or-later; see [licenses/stella/NOTICE.md](licenses/stella/NOTICE.md). |
 | [networth-calculator](https://github.com/AzureAaron/networth-calculator) | Item valuation concepts and application-value data | Apache-2.0; see the upstream [license](https://github.com/AzureAaron/networth-calculator/blob/master/LICENSE). |
 
 These are references and adaptations, not copied JARs. Any substantially
@@ -40,6 +40,14 @@ The JSON files under `data/skyblock_core/` are not all original code:
   Mojang assets and is not account data;
 - `skysoft_protection.json` and `slot_bindings.json` in this repository are
   neutral defaults, not a user's profile or protected-item list.
+- `skysoft_pet_constants.json` and `skysoft_pet_visuals.json` contain public
+  pet level tables and model descriptions extracted from Skysoft 0.1.33.
+  Model head properties are public resource metadata, not player account data.
+  No downloaded skin images or profile-storage files are bundled.
+- The four `stella_*.png` UI resources are a Montserrat font atlas and three
+  rasterized Stella SVG icons, not screenshots or Minecraft assets. Montserrat
+  is SIL OFL-1.1; Stella's icons retain the upstream LGPL notice. Exact source,
+  copyright and license texts are in `licenses/stella/`.
 
 Before redistributing a changed dataset, check the current upstream license and
 update this file. Do not assume that the repository's GPL applies to a

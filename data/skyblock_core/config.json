@@ -1,4 +1,10 @@
 {
+  "skysoft_hearts": {
+    "stop_bobbing": true
+  },
+  "skysoft_pet": {
+    "enabled": false
+  },
   "terminals": {
     "rubix_left_only": false,
     "melody": true,
@@ -51,6 +57,8 @@
     "background_opacity": 0.8
   },
   "dungeon_map": {
+    "enabled": true,
+    "background_blur": false,
     "x": 2,
     "y": 2,
     "scale": 1.4,
@@ -67,6 +75,25 @@
     "y": 0,
     "scale": 1
   },
+  "dungeon_hud": {
+    "enabled": true,
+    "x": 190,
+    "y": 8,
+    "scale": 1.0,
+    "score": true,
+    "secrets": true,
+    "devices": true,
+    "alerts": true,
+    "timers": true,
+    "phase": true
+  },
+  "boss_overlays": {
+    "enabled": true,
+    "boxes": true,
+    "titles": true,
+    "health": true,
+    "tracers": false
+  },
   "hud": {
     "speed_hud": true,
     "held_item_hud": true,
@@ -74,6 +101,22 @@
     "equipment_hud": false
   },
   "dungeon_features": {
+    "m7_dragons": {
+      "enabled": true,
+      "timer": true,
+      "boxes": true,
+      "tracer": true,
+      "title": true,
+      "health": true,
+      "hud": false,
+      "hud_x": 10,
+      "hud_y": 10,
+      "hud_scale": 2.0
+    },
+    "fairy_entrance": {
+      "enabled": true,
+      "color": "0xffff1493"
+    },
     "room_analysis": true,
     "starred_mobs": true,
     "secrets": true,
