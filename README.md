@@ -21,15 +21,15 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Dungeon assistance | Blood Camp markers and timer, Mage Beam particle restoration, manual class-ability trigger |
 | F7/M7 terminals | Starts With, Select All Colors, Numbers, Panes, Rubix and Melody, with an optional Odin-style GUI |
 | F7/M7 devices | Simon Says, Arrow Align and Arrows Device / I4 |
-| Run information | Dungeon splits, boss phases, selected alerts and cooldowns |
+| Run information | Dungeon splits, live Skyblocker score/rank, boss phases, selected alerts and cooldowns |
 | Inventory | Local Item List with search, Info / Recipes / Uses, favorites, slot protection and bindings |
-| Spirit Leap | Class-based menu with manual keyboard/mouse selection |
+| Spirit Leap | Skyblocker-style map and class menu with manual head/keyboard selection |
 | Economy | Dungeon-chest and Croesus profit, Lowest BIN / estimated item value, selectable Bazaar price lines |
 | Visual filtering | Configurable particles, fire overlay, falling-block models, Detexturify item models and other visual clutter |
 | F8 interface | Stella-style categories, live settings, HUD dragging, resizing and snapping |
 | SkySoft HUD | Hotbar, armor, resource bars, independently movable HP text, steady hearts and experimental pet rendering |
 | Chat | Duplicate compaction, timestamps, copy, longer history, animations and All / DM / Party tabs |
-| New, unvalidated source | Odin mask HUD, inventory-button editor, Party Finder stats, selected Noamm party/requeue actions |
+| New, unvalidated source | Live Skyblocker score, Leap overlay, uncapped menus, Slime pivot fix, completed-arrow guard, Odin mask HUD, inventory-button editor, Party Finder stats, selected Noamm party/requeue actions |
 
 These are ports/adaptations of selected behaviors, **not complete replacements for every feature of the original mods**. Terminal hints work on the real server slots; an optional Odin-style GUI and scale override are visual only, and a click is sent only for an explicit manual gesture. Sources and credits: [THIRD_PARTY.md](THIRD_PARTY.md).
 
@@ -142,7 +142,7 @@ See [the port status](docs/SKYSOFT_PARITY.md) for known limits.
 
 ## Limitations & safety
 
-- The new masks/buttons/party changes have **not passed a native build or graphical validation**. A reported lore API type error was corrected without rebuilding. See [current scope and remaining gaps](docs/PARTY_MASKS_BUTTONS.md).
+- The new masks/buttons/party and score/Leap/Slime/FPS changes have **not passed a native build or graphical validation**. A reported lore API type error was corrected without rebuilding. See [current scope and remaining gaps](docs/PARTY_MASKS_BUTTONS.md) and [score/Slime/FPS details](docs/CLEAR_SCORE_SLIME_FPS.md).
 - The experimental Noamm actions can send `/p list`, reinvitations and automatic queue commands when enabled. Disable **Party Helper** and **Auto Requeue** separately in F8 to turn off both; automatic combat, movement and kicking are not included.
 
 - **Use at your own risk on Hypixel.** Visual assistance is not a promise of server approval or protection against bans. Check the current server rules.

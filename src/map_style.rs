@@ -13,6 +13,13 @@ struct MapPlayer {
     entity: Option<u32>,
     skin: Option<String>,
 }
+pub(super) struct LeapHead {
+    pub name: String,
+    pub at: [f32; 2],
+    pub yaw: f32,
+    pub color: u32,
+    pub skin: Option<String>,
+}
 
 #[derive(Default)]
 pub(super) struct MapHudContext {
@@ -142,6 +149,91 @@ fn party_line(line: &str) -> Option<(String, u32, bool)> {
 }
 
 impl MapHudContext {
+    pub(super) fn player_skin(&self, name: &str) -> Option<String> {
+        self.players
+            .iter()
+            .find(|p| p.name.eq_ignore_ascii_case(name))
+            .and_then(|p| p.skin.clone())
+    }
+    pub(super) fn leap_heads(
+        &self,
+        host: &dyn ClientHost,
+        image: &DungeonMapImage,
+    ) -> Vec<LeapHead> {
+        if self.level != dungeon_map_level(host) {
+            return vec![];
+        }
+        let local = client_local_name(host).unwrap_or_default();
+        if self
+            .players
+            .first()
+            .is_none_or(|p| !p.name.eq_ignore_ascii_case(&local))
+        {
+            return vec![];
+        }
+        // Same tab order/dead-player skipping as Skyblocker. Only use the
+        // decoration fallback when a complete one-to-one roster is observed.
+        let other_count = image
+            .markers
+            .iter()
+            .filter(|m| m.sprite != "map/decorations/frame")
+            .count();
+        let complete = other_count == self.players.iter().skip(1).filter(|p| p.alive).count();
+        let calibration = self.calibration(&image.pixels);
+        let mut next = 1;
+        let mut result = Vec::new();
+        for marker in &image.markers {
+            let own = marker.sprite == "map/decorations/frame";
+            let player = if own {
+                self.players.first()
+            } else {
+                while self.players.get(next).is_some_and(|p| !p.alive) {
+                    next += 1;
+                }
+                let player = self.players.get(next);
+                next += 1;
+                player
+            };
+            let Some(player) = player else {
+                continue;
+            };
+            let entity = player
+                .entity
+                .and_then(|id| host.entity(id))
+                .filter(|entity| {
+                    entity.level(host) == self.level
+                        && entity
+                            .name(host)
+                            .is_some_and(|n| n.eq_ignore_ascii_case(&player.name))
+                });
+            let projected = entity
+                .and_then(|entity| entity.position(host))
+                .zip(calibration)
+                .map(|(p, c)| c.project(p[0], p[2]));
+            if projected.is_none() && !complete {
+                continue;
+            }
+            let at = projected.unwrap_or([
+                f32::from(marker.x) / 2. + 64.,
+                f32::from(marker.z) / 2. + 64.,
+            ]);
+            if !at.iter().all(|v| v.is_finite() && (0.0..128.0).contains(v)) {
+                continue;
+            }
+            let yaw = entity
+                .and_then(|e| e.rotation(host))
+                .map(|[yaw, _]| yaw)
+                .unwrap_or(f32::from(marker.rotation) * 360. / 16.);
+            result.push(LeapHead {
+                name: player.name.clone(),
+                at,
+                yaw,
+                color: player.color,
+                skin: player.skin.clone(),
+            });
+        }
+        result
+    }
     pub(super) fn observe_world(&mut self, host: &dyn ClientHost, entities: &[mod_api::EntityRef]) {
         let level = dungeon_map_level(host);
         if self.level != level {

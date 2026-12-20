@@ -140,7 +140,9 @@ pub fn chat(host: &dyn ClientHost, line: &str) {
     if !t.enabled {
         return;
     }
-    t.active[kind] = [60, 60, 80][kind];
+    // User-requested correction to Odin: Phoenix orange invulnerability is
+    // shortened from 80 to 60 server ticks. Reuse cooldown is unchanged.
+    t.active[kind] = [60, 60, 60][kind];
     t.cooldown[kind] = custom.unwrap_or([30, 180, 60][kind]) * 20;
     if t.alert {
         t.pending_alert = Some(kind);

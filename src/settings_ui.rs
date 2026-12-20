@@ -46,12 +46,12 @@ struct HudSpec {
 }
 const HUDS: [HudSpec; 15] = [
     HudSpec {
-        label: "Dungeon HUD",
+        label: "Dungeon Score / Crypts",
         section: "dungeon_hud",
         x: "x",
         y: "y",
         scale: "scale",
-        size: [182.0, 94.0],
+        size: [110.0, 24.0],
         fallback: [190.0, 8.0, 1.0],
         gate: "/dungeon_hud/enabled",
     },

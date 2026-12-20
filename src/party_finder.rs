@@ -65,7 +65,7 @@ fn joined(line: &str) -> Option<String> {
     ).unwrap()).captures(line)?;
     Some(matched.get(1)?.as_str().to_owned())
 }
-fn get_json(url: &str, limit: usize) -> Result<Value, String> {
+pub(crate) fn get_json(url: &str, limit: usize) -> Result<Value, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .tls_config(
             ureq::tls::TlsConfig::builder()

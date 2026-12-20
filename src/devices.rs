@@ -68,6 +68,7 @@ pub struct Settings {
     pub align: bool,
     pub arrows: bool,
     pub completion_alert: bool,
+    pub block_completed_align: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -76,6 +77,7 @@ impl Default for Settings {
             align: true,
             arrows: true,
             completion_alert: true,
+            block_completed_align: true,
         }
     }
 }
@@ -86,6 +88,7 @@ impl Settings {
             align: v["arrow_align"].as_bool().unwrap_or(true),
             arrows: v["arrows_device"].as_bool().unwrap_or(true),
             completion_alert: v["completion_alert"].as_bool().unwrap_or(true),
+            block_completed_align: v["block_completed_arrow"].as_bool().unwrap_or(true),
         }
     }
 }
@@ -226,6 +229,15 @@ impl Simon {
 /// Shape matching uses missing frame positions as part of the puzzle identity.
 /// A partially received board does not match an arbitrary layout.
 fn align_clicks(rotations: &[i8; 25]) -> Vec<(usize, u8)> {
+    align_remaining(rotations)
+        .into_iter()
+        .filter(|(_, n)| *n > 0)
+        .collect()
+}
+fn align_remaining(rotations: &[i8; 25]) -> Vec<(usize, u8)> {
+    if rotations.iter().any(|r| !(-1..=7).contains(r)) {
+        return vec![];
+    }
     let candidates = ALIGN
         .iter()
         .filter(|pattern| {
@@ -247,9 +259,88 @@ fn align_clicks(rotations: &[i8; 25]) -> Vec<(usize, u8)> {
                 return None;
             }
             let n = (*target - *current).rem_euclid(8) as u8;
-            (n > 0).then_some((i, n))
+            Some((i, n))
         })
         .collect()
+}
+
+#[derive(Default)]
+struct AlignGuard {
+    level: Option<LevelRef>,
+    enabled: bool,
+    pending_turns: [Option<PendingTurns>; 25],
+}
+#[derive(Clone, Copy)]
+struct PendingTurns {
+    rotation: i8,
+    count: u8,
+    at: Instant,
+}
+static ALIGN_GUARD: Mutex<AlignGuard> = Mutex::new(AlignGuard {
+    level: None,
+    enabled: false,
+    pending_turns: [None; 25],
+});
+impl AlignGuard {
+    fn block(&mut self, pos: Pos, rotations: &[i8; 25], now: Instant) -> bool {
+        let Some((index, remaining)) = align_remaining(rotations)
+            .into_iter()
+            .find(|(i, _)| frame_position(*i) == pos)
+        else {
+            return false;
+        };
+        let rotation = rotations[index];
+        let pending = self.pending_turns[index].get_or_insert(PendingTurns {
+            rotation,
+            count: 0,
+            at: now,
+        });
+        if pending.rotation != rotation {
+            // Consume confirmed turns, including batched server updates.
+            // Any additional turns made by a teammate clear our outstanding
+            // count instead of leaving a sticky completed/last-click lock.
+            let confirmed = (rotation - pending.rotation).rem_euclid(8) as u8;
+            pending.count = pending.count.saturating_sub(confirmed);
+            pending.rotation = rotation;
+            pending.at = now;
+        } else if now.saturating_duration_since(pending.at) >= Duration::from_millis(750) {
+            // Lost/rejected interactions can be retried; blocked spam does
+            // not refresh this timeout.
+            pending.count = 0;
+        }
+        if remaining == 0 {
+            pending.count = 0;
+            return true;
+        }
+        // Account for ALL accepted manual turns still in flight, not only
+        // clicks made while the server already showed one turn remaining.
+        // No frame is changed and no interaction is generated here.
+        if pending.count >= remaining {
+            return true;
+        }
+        pending.count += 1;
+        pending.at = now;
+        false
+    }
+}
+/// Called immediately before native remote_use_entity, using live received
+/// frames, never a remembered "completed" flag or the Goldor phase.
+pub fn block_completed_arrow(level: Option<LevelRef>, pos: Pos, frames: &[(Pos, i8)]) -> bool {
+    let mut guard = ALIGN_GUARD.lock().unwrap();
+    if !guard.enabled || level.is_none() || guard.level != level {
+        return false;
+    }
+    let mut rotations = [-1; 25];
+    for (i, current) in rotations.iter_mut().enumerate() {
+        let mut matches = frames.iter().filter(|(p, _)| *p == frame_position(i));
+        if let Some((_, rotation)) = matches.next() {
+            if matches.next().is_some() || !(0..=7).contains(rotation) {
+                return false;
+            }
+            *current = *rotation;
+        }
+    }
+    guard.block(pos, &rotations, Instant::now())
 }
 
 #[derive(Default)]
@@ -334,6 +425,18 @@ impl Devices {
     }
     pub fn tick(&mut self, host: &dyn ClientHost, in_dungeon: bool, s: &Settings) {
         let level = host.local_player().and_then(|p| p.level(host));
+        let floor7 = level
+            .and_then(crate::dungeon_splits::observed_floor)
+            .is_some_and(|floor| matches!(floor.as_str(), "F7" | "M7"));
+        {
+            let mut guard = ALIGN_GUARD.lock().unwrap();
+            let enabled = in_dungeon && floor7 && s.block_completed_align;
+            if guard.level != level || !enabled {
+                guard.pending_turns = [None; 25];
+            }
+            guard.level = level;
+            guard.enabled = enabled;
+        }
         if level != self.level || !in_dungeon {
             self.clear();
             self.level = level;
@@ -345,7 +448,7 @@ impl Devices {
         }
         let updates = inbox.updates.drain(..).collect::<Vec<_>>();
         drop(inbox);
-        if !self.phase {
+        if !in_dungeon {
             return;
         }
         let Some(level) = level else {
@@ -362,10 +465,10 @@ impl Devices {
             .into_iter()
             .filter(|u| u.level == level && u.at.elapsed() < Duration::from_secs(2))
         {
-            if s.simon {
+            if self.phase && s.simon {
                 self.simon.update(u.pos, &u.old, &u.new, u.at);
             }
-            if s.arrows && TARGETS.contains(&u.pos) {
+            if self.phase && s.arrows && TARGETS.contains(&u.pos) {
                 if is(&u.old, "minecraft:emerald_block") && is(&u.new, "minecraft:blue_terracotta")
                 {
                     self.marked.insert(u.pos);
@@ -392,7 +495,7 @@ impl Devices {
         };
         self.near_simon = distance([110.0, 121.0, 93.0]) < 400.0;
         self.near_arrows = distance([66.0, 128.0, 50.0]) < 1024.0;
-        if s.simon && self.near_simon {
+        if self.phase && s.simon && self.near_simon {
             // A sequence is actionable only once the server restores buttons.
             let buttons = (120..=123)
                 .flat_map(|y| (92..=95).map(move |z| [110, y, z]))
@@ -416,7 +519,7 @@ impl Devices {
             }
         }
         self.align.clear();
-        if s.align && distance([0.0, 120.0, 77.0]) <= 200.0 {
+        if floor7 && s.align && distance([0.0, 120.0, 77.0]) <= 200.0 {
             let frames = FRAMES.lock().unwrap();
             if let Some((scope, at, frames)) = &*frames {
                 if *scope == level && at.elapsed() < Duration::from_secs(1) {
@@ -447,12 +550,9 @@ impl Devices {
         lines: &mut Vec<WorldLine>,
         quads: &mut Vec<WorldQuad>,
     ) {
-        if !self.phase {
-            return;
-        }
         // Odin renders observed signals immediately, including while the
         // sequence is being shown; it does not wait for buttons to reappear.
-        if s.simon {
+        if self.phase && s.simon {
             for (i, [x, y, z]) in self.simon.order.iter().skip(self.simon.next).enumerate() {
                 let color = match i {
                     0 => 0xff55ff55,
@@ -470,7 +570,7 @@ impl Devices {
                 );
             }
         }
-        if s.arrows {
+        if self.phase && s.arrows {
             for [x, y, z] in &self.marked {
                 device_box(
                     lines,
@@ -599,6 +699,88 @@ fn device_box(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fast_bursts_never_send_more_manual_turns_than_needed_before_any_server_ack() {
+        let now = Instant::now();
+        for needed in 1i8..=7 {
+            let mut board = ALIGN[0];
+            board[0] = (7 - needed).rem_euclid(8);
+            let mut guard = AlignGuard::default();
+            let pos = frame_position(0);
+            for click in 0..needed {
+                assert!(
+                    !guard.block(pos, &board, now + Duration::from_millis(click as u64)),
+                    "manual turn {click} of {needed} must be permitted"
+                );
+            }
+            for extra in 0..20 {
+                assert!(
+                    guard.block(pos, &board, now + Duration::from_millis(10 + extra)),
+                    "turn beyond {needed} must be blocked before server acknowledgment"
+                );
+            }
+        }
+    }
+    #[test]
+    fn partial_and_batched_acks_preserve_pending_count_and_teammate_overclick_unlocks() {
+        let now = Instant::now();
+        let pos = frame_position(0);
+        let mut board = ALIGN[0];
+        board[0] = 0;
+        let mut guard = AlignGuard::default();
+        for n in 0..7 {
+            assert!(!guard.block(pos, &board, now + Duration::from_millis(n)));
+        }
+        // Server confirms three of our seven manual turns. Four are still
+        // in flight, so the apparent four remaining turns are already spent.
+        board[0] = 3;
+        assert!(guard.block(pos, &board, now + Duration::from_millis(100)));
+        board[0] = 6;
+        assert!(guard.block(pos, &board, now + Duration::from_millis(120)));
+        board[0] = 7;
+        assert!(guard.block(pos, &board, now + Duration::from_millis(140)));
+        // A teammate rotates it past solved: all seven new turns are usable.
+        board[0] = 0;
+        for n in 0..7 {
+            assert!(!guard.block(pos, &board, now + Duration::from_millis(160 + n)));
+        }
+        assert!(guard.block(pos, &board, now + Duration::from_millis(180)));
+    }
+    #[test]
+    fn finished_arrow_blocks_but_another_players_overclick_immediately_unlocks_it() {
+        let now = Instant::now();
+        let mut guard = AlignGuard::default();
+        let mut board = ALIGN[0];
+        let pos = frame_position(0);
+        assert!(guard.block(pos, &board, now));
+        // The server reports another player's one-turn overclick: seven left.
+        board[0] = 0;
+        assert!(!guard.block(pos, &board, now));
+        // Still seven: no sticky completed flag and no global board lock.
+        assert!(!guard.block(pos, &board, now));
+        board[0] = 7;
+        assert!(guard.block(pos, &board, now));
+    }
+    #[test]
+    fn final_click_is_allowed_once_and_a_real_changed_rotation_releases_the_wait() {
+        let now = Instant::now();
+        let mut guard = AlignGuard::default();
+        let mut board = ALIGN[0];
+        board[0] = 6;
+        let pos = frame_position(0);
+        assert!(!guard.block(pos, &board, now));
+        assert!(guard.block(pos, &board, now + Duration::from_millis(20)));
+        board[0] = 7;
+        assert!(guard.block(pos, &board, now + Duration::from_millis(40)));
+        board[0] = 0;
+        assert!(!guard.block(pos, &board, now + Duration::from_millis(60)));
+        // A dropped final-click packet may be retried after the bounded wait.
+        board[0] = 6;
+        assert!(!guard.block(pos, &board, now + Duration::from_secs(1)));
+        assert!(!guard.block(pos, &board, now + Duration::from_secs(2)));
+        // Unknown/partial layouts never authorize blocking.
+        assert!(!guard.block(pos, &[-1; 25], now));
+    }
     #[test]
     fn i4_completion_is_room_phase_and_once_scoped_and_resets_the_overlay() {
         assert_eq!(

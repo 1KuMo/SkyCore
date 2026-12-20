@@ -179,6 +179,14 @@ horizon = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
 
 [[native.mixin]]
+id = "focused_menu_fps"
+target = "horizon_client::game::options::Game<'_>::framerate_limit"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/menu_fps.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
+
+[[native.mixin]]
 id = "skysoft_chat_tab_filter"
 target = "horizon_client_render::chat::Chat::add_lines"
 kind = "HEAD"
@@ -318,7 +326,7 @@ helper = "src/mixins/hide_falling_blocks.rs"
 # Read actual formatted sidebar rows to identify F1..F7/M1..M7.
 [[native.mixin]]
 id = "dungeon_splits_sidebar"
-target = "horizon_client::game::scoreboard::Game<'_>::draw_scoreboard"
+target = "horizon_client::game::Game<'_>::tick"
 kind = "HEAD"
 helper = "src/mixins/splits_sidebar.rs"
 bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
@@ -349,6 +357,15 @@ bindings = [
     { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
     { name = "all", ty = "bool", value = "all" },
 ]
+
+# Passive item-frame/map observer. No interaction, packet or world mutation.
+[[native.mixin]]
+id = "completed_arrow_guard"
+target = "horizon_client::game::remote::interaction_prediction::Game<'_>::remote_use_entity"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/completed_arrow.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
 
 # Passive item-frame/map observer. No interaction, packet or world mutation.
 [[native.mixin]]

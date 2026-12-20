@@ -84,6 +84,7 @@ pub fn panels() -> Vec<Panel> {
                     vec![
                         toggle("Simon Says", "/devices/simon_says"),
                         toggle("Arrow Align", "/devices/arrow_align"),
+                        toggle("Block Completed Arrows", "/devices/block_completed_arrow"),
                         toggle("Arrows Device", "/devices/arrows_device"),
                         toggle("Completion Alert", "/devices/completion_alert"),
                     ],
@@ -101,15 +102,16 @@ pub fn panels() -> Vec<Panel> {
             label: "HUD & Layout",
             groups: vec![
                 group(
-                    "Dungeon HUD",
+                    "Uncapped Menus",
+                    Some("/performance/uncapped_menus"),
+                    vec![],
+                ),
+                group(
+                    "Dungeon Score (Skyblocker)",
                     Some("/dungeon_hud/enabled"),
                     vec![
                         toggle("Score", "/dungeon_hud/score"),
-                        toggle("Secrets", "/dungeon_hud/secrets"),
-                        toggle("Devices", "/dungeon_hud/devices"),
-                        toggle("Alerts", "/dungeon_hud/alerts"),
-                        toggle("Timers", "/dungeon_hud/timers"),
-                        toggle("Boss Phase", "/dungeon_hud/phase"),
+                        toggle("Crypts", "/dungeon_hud/crypts"),
                         slider("Scale", "/dungeon_hud/scale", 0.5, 4.0, 0.1),
                     ],
                 ),
@@ -147,7 +149,11 @@ pub fn panels() -> Vec<Panel> {
                 group(
                     "Spirit Leap",
                     Some("/spirit_leap/enabled"),
-                    vec![slider("Scale", "/spirit_leap/scale", 0.5, 2.0, 0.1)],
+                    vec![
+                        toggle("Show Map", "/spirit_leap/show_map"),
+                        toggle("Keys 1–4", "/spirit_leap/keybinds"),
+                        slider("Scale", "/spirit_leap/scale", 0.5, 2.0, 0.1),
+                    ],
                 ),
                 group("SkySoft Pet", Some("/skysoft_pet/enabled"), vec![]),
             ],

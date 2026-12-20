@@ -8,6 +8,14 @@ const COLORS: [u32; 10] = [
 ];
 const BEST_PATH: &str = "skyblock_core/dungeon_split_bests.json";
 static SIDEBAR_FLOOR: Mutex<Option<(mod_api::LevelRef, String)>> = Mutex::new(None);
+pub(crate) fn observed_floor(level: mod_api::LevelRef) -> Option<String> {
+    SIDEBAR_FLOOR
+        .lock()
+        .unwrap()
+        .as_ref()
+        .filter(|(scope, _)| *scope == level)
+        .map(|(_, floor)| floor.clone())
+}
 
 /// Called by the native scoreboard renderer observer, with its actual formatted
 /// sidebar lines (including team prefixes/suffixes, not hidden holder names).

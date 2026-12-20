@@ -51,14 +51,18 @@ pub fn hide_block_particles() -> bool {
 }
 mod boss_overlays;
 mod dragons;
+mod dungeon_score;
 mod dungeon_splits;
 mod economy;
 pub use economy::is_market_cache_file;
 mod inventory;
 mod item_browser;
 mod leap;
+mod leap_ui;
 mod map_style;
+mod menu_fps;
 pub use devices::{observe_active_device_name, take_device_completion_title};
+pub use menu_fps::override_limit as menu_fps_override;
 pub use terminals::claim_manual_terminal_clone;
 pub use terminals::gui_scale_override as terminal_gui_scale_override;
 mod protection;
@@ -92,6 +96,7 @@ mod terminals;
 mod valuation;
 #[cfg(test)]
 mod visual_filters_tests;
+pub use devices::block_completed_arrow;
 pub use devices::{device_block_position, observe_device_block, observe_device_frames};
 pub use protection::WorldDropDecision;
 
@@ -131,6 +136,7 @@ static SKYBLOCK_SIDEBAR: Mutex<Option<(mod_api::LevelRef, Instant, bool)>> = Mut
 /// Passive scoreboard observer shared by dungeon timers and inventory availability.
 pub fn observe_dungeon_sidebar(level: mod_api::LevelRef, lines: &[String]) {
     dungeon_splits::observe_sidebar(level, lines);
+    dungeon_score::sidebar(level, lines);
     let skyblock = lines.iter().any(|line| {
         clean_zone_text(line)
             .to_ascii_uppercase()
@@ -464,6 +470,8 @@ struct Config {
     party_finder: party_finder::Settings,
     party_helper: party_helper::Settings,
     leap_scale: f32,
+    leap_map: bool,
+    leap_keybinds: bool,
     item_protection: bool,
     slot_bindings: bool,
     class_ability: bool,
@@ -518,7 +526,9 @@ impl Default for Config {
             inventory_buttons: true,
             party_finder: party_finder::Settings::default(),
             party_helper: party_helper::Settings::default(),
-            leap_scale: 1.0,
+            leap_scale: 1.2,
+            leap_map: true,
+            leap_keybinds: true,
             item_protection: true,
             slot_bindings: true,
             class_ability: true,
@@ -564,36 +574,7 @@ struct FairyEntranceSettings {
     color: u32,
 }
 
-#[derive(Clone, Debug)]
-struct DungeonHudSettings {
-    enabled: bool,
-    x: f32,
-    y: f32,
-    scale: f32,
-    score: bool,
-    secrets: bool,
-    devices: bool,
-    alerts: bool,
-    timers: bool,
-    phase: bool,
-}
-
-impl Default for DungeonHudSettings {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            x: 190.0,
-            y: 8.0,
-            scale: 1.0,
-            score: true,
-            secrets: true,
-            devices: true,
-            alerts: true,
-            timers: true,
-            phase: true,
-        }
-    }
-}
+type DungeonHudSettings = dungeon_score::Settings;
 
 impl Default for FairyEntranceSettings {
     fn default() -> Self {
@@ -1076,8 +1057,8 @@ struct State {
     rooms: OnceLock<Vec<RoomInfo>>,
     inventory: Mutex<inventory::Inventory>,
     leap_party: Mutex<leap::Party>,
-    leap_size: Mutex<[f32; 2]>,
-    leap_pending: Mutex<Option<(mod_api::MenuRef, Option<usize>)>>,
+    leap_pending: Mutex<Option<(mod_api::MenuRef, Option<leap_ui::Intent>)>>,
+    leap_view: Mutex<Option<leap_ui::View>>,
     in_skyblock: AtomicBool,
     visible: Mutex<bool>,
     hud: Mutex<HudState>,
@@ -1139,8 +1120,8 @@ impl Default for State {
             rooms: OnceLock::new(),
             inventory: Mutex::new(inventory::Inventory::default()),
             leap_party: Mutex::new(leap::Party::default()),
-            leap_size: Mutex::new([0.0, 0.0]),
             leap_pending: Mutex::new(None),
+            leap_view: Mutex::new(None),
             in_skyblock: AtomicBool::new(false),
             visible: Mutex::new(true),
             hud: Mutex::new(HudState::default()),
@@ -1211,14 +1192,26 @@ impl State {
             && self.leap_party.lock().unwrap().own.is_some()
     }
 
-    fn leap_click(&self, host: &mut dyn ClientHost, index: usize) {
+    fn leap_intent(&self, host: &dyn ClientHost, index: usize) -> Option<leap_ui::Intent> {
+        let menu = host.screen_menu()?;
+        let party = self.leap_party.lock().unwrap();
+        let targets = party.targets(host, menu);
+        let slot = leap::clickable_slot(&targets, party.own, index)?;
+        leap_ui::Intent::new(host, targets.iter().find(|target| target.slot == slot)?)
+    }
+
+    fn leap_click(&self, host: &mut dyn ClientHost, intent: &leap_ui::Intent) {
         let Some(menu) = host.screen_menu() else {
             return;
         };
         let slot = {
-            let party = self.leap_party.lock().unwrap();
+            let mut party = self.leap_party.lock().unwrap();
+            party.observe(host);
+            if !party.own_alive {
+                return;
+            }
             let targets = party.targets(host, menu);
-            leap::clickable_slot(&targets, party.own, index)
+            intent.slot(host, &targets)
         };
         if let Some(slot) = slot {
             let _ = menu.click(
@@ -1322,6 +1315,11 @@ fn load_config(host: &dyn ClientHost) -> Config {
 }
 
 fn config_from_value(value: &serde_json::Value) -> Config {
+    menu_fps::configure(
+        value["performance"]["uncapped_menus"]
+            .as_bool()
+            .unwrap_or(true),
+    );
     let mut config = Config::default();
     config.skysoft_pet = value["skysoft_pet"]["enabled"].as_bool().unwrap_or(false);
     config.skysoft_layout = value["skysoft_layout"].clone();
@@ -1345,10 +1343,12 @@ fn config_from_value(value: &serde_json::Value) -> Config {
         .and_then(serde_json::Value::as_object)
     {
         config.leap_menu = bool_field(o, "enabled", true);
+        config.leap_map = bool_field(o, "show_map", true);
+        config.leap_keybinds = bool_field(o, "keybinds", true);
         config.leap_scale = o
             .get("scale")
             .and_then(serde_json::Value::as_f64)
-            .unwrap_or(1.0)
+            .unwrap_or(1.2)
             .clamp(0.5, 2.0) as f32;
     }
     if let Some(o) = value
@@ -1471,31 +1471,7 @@ fn config_from_value(value: &serde_json::Value) -> Config {
                 .unwrap_or(0xffff1493);
         }
     }
-    if let Some(o) = value
-        .get("dungeon_hud")
-        .and_then(serde_json::Value::as_object)
-    {
-        config.dungeon_hud.enabled = bool_field(o, "enabled", true);
-        config.dungeon_hud.x = o
-            .get("x")
-            .and_then(serde_json::Value::as_f64)
-            .unwrap_or(190.0) as f32;
-        config.dungeon_hud.y = o
-            .get("y")
-            .and_then(serde_json::Value::as_f64)
-            .unwrap_or(8.0) as f32;
-        config.dungeon_hud.scale = o
-            .get("scale")
-            .and_then(serde_json::Value::as_f64)
-            .unwrap_or(1.0)
-            .clamp(0.5, 4.0) as f32;
-        config.dungeon_hud.score = bool_field(o, "score", true);
-        config.dungeon_hud.secrets = bool_field(o, "secrets", true);
-        config.dungeon_hud.devices = bool_field(o, "devices", true);
-        config.dungeon_hud.alerts = bool_field(o, "alerts", true);
-        config.dungeon_hud.timers = bool_field(o, "timers", true);
-        config.dungeon_hud.phase = bool_field(o, "phase", true);
-    }
+    config.dungeon_hud = dungeon_score::Settings::load(value);
     config.boss_overlays = boss_overlays::Settings::load(
         value
             .get("boss_overlays")
@@ -1902,6 +1878,45 @@ fn refresh_projection_terracotta(
         projection.pivot_from_chests = true;
         set_physical_corner(projection);
     }
+}
+
+// Slime's canonical secret coordinates do not share the blue-clay facing of
+// this room variant. A U replay proves SW (1/1 loaded chest) while the clay
+// corner gives NE (0/1). Use received chest evidence, keep the last verified
+// pivot when the chest unloads, and never apply a global rotation to other
+// rooms or guess from an unloaded block.
+fn refresh_slime_pivot(
+    host: &dyn ClientHost,
+    level: mod_api::LevelRef,
+    projection: &mut RoomProjection,
+    rooms: &[RoomInfo],
+    points: &[Point],
+) {
+    if projection.room != "Slime" {
+        return;
+    }
+    let Some(room) = rooms.iter().find(|room| room.name == projection.room) else {
+        return;
+    };
+    if !points
+        .iter()
+        .any(|point| point_room_matches(point, &room.name) && point.category == "CHEST")
+    {
+        return;
+    }
+    let Some((rotation, ox, oz, width, height)) =
+        verified_chest_pivot(host, level, room, &projection.tiles, points)
+    else {
+        return;
+    };
+    projection.origin_x = ox;
+    projection.origin_z = oz;
+    projection.width = width;
+    projection.height = height;
+    projection.rotation = rotation;
+    projection.terracotta_found = true;
+    projection.pivot_from_chests = true;
+    set_physical_corner(projection);
 }
 
 // The clay determines which physical corner to choose. The Skyblocker
@@ -2317,7 +2332,14 @@ fn needs_tile_refresh(projection: &RoomProjection, rooms: &[RoomInfo]) -> bool {
     rooms
         .iter()
         .find(|room| room.name == projection.room)
-        .is_some_and(|room| projection.tiles.len() < room_tile_count(room))
+        .is_some_and(|room| {
+            !projection.terracotta_found
+                || projection.tiles.len() < room_tile_count(room)
+                // Slime keeps a clay fallback until a chest proves its facing;
+                // retry at the refresh interval so the verified pivot wins as
+                // soon as the chest is loaded.
+                || (room.name == "Slime" && !projection.pivot_from_chests)
+        })
 }
 
 fn scan_starred_entities(
@@ -5191,6 +5213,19 @@ fn verified_chest_pivot(
     known: &HashSet<(i32, i32)>,
     points: &[Point],
 ) -> Option<(u8, i32, i32, i32, i32)> {
+    chest_pivot_from_blocks(room, known, points, |at| {
+        level
+            .block(host, at)
+            .and_then(mod_api::__private::block_key_id)
+            .map(|id| matches!(id, "minecraft:chest" | "minecraft:trapped_chest"))
+    })
+}
+fn chest_pivot_from_blocks(
+    room: &RoomInfo,
+    known: &HashSet<(i32, i32)>,
+    points: &[Point],
+    mut loaded_chest: impl FnMut([i32; 3]) -> Option<bool>,
+) -> Option<(u8, i32, i32, i32, i32)> {
     let chests = points
         .iter()
         .filter(|p| point_room_matches(p, &room.name) && p.category == "CHEST")
@@ -5229,12 +5264,9 @@ fn verified_chest_pivot(
             for chest in &chests {
                 let (x, z) = relative_to_actual(chest.x as f64, chest.z as f64, rotation, px, pz);
                 let (x, z) = (x as i32, z as i32);
-                if let Some(id) = level
-                    .block(host, [x, chest.y, z])
-                    .and_then(mod_api::__private::block_key_id)
-                {
+                if let Some(chest) = loaded_chest([x, chest.y, z]) {
                     checked += 1;
-                    if matches!(id, "minecraft:chest" | "minecraft:trapped_chest") {
+                    if chest {
                         hits += 1;
                     }
                 }
@@ -5310,6 +5342,48 @@ fn odin_clay_candidates(
 
 #[cfg(test)]
 mod odin_clay_tests {
+    #[test]
+    fn slime_loaded_chest_replay_selects_sw_instead_of_the_opposite_blue_corner() {
+        use super::*;
+        let room = RoomInfo {
+            name: "Slime".into(),
+            cores: vec![878407749],
+            shape: "1x3".into(),
+            width: 32,
+            height: 96,
+        };
+        let tiles = HashSet::from([(5, 3), (5, 4), (5, 5)]);
+        let chest = Point {
+            x: 65,
+            y: 87,
+            z: 16,
+            category: "CHEST".into(),
+            color: 0,
+            source: PointSource::Odin,
+            room: "Slime".into(),
+            aabb: None,
+        };
+        let points = [chest];
+        let selected =
+            chest_pivot_from_blocks(&room, &tiles, &points, |at| Some(at == [-24, 87, -75]));
+        assert_eq!(selected, Some((3, -40, -104, 32, 96)));
+        assert_eq!(relative_to_actual(74., 15., 3, -40, -10), (-25., -84.));
+        // A tie or unreadable winner is not permission to invent a facing.
+        assert_eq!(
+            chest_pivot_from_blocks(&room, &tiles, &points, |at| Some(
+                at == [-24, 87, -75] || at == [-26, 87, -39]
+            )),
+            None
+        );
+        assert_eq!(
+            chest_pivot_from_blocks(&room, &tiles, &points, |at| if at == [-24, 87, -75] {
+                None
+            } else {
+                Some(false)
+            }),
+            None
+        );
+    }
     use super::*;
 
     #[test]
@@ -7061,6 +7135,7 @@ fn detect_projection(
     } else {
         refresh_projection_terracotta(host, level, &mut projection, rooms, points);
     }
+    refresh_slime_pivot(host, level, &mut projection, rooms, points);
     RoomDetection {
         room: Some(room.name.clone()),
         core: Some(core),
@@ -7879,6 +7954,7 @@ fn write_room_debug(
         "hud_score={:?} hud_secrets={:?} hud_devices={:?}\n",
         hud.score, hud.secrets, hud.devices
     ));
+    output.push_str(&dungeon_score::debug());
     if let Some(room) = detection
         .room
         .as_ref()
@@ -8179,66 +8255,28 @@ impl Hooks for State {
             return Flow::Continue;
         };
         let size = event.draw.size();
-        *self.leap_size.lock().unwrap() = size;
-        let scale = self.config.get().map_or(1.0, |c| c.leap_scale);
+        let config = self.config.get_or_init(|| load_config(host));
+        let scale = config.leap_scale;
         let party = self.leap_party.lock().unwrap();
         let targets = party.targets(host, menu);
         event.draw.fill([0.0, 0.0, size[0], size[1]], 0x88000000);
-        for (index, role) in leap::slots(party.own).into_iter().enumerate() {
-            let rect = leap::button(index, size, scale);
-            let [x, y, w, h] = rect;
-            let target = leap::target_for(&targets, role);
-            let highlighted = leap::hit(rect, event.screen.mouse);
-            let _ = event.draw.widget_button(
-                rect,
-                &Text::literal(""),
-                target.is_some_and(|t| t.status.is_none()),
-                highlighted,
-            );
-            let title = format!("{} · {}", index + 1, role.name());
-            let tw = event.draw.text_width(&title);
-            event
-                .draw
-                .text(&title, [x + (w - tw) / 2.0, y + 4.0], role.color(), true);
-            if let Some(target) = target {
-                if let Some(stack) = menu.slot(host, target.slot).flatten() {
-                    event.draw.item_stack(
-                        &stack,
-                        [x + 6.0, y + (h - 24.0 * scale) / 2.0],
-                        24.0 * scale,
-                    );
-                }
-                event.draw.text(
-                    &target.name,
-                    [x + 32.0 * scale, y + h / 2.0 - 4.0],
-                    0xffffffff,
-                    true,
-                );
-                if let Some(status) = target.status {
-                    let color = if status == "dead" {
-                        0xffff0000
-                    } else {
-                        0xff808080
-                    };
-                    let width = event.draw.text_width(status);
-                    event
-                        .draw
-                        .text(status, [x + (w - width) / 2.0, y + h - 13.0], color, true);
-                    event.draw.fill(
-                        rect,
-                        if status == "dead" {
-                            0x40df5050
-                        } else {
-                            0x40a0a0a0
-                        },
-                    );
-                }
-            } else {
-                event
-                    .draw
-                    .text("—", [x + w / 2.0 - 3.0, y + h / 2.0], 0xff888888, true);
-            }
-        }
+        let show_map = config.leap_map && !self.dungeon_splits.lock().unwrap().in_boss();
+        let image = self.map_image.lock().unwrap();
+        let context = self.map_context.lock().unwrap();
+        let view = leap_ui::render(
+            host,
+            event.draw,
+            menu,
+            size,
+            event.screen.mouse,
+            scale,
+            show_map,
+            party.own,
+            &targets,
+            &context,
+            image.as_ref(),
+        );
+        *self.leap_view.lock().unwrap() = Some(view);
         Flow::Cancel
     }
 
@@ -8296,11 +8334,13 @@ impl Hooks for State {
                 .key
                 .strip_prefix("key.keyboard.")
                 .and_then(|s| s.parse::<usize>().ok())
-                .filter(|i| (1..=5).contains(i))
+                .filter(|i| (1..=4).contains(i))
             {
-                if !event.repeat {
-                    *self.leap_pending.lock().unwrap() =
-                        host.screen_menu().map(|m| (m, Some(index - 1)));
+                if !event.repeat && self.config.get().is_none_or(|c| c.leap_keybinds) {
+                    *self.leap_pending.lock().unwrap() = host.screen_menu().and_then(|m| {
+                        self.leap_intent(host, index - 1)
+                            .map(|intent| (m, Some(intent)))
+                    });
                 }
                 return Flow::Cancel;
             }
@@ -8462,13 +8502,15 @@ impl Hooks for State {
             return Flow::Continue;
         }
         if event.button == 0 {
-            let size = *self.leap_size.lock().unwrap();
-            let scale = self.config.get().map_or(1.0, |c| c.leap_scale);
-            let count = leap::slots(self.leap_party.lock().unwrap().own).len();
-            if let Some(index) =
-                (0..count).find(|&i| leap::hit(leap::button(i, size, scale), event.screen.mouse))
+            if let Some(menu) = host.screen_menu()
+                && let Some(intent) = self
+                    .leap_view
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .and_then(|view| view.click(menu, event.screen.mouse))
             {
-                *self.leap_pending.lock().unwrap() = host.screen_menu().map(|m| (m, Some(index)));
+                *self.leap_pending.lock().unwrap() = Some((menu, Some(intent)));
             }
         }
         Flow::Cancel
@@ -8805,6 +8847,7 @@ impl Hooks for State {
         self.item_browser.lock().unwrap().close();
         self.inventory.lock().unwrap().reset_input();
         *self.leap_pending.lock().unwrap() = None;
+        *self.leap_view.lock().unwrap() = None;
     }
 
     fn gui_layer_pre(
@@ -8879,7 +8922,7 @@ impl Hooks for State {
                 );
             }
         }
-        let splits_height = if self.config.get().is_none_or(|config| config.run_timers) {
+        if self.config.get().is_none_or(|config| config.run_timers) {
             let style = self
                 .config
                 .get()
@@ -8888,131 +8931,20 @@ impl Hooks for State {
             self.dungeon_splits
                 .lock()
                 .unwrap()
-                .draw(event.draw, &style, Instant::now())
-        } else {
-            0.0
+                .draw(event.draw, &style, Instant::now());
         };
-        let hud = self.hud.lock().unwrap();
         let config = self.config.get_or_init(|| load_config(host));
-        if !config.dungeon_hud.enabled {
-            return;
+        dungeon_score::render(event.draw, &config.dungeon_hud);
+    }
+
+    fn entity_event_received(
+        &self,
+        host: &mut dyn ClientHost,
+        event: &mut mod_api::EntityEventReceivedEvent,
+    ) {
+        if event.event == 3 && self.zone.lock().unwrap().in_catacombs {
+            dungeon_score::entity_death(host, event.entity);
         }
-        let score = hud.score.as_deref().unwrap_or("—");
-        let secrets = hud.secrets.as_deref().unwrap_or("—");
-        let devices = hud.devices.as_deref().unwrap_or("—");
-        let mut draws = vec![
-            mod_api::GuiDraw::Push(vec![
-                mod_api::client::hud_layout::PoseOp::Translate(
-                    config.dungeon_hud.x,
-                    config.dungeon_hud.y + splits_height,
-                ),
-                mod_api::client::hud_layout::PoseOp::Scale(
-                    config.dungeon_hud.scale,
-                    config.dungeon_hud.scale,
-                ),
-            ]),
-            mod_api::GuiDraw::Fill {
-                x0: 0,
-                y0: 0,
-                x1: 182,
-                y1: 54,
-                color: 0x99000000,
-            },
-        ];
-        if config.dungeon_hud.score {
-            draws.push(mod_api::GuiDraw::Text {
-                text: Text::literal(format!("Dungeon  Score: {score}")),
-                x: 6,
-                y: 6,
-                color: 0xffffffff,
-                shadow: true,
-            });
-        }
-        if config.dungeon_hud.alerts {
-            if hud.announced_score >= 270 {
-                let rank = if hud.announced_score >= 300 {
-                    "S+ 300"
-                } else {
-                    "S 270"
-                };
-                draws.push(mod_api::GuiDraw::Text {
-                    text: Text::literal(rank),
-                    x: 190,
-                    y: 6,
-                    color: 0xff44ff77,
-                    shadow: true,
-                });
-            }
-            if hud
-                .blood_ready_at
-                .is_some_and(|at| at.elapsed() < Duration::from_secs(8))
-            {
-                draws.push(mod_api::GuiDraw::Text {
-                    text: Text::literal("BLOOD READY"),
-                    x: 0,
-                    y: 70,
-                    color: 0xffff5555,
-                    shadow: true,
-                });
-            }
-            if let Some((line, at)) = &hud.leap
-                && at.elapsed() < Duration::from_secs(5)
-            {
-                draws.push(mod_api::GuiDraw::Text {
-                    text: Text::literal(line),
-                    x: 0,
-                    y: 84,
-                    color: 0xff88ffff,
-                    shadow: true,
-                });
-            }
-        }
-        if config.dungeon_hud.secrets {
-            draws.push(mod_api::GuiDraw::Text {
-                text: Text::literal(format!("Secrets: {secrets}")),
-                x: 6,
-                y: 22,
-                color: 0xff55ffff,
-                shadow: true,
-            });
-        }
-        if config.dungeon_hud.devices {
-            draws.push(mod_api::GuiDraw::Text {
-                text: Text::literal(format!("Devices: {devices}")),
-                x: 6,
-                y: 38,
-                color: 0xffffcc55,
-                shadow: true,
-            });
-        }
-        if config.dungeon_hud.phase
-            && let Some((phase, started)) = hud.phase
-        {
-            let elapsed = started.elapsed().as_secs_f32();
-            draws.push(mod_api::GuiDraw::Text {
-                text: Text::literal(format!("Phase: {phase} ({elapsed:.1}s)")),
-                x: 6,
-                y: 54,
-                color: 0xffffaa55,
-                shadow: true,
-            });
-        }
-        if config.dungeon_hud.timers && !config.masks.enabled {
-            let mut y = if config.dungeon_hud.phase { 70 } else { 58 };
-            for (name, started, duration) in &hud.timers {
-                let left = duration.saturating_sub(started.elapsed()).as_secs_f32();
-                draws.push(mod_api::GuiDraw::Text {
-                    text: Text::literal(format!("{name}: {left:.1}s")),
-                    x: 6,
-                    y,
-                    color: 0xffff7777,
-                    shadow: true,
-                });
-                y += 14;
-            }
-        }
-        draws.push(mod_api::GuiDraw::Pop);
-        let _ = event.draw.gui_paint(&draws);
     }
 
     fn client_chat_received(
@@ -9032,6 +8964,9 @@ impl Hooks for State {
                 party_finder::chat(host, &line, &config.party_finder, &local);
                 let dungeon = self.zone.lock().unwrap().in_catacombs;
                 party_helper::chat(&line, dungeon, &config.party_helper);
+                if dungeon {
+                    dungeon_score::chat(&line, &local);
+                }
             }
         }
         if event.overlay {
@@ -9354,8 +9289,8 @@ impl Hooks for State {
         let pending = self.leap_pending.lock().unwrap().take();
         if let Some((menu, index)) = pending {
             if host.screen_menu() == Some(menu) && self.leap_active(host) {
-                if let Some(index) = index {
-                    self.leap_click(host, index);
+                if let Some(intent) = index {
+                    self.leap_click(host, &intent);
                 } else {
                     let _ = menu.close(host);
                 }
@@ -9479,8 +9414,16 @@ impl Hooks for State {
             .lock()
             .unwrap()
             .tick(host, in_catacombs, &tab_zone, Instant::now());
+        dungeon_score::tick(
+            host.local_player()
+                .and_then(|p| p.level(host))
+                .filter(|_| in_catacombs),
+            &tab_zone,
+            self.dungeon_splits.lock().unwrap().in_boss(),
+            &config.dungeon_hud,
+        );
         if in_catacombs
-            && config.dungeon_minimap
+            && (config.dungeon_minimap || config.leap_map)
             && due_after(&self.last_map_update, Duration::from_millis(300))
         {
             let id = dungeon_map_id(host);
@@ -9512,7 +9455,9 @@ impl Hooks for State {
                 .unwrap()
                 .run_started
                 .get_or_insert_with(Instant::now);
-            if config.dungeon_minimap && due_after(&self.last_party_scan, Duration::from_secs(1)) {
+            if (config.dungeon_minimap || config.leap_map)
+                && due_after(&self.last_party_scan, Duration::from_secs(1))
+            {
                 let entities = dungeon_map_level(host)
                     .and_then(|level| {
                         level.entities_in(host, [-500.0, 0.0, -500.0], [500.0, 256.0, 500.0])
@@ -9554,6 +9499,7 @@ impl Hooks for State {
                                     host, level, projection, rooms, points,
                                 );
                             }
+                            refresh_slime_pivot(host, level, projection, rooms, points);
                             let mut detection = self.room_detection.lock().unwrap();
                             detection.rotation =
                                 projection.terracotta_found.then_some(projection.rotation);

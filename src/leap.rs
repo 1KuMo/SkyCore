@@ -227,17 +227,6 @@ pub fn clickable_slot(targets: &[Target], own: Option<Role>, index: usize) -> Op
         .map(|t| t.slot)
 }
 
-pub fn button(index: usize, size: [f32; 2], scale: f32) -> [f32; 4] {
-    let w = 130.0 * scale;
-    let h = 50.0 * scale;
-    [
-        (size[0] - (w * 2.0 + 8.0)) / 2.0 + (index % 2) as f32 * (w + 8.0),
-        (size[1] - (h * 2.0 + 8.0)) / 2.0 + (index / 2) as f32 * (h + 8.0),
-        w,
-        h,
-    ]
-}
-
 pub fn hit([x, y, w, h]: [f32; 4], [mx, my]: [f32; 2]) -> bool {
     mx >= x && mx < x + w && my >= y && my < y + h
 }

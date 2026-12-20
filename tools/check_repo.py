@@ -22,6 +22,8 @@ SIGNATURE = (
     "```"
 )
 LICENSED_PNG = {
+    "assets/skyblock_core/textures/gui/leap_button.png": "153bae925e6b6181020b340778b523bd75334fcb67887bf65e79dd6843e63272",
+    "assets/skyblock_core/textures/gui/leap_button_highlighted.png": "1af8d79ddc853499808ae41b5290de5465c00beecc11f28887b689a6719f093d",
     "assets/skyblock_core/textures/gui/stella_caret_down.png": "7ee585b713973a0830b9d54ae7c22b06e1f27c448d325b5e9b91655b1e70829f",
     "assets/skyblock_core/textures/gui/stella_caret_right.png": "2a1acabfbc8d16242115f2e614f0c8623a7eba548511884670ab7769056fd641",
     "assets/skyblock_core/textures/gui/stella_edit_locations.png": "1a9276c673b6f155d47d0101d32d59ee95dec20442cba7fbef278f2d39e53333",

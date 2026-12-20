@@ -1,4 +1,7 @@
 {
+  "performance": {
+    "uncapped_menus": true
+  },
   "party_helper": {
     "enabled": true,
     "party_commands": true,
@@ -53,6 +56,7 @@
     "resolve_timeout_ms": 600
   },
   "devices": {
+    "block_completed_arrow": true,
     "simon_says": true,
     "arrow_align": true,
     "arrows_device": true,
@@ -73,7 +77,9 @@
   },
   "spirit_leap": {
     "enabled": true,
-    "scale": 1.0
+    "show_map": true,
+    "keybinds": true,
+    "scale": 1.2
   },
   "inventory_features": {
     "item_protection": true,
@@ -115,11 +121,7 @@
     "y": 8,
     "scale": 1.0,
     "score": true,
-    "secrets": true,
-    "devices": true,
-    "alerts": true,
-    "timers": true,
-    "phase": true
+    "crypts": true
   },
   "boss_overlays": {
     "enabled": true,

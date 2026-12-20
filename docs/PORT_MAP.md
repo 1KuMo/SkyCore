@@ -1,5 +1,41 @@
 # Port map
 
+## Live score, Slime pivot and uncapped menus — unvalidated source additions
+
+The Skyblocker-style live dungeon score reads the sidebar on the client tick
+instead of only when the scoreboard is drawn, tolerates colored/spaced labels,
+and recovers the clock from `Time Elapsed` when the progress fields are present.
+The Slime pivot is verified from loaded chests for the `Slime` room only (`SW`
+instead of the clay `NE` corner), without rotating other rooms. Focused menus
+(inventory, chat, pause, options, title screen) use Horizon's unlimited `260`
+sentinel via `performance.uncapped_menus` and the `focused_menu_fps` mixin while
+keeping battery mode and `native_framerate_limit`. Details, limits and static
+checks: [CLEAR_SCORE_SLIME_FPS.md](CLEAR_SCORE_SLIME_FPS.md). No Rust compile,
+Rust test or native validation was run for these adjustments.
+
+## Skyblocker Leap and Phoenix orange duration — unvalidated source additions
+
+Leap uses the active Skyblocker `LeapOverlay` sprites, 2D faces and metrics, with
+the map above and a manual head click bound to the player's server slot. Classes
+keep fixed positions. See [behavior and graphical limits](LEAP_OVERLAY.md).
+
+Phoenix's orange invulnerability duration is shortened from 80 to 60 ticks at
+the user's request; the total 60-second cooldown is unchanged. No additional
+compile or native validation is claimed.
+
+Arrow Align protection was strengthened for bursts: every accepted manual click
+is counted immediately before the server response, and confirmed rotations
+consume that count. Excess clicks are blocked even before the screen receives
+zero, without a permanent lock after a teammate clicks the frame.
+
+## Skyblocker score and Arrow Align protection — unvalidated source additions
+
+The old Dungeon HUD panel is replaced by Skyblocker's live score/rank and a
+separately toggleable Crypts line. Arrow Align frame protection also works
+before Goldor, blocks at zero and releases when another player turns the arrow.
+No automatic clicks. See [behavior and deferred validation](SCORE_AND_ARROW_GUARD.md)
+and [Skyblocker provenance](../licenses/skyblocker/NOTICE.md).
+
 ## Masks, buttons and party — unvalidated source additions
 
 See [current scope and deferred checks](PARTY_MASKS_BUTTONS.md). This adds the

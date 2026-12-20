@@ -6,6 +6,10 @@ exact proc messages, 60/60/80 active ticks, lore-derived Bonzo cooldown,
 server-tick countdown, the three public head texture identifiers, equipped
 mask stripe and ready/active/cooldown colors.
 
+User-requested deviation: Phoenix's orange invulnerability display is shortened
+from the reference's 80 ticks to 60 ticks (4 → 3 seconds). Its total reuse
+cooldown stays 60 seconds from activation; Spirit and Bonzo are unchanged.
+
 `src/party_finder.rs` adapts `BetterPartyFinder`, `RequestUtils`,
 `CataCommandKt`, `HypixelData` public-profile item/stat calculations and
 `ItemRarity`. `public_item_data.rs` implements bounded public API item-NBT
