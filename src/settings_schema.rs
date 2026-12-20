@@ -288,6 +288,17 @@ pub fn panels() -> Vec<Panel> {
                         toggle("Item List", "/economy/item_list"),
                         toggle("Chest Profit", "/economy/chest_profit"),
                         toggle("Croesus Profit", "/economy/croesus_profit"),
+                        toggle("Croesus Run States", "/inventory_features/croesus_runs"),
+                        toggle("Scrollable Tooltips", "/inventory_features/tooltip_scroll"),
+                        toggle("Enchant Colors", "/inventory_features/enchant_colors"),
+                        toggle(
+                            "Ender Chest / Backpack Previews",
+                            "/inventory_features/storage_previews",
+                        ),
+                        toggle(
+                            "Auction Lowest BIN Clipboard",
+                            "/inventory_features/auction_clipboard",
+                        ),
                         toggle("Include Essence", "/economy/include_essence"),
                         toggle("Include Kismet", "/economy/include_kismet"),
                         toggle("NPC Sell Price", "/economy/npc_sell_price"),

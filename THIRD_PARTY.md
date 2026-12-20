@@ -16,6 +16,7 @@ work or grant rights to Minecraft, Hypixel, or downloaded game assets.
 | [NoammAddons](https://github.com/Noamm9/NoammAddons) | Puzzle layouts, solver and class-ability behavior references | Preserve the upstream license and attribution. NoammAddons is not a runtime dependency. |
 | [Detexturify](https://modrinth.com/mod/detexturify) | Item model/head restoration behavior and item metadata snapshot | BSD-3-Clause; Detexturify 0.1.5+26.2 by Starred. The data snapshot comes from <https://data.starred.foo/items.json>; see `docs/DETEXTURIFY.md`. |
 | [Stella](https://github.com/Eclipse-5214/stella) | Route/waypoint references and 1.0.7 F8 UI adaptation | LGPL-3.0-or-later; see [licenses/stella/NOTICE.md](licenses/stella/NOTICE.md). |
+| [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni) | 9.8.0 enchantment tiers/chroma curve and used-Kismet marker | MPL-2.0 for identified Rust adaptations; the separate public enchant-threshold dataset is MIT. See [licenses/skyhanni/NOTICE.md](licenses/skyhanni/NOTICE.md). |
 | [networth-calculator](https://github.com/AzureAaron/networth-calculator) | Item valuation concepts and application-value data | Apache-2.0; see the upstream [license](https://github.com/AzureAaron/networth-calculator/blob/master/LICENSE). |
 
 These are references and adaptations, not copied JARs. Any substantially
@@ -47,6 +48,9 @@ The JSON files under `data/skyblock_core/` are not all original code:
   Mojang assets and is not account data;
 - `skysoft_protection.json` and `slot_bindings.json` in this repository are
   neutral defaults, not a user's profile or protected-item list.
+- `enchant_palette.tsv` extracts only public names, IDs and good/max thresholds
+  from SkyHanni Repo's `Enchants.json` (155 records), with its MIT notice and
+  source digest. No player/profile cache is imported.
 - `skysoft_pet_constants.json` and `skysoft_pet_visuals.json` contain public
   pet level tables and model descriptions extracted from Skysoft 0.1.33.
   Model head properties are public resource metadata, not player account data.
@@ -86,6 +90,11 @@ this project. Service names and logos belong to their respective owners.
 Minecraft, Mojang, Microsoft, Hypixel, and all game assets are external
 properties. SkyCore does not include a Minecraft client, resource pack,
 account data, server data, or proprietary JAR.
+
+Ender Chest/backpack snapshots are instance-local private data, not bundled
+assets. The viewer adapts Skyblocker's `BackpackPreview`; native tooltip panning
+adapts Skysoft's `TooltipPanSession` / `TooltipPanFrame`. Their existing notices
+and licenses remain applicable. See [inventory scope and limits](docs/INVENTORY_VISUALS.md).
 
 ## Notice handling
 

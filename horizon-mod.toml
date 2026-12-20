@@ -53,6 +53,34 @@ bindings = [
     { name = "height", ty = "i32", value = "h" },
 ]
 
+# Preserve server-owned shields in the HUD only; never edit player health.
+[[native.mixin]]
+id = "server_absorption_packets"
+target = "horizon_client::game::remote::Game<'_>::apply_packet"
+kind = "HEAD"
+helper = "src/mixins/absorption_packet.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "packet", ty = "&C", value = "&packet" },
+]
+
+[[native.mixin]]
+id = "server_absorption_hud"
+target = "horizon_client::game::native_hooks::base::Game<'_>::native_health_hud"
+kind = "AFTER_CALL"
+selector = "self.fire_health_hud"
+result = "()"
+require = 1
+ordinal = 0
+helper = "src/mixins/absorption_hud.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "inputs", ty = "&mod_api::client::hud_layout::HealthInputs", value = "inputs" },
+    { name = "wi", ty = "i32", value = "wi" },
+    { name = "hi", ty = "i32", value = "hi" },
+    { name = "draws", ty = "&mut Option<Vec<mod_api::client::hud_layout::GuiDraw>>", value = "&mut *draws" },
+]
+
 # Best-effort market snapshots only: fsync must not run on the game thread.
 [[native.mixin]]
 id = "async_market_cache"

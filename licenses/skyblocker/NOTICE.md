@@ -1,5 +1,17 @@
 # Skyblocker live dungeon score
 
+## Ender Chest/backpack previews and Croesus lore
+
+`src/storage_pages.rs` and `src/storage_viewer.rs` adapt
+`de.hysky.skyblocker.skyblock.item.tooltip.BackpackPreview` from
+**6.12.0-beta.2+26.2**, under LGPL-3.0-or-later. Native differences: instance-data
+SNBT cache, verified account/profile scope (world-only memory when unknown),
+bounded page decoding, a labelled native grid, and no combined Storage Overlay
+or automatic page navigation. No storage contents are bundled.
+`CroesusHelper` corroborates the received claim-state strings; SkyCore's
+green/yellow/red palette is explicitly requested, not its gray/red defaults.
+See [inventory notes](../../docs/INVENTORY_VISUALS.md).
+
 ## Spirit Leap overlay and map
 
 `src/leap_ui.rs` and the Leap-specific additions to `map_style.rs` adapt

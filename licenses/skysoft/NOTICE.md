@@ -1,5 +1,12 @@
 # Skysoft source adaptation
 
+`src/tooltip_pan.rs` additionally adapts Skysoft 0.1.33
+`com.skysoft.gui.tooltip.TooltipPanSession` / `TooltipPanFrame`:
+bounded motion, start-at-top for tall tooltips and smoothing. The native
+integration uses the enabled preset's ten-pixel wheel speed, with native
+clipping and a text-only tooltip scope; it does not port WASD/chat handling.
+The adapted module is LGPL-3.0-only. See `docs/INVENTORY_VISUALS.md`.
+
 `src/skysoft_hud.rs` is a modified, Rust adaptation of the following classes
 from **Skysoft 0.1.33**, authored by the Skysoft contributors:
 

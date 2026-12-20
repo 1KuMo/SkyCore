@@ -23,8 +23,10 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | F7/M7 devices | Simon Says, Arrow Align and Arrows Device / I4 |
 | Run information | Dungeon splits, live Skyblocker score/rank, boss phases, selected alerts and cooldowns |
 | Inventory | Local Item List with search, Info / Recipes / Uses, favorites, slot protection and bindings |
+| Inventory usability | Scrollable text tooltips, enchantment tier/chroma colors, cached Ender Chest/backpack hover previews and manual BIN-price clipboard suggestions |
 | Spirit Leap | Skyblocker-style map and class menu with manual head/keyboard selection |
 | Economy | Dungeon-chest and Croesus profit, Lowest BIN / estimated item value, selectable Bazaar price lines |
+| Croesus runs | Green/yellow/red opening states and a green used-Kismet checkmark |
 | Visual filtering | Configurable particles, fire overlay, falling-block models, Detexturify item models and other visual clutter |
 | F8 interface | Stella-style categories, live settings, HUD dragging, resizing and snapping |
 | SkySoft HUD | Hotbar, armor, resource bars, independently movable HP text, steady hearts and experimental pet rendering |
@@ -142,6 +144,11 @@ only while its SkySoft replacement is ready; useful action-bar messages remain.
 See [the port status](docs/SKYSOFT_PARITY.md) for known limits.
 
 ## Limitations & safety
+
+- The new absorption/inventory usability batch passes Rust unit tests but still
+  needs native and graphical validation. Storage previews are **last seen**
+  copies of manually opened pages; BIN clipboard amounts are suggestions only.
+  See [scope and remaining limits](docs/INVENTORY_VISUALS.md).
 
 - The new masks/buttons/party and score/Leap/Slime/FPS changes have **not passed a native build or graphical validation**. A reported lore API type error was corrected without rebuilding. See [current scope and remaining gaps](docs/PARTY_MASKS_BUTTONS.md) and [score/Slime/FPS details](docs/CLEAR_SCORE_SLIME_FPS.md).
 - The experimental Noamm actions can send `/p list`, reinvitations and automatic queue commands when enabled. Disable **Party Helper** and **Auto Requeue** separately in F8 to turn off both; automatic combat, movement and kicking are not included.

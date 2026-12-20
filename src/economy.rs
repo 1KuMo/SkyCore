@@ -188,6 +188,17 @@ pub fn number(v: &Value) -> Option<f64> {
 }
 
 impl Market {
+    pub fn fresh_lowest_bin(&self, id: &str) -> Option<f64> {
+        let source = Source::Lowest;
+        if now_ms().saturating_sub(self.status[source.index()].stamp) > source.stale_after() {
+            return None;
+        }
+        self.lowest
+            .get(id)
+            .copied()
+            .filter(|v| v.is_finite() && *v > 0.0)
+    }
+
     pub fn sell(&self, id: &str) -> Option<f64> {
         if let Some(b) = self.bazaar.get(id) {
             b.sell
@@ -746,6 +757,21 @@ fn json_tag(v: &Value) -> Tag {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn clipboard_requires_fresh_lowest_bins_not_bazaar_or_old_cached_prices() {
+        let mut m = Market::default();
+        m.apply(
+            Source::Lowest,
+            &json!({"prices":{"HYPERION":1_000_000}}),
+            now_ms(),
+        )
+        .unwrap();
+        assert_eq!(m.fresh_lowest_bin("HYPERION"), Some(1_000_000.0));
+        assert_eq!(m.fresh_lowest_bin("MISSING"), None);
+        m.status[Source::Lowest.index()].stamp = now_ms() - 600_001;
+        assert_eq!(m.fresh_lowest_bin("HYPERION"), None);
+    }
+
     #[test]
     fn generated_skysoft_variants_cover_real_enchantment_and_pet_metadata() {
         let values: Value =

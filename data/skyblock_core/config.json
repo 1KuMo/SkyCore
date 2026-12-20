@@ -86,6 +86,11 @@
     "scale": 1.2
   },
   "inventory_features": {
+    "croesus_runs": true,
+    "tooltip_scroll": true,
+    "enchant_colors": true,
+    "storage_previews": true,
+    "auction_clipboard": true,
     "item_protection": true,
     "slot_bindings": true
   },

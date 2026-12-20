@@ -1,5 +1,25 @@
 # Port map
 
+## Absorption and inventory usability — pending native validation
+
+The SkySoft heart HUD now mirrors server-owned absorption until its next
+authoritative reduction/zero, rather than losing shields to local clamping.
+Protection/bind/swap decorations render before item tooltips.
+
+Added independent F8 switches for Croesus run status (green/yellow/red, used
+Kismet checkmark), SkyHanni enchant tiers/glyph chroma, Skysoft-style wheel
+tooltips, cached Skyblocker-style Ender Chest/backpack hover previews, and manual
+BIN price clipboard suggestions (Lowest BIN minus 50,000, on-screen notice).
+Nothing automatically clicks, lists, prices or moves an item. Private storage
+contents remain in instance data and are not published.
+
+Validation: **242 Rust unit tests passed, one oracle test ignored**, using the
+local pinned API; the reviewed public feature sources match those tested.
+Three absorption-related mixins passed isolated application on a control FNR
+wrapper. No full native build, Windows run or graphical Hypixel validation
+was performed. Detailed provenance, behavior and limitations:
+[INVENTORY_VISUALS.md](INVENTORY_VISUALS.md).
+
 ## Lava to Water and F8 branding — pending native validation
 
 F8 → Visuals → **Lava to Water** is off by default. Nearby lava surfaces use

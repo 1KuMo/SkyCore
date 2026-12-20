@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! SkyCore: client-side visual helpers for Horizon.
+mod auction_clipboard;
+mod bin_price;
 mod bindings;
 mod blood_camp;
 mod chat_compaction;
@@ -26,6 +28,8 @@ pub use chat_tabs::{
     retain as retain_chat_tab_ids, visible as chat_tab_visible,
 };
 mod chat_timestamp;
+mod croesus_overlay;
+mod croesus_runs;
 pub use blood_camp::{
     active as blood_camp_active, head_kind as blood_head_kind, moved as observe_blood_movement,
     ping as blood_server_ping, retain as retain_blood_entities,
@@ -55,9 +59,11 @@ mod dungeon_score;
 mod dungeon_splits;
 mod economy;
 pub use economy::is_market_cache_file;
+mod enchant_palette;
 mod inventory;
 mod item_browser;
 pub mod item_crash_cache;
+mod item_tooltips;
 pub mod lava_to_water;
 mod leap;
 mod leap_slots;
@@ -71,9 +77,12 @@ pub use terminals::claim_manual_terminal_clone;
 pub use terminals::gui_scale_override as terminal_gui_scale_override;
 mod player_outline;
 mod protection;
+mod server_absorption;
 mod settings_paint;
 mod settings_schema;
 mod settings_ui;
+mod storage_pages;
+mod storage_viewer;
 pub use settings_paint::{
     Command as SettingsPaintCommand, Frame as SettingsPaintFrame, metrics as settings_metrics,
     take as take_settings_frame,
@@ -98,6 +107,7 @@ pub use skysoft_hud::{
     stable_heart_y as skysoft_stable_heart_y, stop_heart_bobbing as skysoft_stop_heart_bobbing,
 };
 mod terminals;
+mod tooltip_pan;
 mod valuation;
 #[cfg(test)]
 mod visual_filters_tests;
@@ -106,6 +116,26 @@ pub use devices::{device_block_position, observe_device_block, observe_device_fr
 pub use protection::WorldDropDecision;
 
 static CLIENT_IDENTITY: Mutex<Option<(mod_api::LevelRef, String)>> = Mutex::new(None);
+static SERVER_ABSORPTION: Mutex<server_absorption::Tracker<(mod_api::LevelRef, i32)>> =
+    Mutex::new(server_absorption::Tracker::new());
+
+pub fn observe_server_absorption(level: mod_api::LevelRef, entity: i32, amount: f32) {
+    SERVER_ABSORPTION
+        .lock()
+        .unwrap()
+        .observe((level, entity), amount);
+}
+
+pub fn clear_server_absorption() {
+    SERVER_ABSORPTION.lock().unwrap().clear();
+}
+
+pub fn server_absorption_amount(level: mod_api::LevelRef, entity: i32, fallback: f32) -> f32 {
+    SERVER_ABSORPTION
+        .lock()
+        .unwrap()
+        .displayed((level, entity), fallback)
+}
 
 /// Read from the connected remote profile, not the server-only PlayerRef::name.
 pub fn observe_client_identity(level: mod_api::LevelRef, name: String) {
@@ -479,6 +509,11 @@ struct Config {
     leap_keybinds: bool,
     item_protection: bool,
     slot_bindings: bool,
+    croesus_runs: bool,
+    tooltip_scroll: bool,
+    enchant_colors: bool,
+    storage_previews: bool,
+    auction_clipboard: bool,
     class_ability: bool,
     filters: Filters,
     waypoints: WaypointConfig,
@@ -536,6 +571,11 @@ impl Default for Config {
             leap_keybinds: true,
             item_protection: true,
             slot_bindings: true,
+            croesus_runs: true,
+            tooltip_scroll: true,
+            enchant_colors: true,
+            storage_previews: true,
+            auction_clipboard: true,
             class_ability: true,
             filters: Filters::default(),
             waypoints: WaypointConfig::default(),
@@ -1051,7 +1091,8 @@ struct HudState {
 struct State {
     terminals: Mutex<terminals::Solver>,
     devices: Mutex<devices::Devices>,
-    price_tooltip: Mutex<Option<(Vec<Text>, [f32; 2])>>,
+    item_tooltips: Mutex<item_tooltips::Tooltips>,
+    storage_viewer: Mutex<storage_viewer::Viewer>,
     economy: Mutex<economy::Economy>,
     item_browser: Mutex<item_browser::Browser>,
     chest_profit: Mutex<chest_profit::View>,
@@ -1114,7 +1155,8 @@ impl Default for State {
         Self {
             terminals: Mutex::new(terminals::Solver::default()),
             devices: Mutex::new(devices::Devices::default()),
-            price_tooltip: Mutex::new(None),
+            item_tooltips: Mutex::new(item_tooltips::Tooltips::default()),
+            storage_viewer: Mutex::new(storage_viewer::Viewer::default()),
             economy: Mutex::new(economy::Economy::default()),
             item_browser: Mutex::new(item_browser::Browser::default()),
             chest_profit: Mutex::new(chest_profit::View::default()),
@@ -1328,6 +1370,21 @@ fn config_from_value(value: &serde_json::Value) -> Config {
             .unwrap_or(true),
     );
     let mut config = Config::default();
+    config.croesus_runs = value["inventory_features"]["croesus_runs"]
+        .as_bool()
+        .unwrap_or(true);
+    config.tooltip_scroll = value["inventory_features"]["tooltip_scroll"]
+        .as_bool()
+        .unwrap_or(true);
+    config.enchant_colors = value["inventory_features"]["enchant_colors"]
+        .as_bool()
+        .unwrap_or(true);
+    config.storage_previews = value["inventory_features"]["storage_previews"]
+        .as_bool()
+        .unwrap_or(true);
+    config.auction_clipboard = value["inventory_features"]["auction_clipboard"]
+        .as_bool()
+        .unwrap_or(true);
     config.skysoft_pet = value["skysoft_pet"]["enabled"].as_bool().unwrap_or(false);
     config.skysoft_layout = value["skysoft_layout"].clone();
     config.masks = mask_hud::Settings::load(&value["mask_hud"]);
@@ -8507,6 +8564,9 @@ impl Hooks for State {
             ) {
                 return Flow::Cancel;
             }
+            if self.config.get().is_some_and(|c| c.auction_clipboard) {
+                auction_clipboard::click(host, &economy.market, event.screen.mouse, event.button);
+            }
         }
         if !self.leap_active(host) {
             return Flow::Continue;
@@ -8546,6 +8606,16 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::RenderTooltipPreEvent<'_>,
     ) -> Flow {
+        if self.in_skyblock.load(Ordering::Relaxed)
+            && self.config.get().is_some_and(|c| c.storage_previews)
+            && self
+                .storage_viewer
+                .lock()
+                .unwrap()
+                .suppress_tooltip(host, host.cursor())
+        {
+            return Flow::Cancel;
+        }
         if self.leap_active(host)
             || (self.zone.lock().unwrap().in_catacombs
                 && self.config.get().is_none_or(|c| c.terminal_solvers)
@@ -8567,13 +8637,16 @@ impl Hooks for State {
             if self.in_skyblock.load(Ordering::Relaxed)
                 && host.screen_menu().is_some()
                 && event.stack.is_some()
-                && self.config.get().is_some_and(|c| c.economy.enabled)
+                && self
+                    .config
+                    .get()
+                    .is_some_and(|c| c.economy.enabled || c.tooltip_scroll || c.enchant_colors)
                 && event
                     .elements
                     .iter()
                     .all(|e| matches!(e, mod_api::TooltipElement::Text(..)))
             {
-                let lines = event
+                let mut lines: Vec<Text> = event
                     .elements
                     .iter()
                     .filter_map(|e| match e {
@@ -8587,7 +8660,15 @@ impl Hooks for State {
                         _ => None,
                     })
                     .collect();
-                *self.price_tooltip.lock().unwrap() = Some((lines, host.cursor()));
+                if self.config.get().is_some_and(|c| c.enchant_colors)
+                    && let Some(stack) = event.stack
+                {
+                    item_tooltips::color_enchants(host, event.draw, stack, &mut lines);
+                }
+                self.item_tooltips
+                    .lock()
+                    .unwrap()
+                    .capture(host, lines, host.cursor());
                 return Flow::Cancel;
             }
             Flow::Continue
@@ -8668,6 +8749,17 @@ impl Hooks for State {
                 event.scroll[1],
                 event.scroll[0],
             );
+            return Flow::Cancel;
+        }
+        if self.in_skyblock.load(Ordering::Relaxed)
+            && event.screen.id == "inventory"
+            && self.config.get().is_some_and(|c| c.tooltip_scroll)
+            && self.item_tooltips.lock().unwrap().scroll(
+                event.screen.mouse,
+                [event.scroll[0] as f32, event.scroll[1] as f32],
+                event.modifiers & 1 != 0,
+            )
+        {
             return Flow::Cancel;
         }
         if self.in_skyblock.load(Ordering::Relaxed)
@@ -8755,6 +8847,7 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenRenderPostEvent<'_>,
     ) {
+        auction_clipboard::render(event.draw);
         if event.screen.id == "chat" {
             chat_tabs::render(event.draw, event.screen.mouse);
             return;
@@ -8793,12 +8886,6 @@ impl Hooks for State {
         }
         if self.in_skyblock.load(Ordering::Relaxed) && !self.leap_active(host) {
             let config = self.config.get_or_init(|| load_config(host));
-            self.inventory.lock().unwrap().render(
-                host,
-                event.draw,
-                config.item_protection,
-                config.slot_bindings,
-            );
             let economy = self.economy.lock().unwrap();
             if config.economy.enabled {
                 self.chest_profit.lock().unwrap().render(
@@ -8814,9 +8901,16 @@ impl Hooks for State {
                     event.screen,
                     &economy.market,
                 );
-                if let Some((lines, at)) = self.price_tooltip.lock().unwrap().take() {
-                    let _ = event.draw.gui_tooltip(&lines, at);
-                }
+            }
+            self.item_tooltips
+                .lock()
+                .unwrap()
+                .render(host, event.draw, config.tooltip_scroll);
+            if config.storage_previews {
+                self.storage_viewer
+                    .lock()
+                    .unwrap()
+                    .render(host, event.draw, event.screen.mouse);
             }
         }
         if !self.zone.lock().unwrap().in_catacombs
@@ -8836,6 +8930,26 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenRenderForegroundEvent<'_>,
     ) {
+        // Foreground is after the slots, BEFORE tooltips and the dragged stack.
+        // Protection/bind decorations must never cover an item's description.
+        if self.in_skyblock.load(Ordering::Relaxed)
+            && !self.terminal_active(host)
+            && !self.leap_active(host)
+        {
+            let config = self.config.get_or_init(|| load_config(host));
+            self.inventory.lock().unwrap().render(
+                host,
+                event.draw,
+                config.item_protection,
+                config.slot_bindings,
+            );
+            if config.croesus_runs {
+                croesus_overlay::render(host, event.draw);
+            }
+            if config.storage_previews {
+                self.storage_viewer.lock().unwrap().observe(host, false);
+            }
+        }
         if self.terminal_active(host) {
             let config = self.config.get_or_init(|| load_config(host));
             if !config.terminals.custom_gui {
@@ -8850,10 +8964,19 @@ impl Hooks for State {
     }
 
     fn screen_closing(&self, host: &dyn ClientHost, _: &mut mod_api::ScreenClosingEvent<'_>) {
+        {
+            let mut storage = self.storage_viewer.lock().unwrap();
+            if self.in_skyblock.load(Ordering::Relaxed)
+                && self.config.get().is_some_and(|c| c.storage_previews)
+            {
+                storage.observe(host, true);
+            }
+            storage.save(host);
+        }
         self.settings.lock().unwrap().close(host);
         terminals::set_gui_scale(false, &terminals::Settings::default());
         self.terminals.lock().unwrap().close();
-        *self.price_tooltip.lock().unwrap() = None;
+        self.item_tooltips.lock().unwrap().clear();
         self.item_browser.lock().unwrap().close();
         self.inventory.lock().unwrap().reset_input();
         *self.leap_pending.lock().unwrap() = None;
@@ -8875,19 +8998,16 @@ impl Hooks for State {
         if event.layer != "skyblock_core:dungeon_hud" {
             return;
         }
+        if host.screen_menu().is_none() {
+            auction_clipboard::render(event.draw);
+        }
         skysoft_hud::render(host, event.draw);
         {
             let config = self.config.get_or_init(|| load_config(host));
             mask_hud::render(host, event.draw, &config.masks);
         }
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;
-        // Keep a small, unambiguous load indicator outside dungeons too: a
-        // silent failure to receive client hooks must not look like a puzzle
-        // with insufficient evidence.
         if !in_catacombs {
-            event
-                .draw
-                .text("SkyblockCore: hors donjon", [8.0, 3.0], 0xff55ff55, true);
             return;
         }
         {
@@ -9258,6 +9378,9 @@ impl Hooks for State {
         chat_copy::feedback(host);
         {
             let level = host.local_player().and_then(|p| p.level(host));
+            if level.is_none() {
+                clear_server_absorption();
+            }
             let mut world = self.chat_world.lock().unwrap();
             if *world != level {
                 *world = level;

@@ -1,0 +1,158 @@
+# SkyHanni Repo Enchants.json; MIT, copyright (c) 2022 hannibal2
+# Source SHA-256: d170db5f53576e8bb19a606338fe92c6ea3d34ec05272260fa24b3e94f0792cd
+# kind\tnbt_name\tlore_name\tgood_level\tmax_level
+NORMAL	Karma	Karma	0	6
+NORMAL	PROSECUTE	Prosecute	5	6
+NORMAL	aiming	Dragon Tracer	5	5
+NORMAL	angler	Angler	5	6
+NORMAL	aqua_affinity	Aqua Affinity	1	1
+NORMAL	arcane	Woodsplitter	5	6
+NORMAL	bane_of_arthropods	Bane of Arthropods	5	7
+NORMAL	big_brain	Big Brain	2	5
+NORMAL	blast_protection	Blast Protection	5	7
+NORMAL	blessing	Blessing	5	6
+NORMAL	bug_blender	Bug Blender	0	5
+NORMAL	butcher	Butcher	5	7
+NORMAL	caster	Caster	5	6
+NORMAL	cayenne	Cayenne	3	5
+NORMAL	chance	Chance	3	5
+NORMAL	charm	Charm	0	6
+NORMAL	cleave	Cleave	5	6
+NORMAL	corruption	Corruption	0	5
+NORMAL	counter_strike	Counter-Strike	2	5
+NORMAL	critical	Critical	5	7
+NORMAL	cubism	Cubism	5	6
+NORMAL	dedication	Dedication	0	4
+NORMAL	delicate	Delicate	4	5
+NORMAL	depth_strider	Depth Strider	3	3
+NORMAL	divine_gift	Divine Gift	0	3
+NORMAL	dragon_hunter	Gravity	5	6
+NORMAL	efficiency	Efficiency	5	10
+NORMAL	ender_slayer	Ender Slayer	5	7
+NORMAL	execute	Execute	5	6
+NORMAL	experience	Experience	3	5
+NORMAL	feast	Feast	0	5
+NORMAL	feather_falling	Feather Falling	5	10
+NORMAL	ferocious_mana	Vivacious Vitality	0	10
+NORMAL	fire_aspect	Fire Aspect	2	3
+NORMAL	fire_protection	Fire Protection	5	7
+NORMAL	first_strike	First Strike	4	5
+NORMAL	flame	Flame	2	2
+NORMAL	forest_pledge	Forest Pledge	2	6
+NORMAL	fortune	Fortune	3	4
+NORMAL	frail	Frail	5	7
+NORMAL	frost_walker	Frost Walker	2	2
+NORMAL	giant_killer	Giant Killer	5	7
+NORMAL	great_spook	Great Spook	0	1
+NORMAL	green_thumb	Green Thumb	0	5
+NORMAL	growth	Growth	5	7
+NORMAL	hardened_mana	Hardened Vitality	0	10
+NORMAL	harvesting	Harvesting	5	6
+NORMAL	ice_cold	Ice Cold	0	5
+NORMAL	impaling	Impaling	5	5
+NORMAL	infinite_quiver	Infinite Quiver	5	10
+NORMAL	knockback	Knockback	2	2
+NORMAL	lapidary	Lapidary	0	5
+NORMAL	lethality	Lethality	5	6
+NORMAL	life_steal	Life Steal	3	5
+NORMAL	looting_new	Looting	5	7
+NORMAL	luck_of_the_sea	Luck of the Sea	5	7
+NORMAL	lure	Lure	5	6
+NORMAL	magmarizer	Pyroclasm	5	6
+NORMAL	magnet	Magnet	5	6
+NORMAL	mana_steal	Mana Steal	0	3
+NORMAL	mana_vampire	Vampiric Vitality	0	10
+NORMAL	overload	Overload	0	5
+NORMAL	paleontologist	Paleontologist	0	5
+NORMAL	pesterminator	Pesterminator	0	6
+NORMAL	petalfall	Petalfall	0	5
+NORMAL	piercing	Piercing	1	1
+NORMAL	piscary	Piscary	5	7
+NORMAL	power	Power	5	7
+NORMAL	pristine	Prismatic	0	5
+NORMAL	projectile_protection	Projectile Protection	5	7
+NORMAL	prosperity	Prosperity	0	5
+NORMAL	protection	Protection	5	7
+NORMAL	punch	Punch	2	2
+NORMAL	quantum	Quantum	2	5
+NORMAL	quick_bite	Quick Bite	0	5
+NORMAL	rainbow	Rainbow	1	3
+NORMAL	reflection	Reflection	0	5
+NORMAL	rejuvenate	Rejuvenate	0	5
+NORMAL	replenish	Replenish	0	1
+NORMAL	respiration	Respiration	3	4
+NORMAL	respite	Respite	0	5
+NORMAL	scavenger	Scavenger	3	6
+NORMAL	scuba	Scuba	0	6
+NORMAL	sharpness	Sharpness	5	7
+NORMAL	silk_touch	Silk Touch	1	1
+NORMAL	small_brain	Small Brain	2	5
+NORMAL	smarty_pants	Smarty Pants	0	5
+NORMAL	smelting_touch	Smelting Touch	1	1
+NORMAL	smite	Smite	5	7
+NORMAL	smoldering	Smoldering	0	5
+NORMAL	snipe	Snipe	3	4
+NORMAL	spiked_hook	Spiked Hook	5	7
+NORMAL	stealth	Stealth	0	6
+NORMAL	strong_mana	Strong Vitality	0	10
+NORMAL	sugar_rush	Sugar Rush	0	3
+NORMAL	sunder	Sunder	0	6
+NORMAL	syphon	Drain	3	5
+NORMAL	tabasco	Tabasco	1	3
+NORMAL	thorns	Thorns	3	4
+NORMAL	thunderbolt	Thunderbolt	5	7
+NORMAL	thunderlord	Thunderlord	5	7
+NORMAL	tidal	Tidal	0	3
+NORMAL	titan_killer	Titan Killer	5	7
+NORMAL	transylvanian	Transylvanian	3	5
+NORMAL	triple_strike	Triple-Strike	4	5
+NORMAL	true_protection	True Protection	0	1
+NORMAL	turbo_cactus	Turbo-Cacti	0	7
+NORMAL	turbo_cane	Turbo-Cane	0	7
+NORMAL	turbo_carrot	Turbo-Carrot	0	7
+NORMAL	turbo_coco	Turbo-Cocoa	0	7
+NORMAL	turbo_melon	Turbo-Melon	0	7
+NORMAL	turbo_moonflower	Turbo-Moonflower	0	7
+NORMAL	turbo_mushrooms	Turbo-Mushrooms	0	7
+NORMAL	turbo_potato	Turbo-Potato	0	7
+NORMAL	turbo_pumpkin	Turbo-Pumpkin	0	7
+NORMAL	turbo_rose	Turbo-Rose	0	7
+NORMAL	turbo_sunflower	Turbo-Sunflower	0	7
+NORMAL	turbo_warts	Turbo-Warts	0	7
+NORMAL	turbo_wheat	Turbo-Wheat	0	7
+NORMAL	vampirism	Vampirism	5	6
+NORMAL	venomous	Venomous	5	7
+NORMAL	vicious	Vicious	0	5
+ULTIMATE	ultimate_bank	Bank	0	5
+ULTIMATE	ultimate_bobbin_time	Bobbin' Time	0	5
+ULTIMATE	ultimate_chimera	Chimera	0	5
+ULTIMATE	ultimate_combo	Combo	0	5
+ULTIMATE	ultimate_crop_fever	Crop Fever	0	5
+ULTIMATE	ultimate_fatal_tempo	Fatal Tempo	0	5
+ULTIMATE	ultimate_first_impression	First Impression	0	5
+ULTIMATE	ultimate_flash	Flash	0	5
+ULTIMATE	ultimate_flowstate	Flowstate	0	3
+ULTIMATE	ultimate_habanero_tactics	Habanero Tactics	4	5
+ULTIMATE	ultimate_inferno	Inferno	0	5
+ULTIMATE	ultimate_jerry	Ultimate Jerry	0	5
+ULTIMATE	ultimate_last_stand	Last Stand	0	5
+ULTIMATE	ultimate_legion	Legion	0	5
+ULTIMATE	ultimate_missile	Missile	0	5
+ULTIMATE	ultimate_no_pain_no_gain	No Pain No Gain	0	5
+ULTIMATE	ultimate_one_for_all	One For All	0	1
+ULTIMATE	ultimate_refrigerate	Refrigerate	0	5
+ULTIMATE	ultimate_reiterate	Duplex	0	5
+ULTIMATE	ultimate_rend	Rend	0	5
+ULTIMATE	ultimate_soul_eater	Soul Eater	0	5
+ULTIMATE	ultimate_sunset	Sunset	0	5
+ULTIMATE	ultimate_swarm	Swarm	0	5
+ULTIMATE	ultimate_the_one	The One	0	5
+ULTIMATE	ultimate_wisdom	Wisdom	0	5
+ULTIMATE	ultimate_wise	Ultimate Wise	0	5
+STACKING	absorb	Absorb	0	10
+STACKING	champion	Champion	0	10
+STACKING	compact	Compact	0	10
+STACKING	cultivating	Cultivating	0	10
+STACKING	expertise	Expertise	0	10
+STACKING	hecatomb	Hecatomb	0	10
+STACKING	toxophilite	Toxophilite	0	10
