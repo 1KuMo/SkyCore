@@ -1,5 +1,13 @@
 # Port map
 
+## Dungeon-only player outlines — pending native validation
+
+Player outlines are cleared outside dungeons. Inside, only observed live
+teammates get a role color: Mage blue, Tank green, Berserker orange, Archer red,
+Healer purple. NPC labels/types and unrecognized player-shaped entities are
+excluded. The map and Leap palettes are unchanged.
+See [PLAYER_OUTLINES.md](PLAYER_OUTLINES.md) for gates and validation limits.
+
 ## Inventory performance and Leap buttons — pending native validation
 
 A local capture identified a CPU bottleneck, not an FPS cap:

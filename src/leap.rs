@@ -99,6 +99,15 @@ pub struct Party {
 }
 
 impl Party {
+    /// Only a live, currently observed dungeon teammate can receive an outline.
+    /// This deliberately does not infer a class from the entity's name.
+    pub fn outline_role(&self, name: &str) -> Option<Role> {
+        let member = self.members.get(name)?;
+        (member.online && member.alive)
+            .then_some(member.role)
+            .flatten()
+    }
+
     pub fn observe(&mut self, host: &dyn ClientHost) {
         let local = crate::client_local_name(host).unwrap_or_default();
         self.own_alive = false;
@@ -234,6 +243,28 @@ pub fn hit([x, y, w, h]: [f32; 4], [mx, my]: [f32; 2]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn outlines_require_an_online_living_party_member_with_a_known_role() {
+        let mut party = Party::default();
+        party.members.insert(
+            "Teammate".into(),
+            Member {
+                role: Some(Role::Tank),
+                alive: true,
+                online: true,
+                ghost: None,
+            },
+        );
+        assert_eq!(party.outline_role("Teammate"), Some(Role::Tank));
+        assert_eq!(party.outline_role("MageNPC"), None);
+        party.members.get_mut("Teammate").unwrap().online = false;
+        assert_eq!(party.outline_role("Teammate"), None);
+        let member = party.members.get_mut("Teammate").unwrap();
+        member.online = true;
+        member.alive = false;
+        assert_eq!(party.outline_role("Teammate"), None);
+    }
+
     #[test]
     fn fixed_role_slots_do_not_depend_on_party_size_or_deaths() {
         assert_eq!(

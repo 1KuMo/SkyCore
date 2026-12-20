@@ -66,6 +66,7 @@ pub use devices::{observe_active_device_name, take_device_completion_title};
 pub use menu_fps::override_limit as menu_fps_override;
 pub use terminals::claim_manual_terminal_clone;
 pub use terminals::gui_scale_override as terminal_gui_scale_override;
+mod player_outline;
 mod protection;
 mod settings_paint;
 mod settings_schema;
@@ -4502,19 +4503,6 @@ fn glow_kind(kind: &str, name: Option<&str>, config: &Config) -> Option<u32> {
             .any(|s| lower.contains(s))
     {
         return Some(0xff0000);
-    }
-    if config.player_classes && lower.contains("player") {
-        return Some(if entity_name.contains("tank") {
-            0x0000ff
-        } else if entity_name.contains("mage") {
-            0x8800ff
-        } else if entity_name.contains("healer") {
-            0x00ff00
-        } else if entity_name.contains("berserk") {
-            0x00ffff
-        } else {
-            0xff8800
-        });
     }
     None
 }
@@ -9951,19 +9939,31 @@ impl Hooks for State {
     fn entity_outline(&self, host: &dyn ClientHost, event: &mut EntityOutlineEvent<'_>) {
         let _timer = PhaseTimer::start(5);
         ENTITY_OUTLINE_SEEN.store(true, Ordering::Relaxed);
-        if host
-            .local_player()
-            .is_some_and(|player| player.entity().id() == event.entity_id)
-        {
-            if self.zone.lock().unwrap().in_catacombs {
-                *event.outline = None;
-            }
+        let entity = host.entity(event.entity_id);
+        let name = entity.and_then(|e| e.name(host));
+        let plain_name = name.as_deref().map(clean_zone_text);
+        let in_catacombs = self.zone.lock().unwrap().in_catacombs;
+        // Clear inherited outlines as well: NPCs must not keep a team outline.
+        if player_outline::is_npc(event.kind, plain_name.as_deref()) {
+            *event.outline = None;
+            return;
+        }
+        if player_outline::is_player(event.kind) {
+            let enabled = self.config.get().is_some_and(|c| c.player_classes);
+            let local = host
+                .local_player()
+                .is_some_and(|player| player.entity().id() == event.entity_id);
+            let role = if in_catacombs && enabled && !local {
+                name.as_deref()
+                    .and_then(|name| self.leap_party.lock().unwrap().outline_role(name))
+            } else {
+                None
+            };
+            *event.outline =
+                player_outline::color(in_catacombs, enabled, local, role.map(leap::Role::name));
             return;
         }
         if let Some(config) = self.config.get() {
-            let entity = host.entity(event.entity_id);
-            let name = entity.and_then(|e| e.name(host));
-            let in_catacombs = self.zone.lock().unwrap().in_catacombs;
             if in_catacombs
                 && let Some(color) = dungeon_special_outline(event.kind, name.as_deref(), &config)
             {
