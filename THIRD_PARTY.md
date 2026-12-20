@@ -55,6 +55,17 @@ third-party dataset merely because the JSON is committed here.
 
 ## External services and game materials
 
+The masks/Party Finder adaptations additionally reference Odin Fabric 0.3.6;
+see [the BSD license and notice](licenses/odin/NOTICE.md). The selected Noamm
+1.3.7-legit Party Helper/Auto Requeue adaptations retain their CC0 provenance
+in [licenses/noamm/NOTICE.md](licenses/noamm/NOTICE.md). SkySoft inventory
+buttons and public icon models are covered by its existing LGPL notices.
+No personal account head name is published in the example button preset.
+
+Party Finder uses public name lookup at `api.minecraftservices.com` and public
+Hypixel profile responses at `api.odtheking.com`, without a personal API key.
+Fetched profiles are not written to disk or bundled in the repository.
+
 SkyCore can query public market/catalogue endpoints described in
 [`docs/INSTALLATION.md`](docs/INSTALLATION.md) and `src/economy.rs`. Their
 responses are external, mutable data and are not vendored or guaranteed by

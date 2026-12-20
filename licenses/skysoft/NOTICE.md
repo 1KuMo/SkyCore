@@ -70,3 +70,10 @@ documented in `docs/SKYSOFT_PARITY.md`. Not the unmodified Skysoft mod.
 
 No Mojang classes, assets, JARs, decompiled Minecraft sources, account tokens
 or Skysoft profile-storage files are included.
+
+`src/inventory_buttons.rs` adapts `InventoryButtonManager`, `InventoryButtonCanvas`,
+`InventoryButtonLayout`, `InventoryButtonConfig`, button styles and creation/edit
+actions. The native editor is not yet a full visual reproduction of
+`InventoryButtonEditorScreen`: icon-search grid, complete key/mouse binding
+capture and layout-sharing menu remain incomplete. The importer extracts only
+explicitly requested button fields and public icon models, never profile storage.

@@ -29,6 +29,7 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | F8 interface | Stella-style categories, live settings, HUD dragging, resizing and snapping |
 | SkySoft HUD | Hotbar, armor, resource bars, independently movable HP text, steady hearts and experimental pet rendering |
 | Chat | Duplicate compaction, timestamps, copy, longer history, animations and All / DM / Party tabs |
+| New, unvalidated source | Odin mask HUD, inventory-button editor, Party Finder stats, selected Noamm party/requeue actions |
 
 These are ports/adaptations of selected behaviors, **not complete replacements for every feature of the original mods**. Terminal hints work on the real server slots; an optional Odin-style GUI and scale override are visual only, and a click is sent only for an explicit manual gesture. Sources and credits: [THIRD_PARTY.md](THIRD_PARTY.md).
 
@@ -140,6 +141,9 @@ only while its SkySoft replacement is ready; useful action-bar messages remain.
 See [the port status](docs/SKYSOFT_PARITY.md) for known limits.
 
 ## Limitations & safety
+
+- The new masks/buttons/party changes have **not passed a native build or graphical validation**. A reported lore API type error was corrected without rebuilding. See [current scope and remaining gaps](docs/PARTY_MASKS_BUTTONS.md).
+- The experimental Noamm actions can send `/p list`, reinvitations and automatic queue commands when enabled. Disable **Party Helper** and **Auto Requeue** separately in F8 to turn off both; automatic combat, movement and kicking are not included.
 
 - **Use at your own risk on Hypixel.** Visual assistance is not a promise of server approval or protection against bans. Check the current server rules.
 - Solvers do not automatically click terminals, move your character, aim or shoot. Protection features can block unsafe actions; explicit manual Leap selection can send the requested menu click.

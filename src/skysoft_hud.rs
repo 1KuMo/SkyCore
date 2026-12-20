@@ -274,7 +274,8 @@ pub fn pet_chat(message: &Text) {
 
 pub fn snapshot_due(level: LevelRef) -> bool {
     let mut hud = HUD.lock().unwrap();
-    if !(hud.active || hud.pet_active) || hud.level != Some(level) {
+    if !(hud.active || hud.pet_active || crate::mask_hud::active(level)) || hud.level != Some(level)
+    {
         return false;
     }
     if hud
@@ -294,9 +295,20 @@ pub fn active(level: LevelRef) -> bool {
 
 pub fn observe_snapshot(level: LevelRef, snapshot: Snapshot) {
     let mut hud = HUD.lock().unwrap();
-    if (hud.active || hud.pet_active) && hud.level == Some(level) {
+    if (hud.active || hud.pet_active || crate::mask_hud::active(level)) && hud.level == Some(level)
+    {
         hud.snapshot = Some((Instant::now(), snapshot));
     }
+}
+pub fn head_snapshot() -> Option<Option<ItemStack>> {
+    let hud = HUD.lock().unwrap();
+    let (at, snapshot) = hud.snapshot.as_ref()?;
+    if at.elapsed() >= Duration::from_millis(500) || snapshot.armor.len() != 4 {
+        return None;
+    }
+    // Horizon's received armor array is head/chest/legs/feet, unlike
+    // Hypixel public API's legacy inv_armor NBT (feet/legs/chest/head).
+    Some(snapshot.armor[0].clone())
 }
 
 pub fn observe_hearts(level: LevelRef, hearts: Vec<GuiDraw>) {

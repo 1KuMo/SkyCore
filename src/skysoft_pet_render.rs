@@ -19,7 +19,7 @@ fn assets() -> &'static Value {
         .expect("bundled Skysoft public pet models")
     })
 }
-fn stack(host: &dyn ClientHost, value: &Value) -> Option<ItemStack> {
+pub(crate) fn stack(host: &dyn ClientHost, value: &Value) -> Option<ItemStack> {
     static KEYS: OnceLock<HashMap<String, ItemKey>> = OnceLock::new();
     let keys = KEYS.get_or_init(|| {
         host.item_keys()
@@ -27,9 +27,20 @@ fn stack(host: &dyn ClientHost, value: &Value) -> Option<ItemStack> {
             .filter_map(|key| mod_api::__private::item_key_id(key).map(|id| (id.to_owned(), key)))
             .collect()
     });
-    super::economy::icon(&super::economy::entry_from_json(value)?, keys)
+    // Not every renderer-only head/vanilla icon has a SkyBlock custom ID.
+    // Do not invent custom_data merely to pass the market-entry parser.
+    let entry = super::economy::entry_from_json(value).unwrap_or_else(|| super::economy::Entry {
+        id: "renderer-only".into(),
+        name: String::new(),
+        material: value["id"].as_str().unwrap_or("").into(),
+        lore: Vec::new(),
+        components: value["components"].clone(),
+        vanilla: true,
+        tags: String::new(),
+    });
+    super::economy::icon(&entry, keys)
 }
-fn texture_head(host: &dyn ClientHost, texture: &str) -> Option<ItemStack> {
+pub(crate) fn texture_head(host: &dyn ClientHost, texture: &str) -> Option<ItemStack> {
     if texture.is_empty() || texture.len() > 64 || !texture.bytes().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }

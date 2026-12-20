@@ -44,7 +44,7 @@ struct HudSpec {
     fallback: [f32; 3],
     gate: &'static str,
 }
-const HUDS: [HudSpec; 14] = [
+const HUDS: [HudSpec; 15] = [
     HudSpec {
         label: "Dungeon HUD",
         section: "dungeon_hud",
@@ -104,6 +104,16 @@ const HUDS: [HudSpec; 14] = [
     skysoft_spec("SkySoft Item Name", "skysoft_layout/selected_item"),
     skysoft_spec("SkySoft Pet", "skysoft_layout/pet"),
     skysoft_spec("SkySoft HP Text", "skysoft_layout/health_text"),
+    HudSpec {
+        label: "Odin Mask Timers",
+        section: "mask_hud",
+        x: "x",
+        y: "y",
+        scale: "scale",
+        size: [60.0, 42.0],
+        fallback: [671.0, 359.0, 2.3000026],
+        gate: "/mask_hud/enabled",
+    },
 ];
 const fn skysoft_spec(label: &'static str, section: &'static str) -> HudSpec {
     HudSpec {
@@ -135,6 +145,7 @@ pub(super) struct Screen {
     numeric: Option<(usize, usize, usize, String)>,
     editor: bool,
     editor_filter: Option<&'static str>,
+    inventory_editor: bool,
     snapping: bool,
     guides: Vec<(bool, f32)>,
     size: [f32; 2],
@@ -167,6 +178,7 @@ impl Default for Screen {
             numeric: None,
             editor: false,
             editor_filter: None,
+            inventory_editor: false,
             snapping: false,
             guides: Vec::new(),
             size: [640.0, 360.0],
@@ -247,6 +259,7 @@ impl Screen {
         self.drag = None;
         self.editor = false;
         self.editor_filter = None;
+        self.inventory_editor = false;
         self.search.clear();
         self.search_cursor = 0;
         self.search_focus = false;
@@ -360,6 +373,12 @@ impl Screen {
         button: i32,
     ) -> bool {
         self.init(host);
+        if self.inventory_editor {
+            if crate::inventory_buttons::editor_click(host, mouse, button) {
+                self.inventory_editor = false;
+            }
+            return true;
+        }
         self.mouse = mouse;
         let units = if self.editor {
             mouse
@@ -403,6 +422,11 @@ impl Screen {
             Some(Target::Item(p, g, i)) if button == 0 => {
                 let item = self.item(p, g, i);
                 match item.kind {
+                    Kind::InventoryButtonsEditor => {
+                        crate::inventory_buttons::open_editor(host);
+                        self.inventory_editor = true;
+                        self.hits.clear();
+                    }
                     Kind::HudEditor(key) => {
                         self.editor = true;
                         self.editor_filter = Some(key);
@@ -445,6 +469,13 @@ impl Screen {
     }
     fn hud_rect(&self, i: usize) -> Rect {
         let h = HUDS[i];
+        if h.section == "mask_hud" {
+            let [x, y, w, height] = crate::mask_hud::rect(
+                &crate::mask_hud::Settings::load(&self.value["mask_hud"]),
+                self.size,
+            );
+            return Rect(x, y, w, height);
+        }
         if let Some(key) = h.section.strip_prefix("skysoft_layout/") {
             let [x, y, w, height] = crate::skysoft_layout::editor_rect(key, &self.value, self.size);
             return Rect(x, y, w, height);
@@ -467,6 +498,10 @@ impl Screen {
         Rect(x, y, h.size[0] * s, h.size[1] * s)
     }
     pub(super) fn mouse_dragged(&mut self, mouse: [f32; 2]) -> bool {
+        if self.inventory_editor {
+            crate::inventory_buttons::editor_drag(mouse);
+            return true;
+        }
         self.mouse = mouse;
         let Some(drag) = &self.drag else {
             return false;
@@ -546,6 +581,10 @@ impl Screen {
         true
     }
     pub(super) fn mouse_released(&mut self, host: &dyn ClientHost) {
+        if self.inventory_editor {
+            crate::inventory_buttons::editor_release(host);
+            return;
+        }
         let Some(drag) = self.drag.take() else {
             return;
         };
@@ -582,6 +621,10 @@ impl Screen {
         amount: f64,
         horizontal: f64,
     ) {
+        if self.inventory_editor {
+            crate::inventory_buttons::editor_scroll(host, mouse, amount);
+            return;
+        }
         if self.editor {
             if amount == 0.0 {
                 return;
@@ -628,6 +671,12 @@ impl Screen {
             self.finish_numeric(host);
             self.mouse_released(host);
             self.deferred_close = true;
+            return true;
+        }
+        if self.inventory_editor {
+            if crate::inventory_buttons::editor_key(host, key, modifiers) {
+                self.inventory_editor = false;
+            }
             return true;
         }
         if self.numeric.is_some() {
@@ -721,7 +770,7 @@ impl Screen {
                 "key.keyboard.v" if modifiers & 2 != 0 => {
                     if let Some(text) = host.clipboard_text() {
                         for c in text.chars() {
-                            self.char_typed(c);
+                            self.char_typed(host, c);
                         }
                     }
                 }
@@ -733,7 +782,11 @@ impl Screen {
         }
         true
     }
-    pub(super) fn char_typed(&mut self, c: char) {
+    pub(super) fn char_typed(&mut self, host: &dyn ClientHost, c: char) {
+        if self.inventory_editor {
+            crate::inventory_buttons::editor_char(host, c);
+            return;
+        }
         if let Some((_, _, _, text)) = &mut self.numeric {
             if text.len() < 20 && (c.is_ascii_digit() || c == '.' || c == '-') {
                 if self.select_all {
@@ -797,6 +850,11 @@ impl Screen {
         self.init(host);
         self.mouse = mouse;
         self.size = draw.size();
+        if self.inventory_editor {
+            paint::clear();
+            crate::inventory_buttons::editor_render(host, draw, mouse);
+            return;
+        }
         let (metrics, scale, physical) = paint::viewport();
         self.scale = if metrics == self.size {
             scale
@@ -922,6 +980,11 @@ impl Screen {
                     paint.rect(Rect(x, y, WIDTH, height), 0.0, 0x9611111b);
                     paint.text(name, x + 12.0, y + 17.0, 16.0, TEXT);
                     match kind {
+                        Kind::InventoryButtonsEditor => {
+                            let rect = Rect(x + 8.0, y + 6.0, WIDTH - 16.0, ROW - 12.0);
+                            paint.border(rect, 4.0, false);
+                            self.hit(rect, paint.clip, Target::Item(p, g, i));
+                        }
                         Kind::HudEditor(_) => {
                             let rect = Rect(x + 8.0, y + 6.0, WIDTH - 16.0, ROW - 12.0);
                             paint.border(rect, 4.0, false);
@@ -1045,10 +1108,10 @@ impl Screen {
             );
         }
         for i in 0..HUDS.len() {
-            if self
-                .editor_filter
-                .is_some_and(|key| HUDS[i].section.strip_prefix("skysoft_layout/") != Some(key))
-            {
+            if self.editor_filter.is_some_and(|key| {
+                HUDS[i].section != key
+                    && HUDS[i].section.strip_prefix("skysoft_layout/") != Some(key)
+            }) {
                 continue;
             }
             if !self.boolean(HUDS[i].gate) {

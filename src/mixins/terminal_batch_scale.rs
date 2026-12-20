@@ -1,4 +1,13 @@
 fn terminal_batch_scale(batch: &mut HudBatch, size: [u32; 2], game: &mut Game<'_>) {
+    if let Some(message)=skyblock_core::take_mask_alert() {
+        use horizon_core::nbt::{Tag,JavaString};
+        let title=Tag::Compound([
+            (JavaString::from("text"),Tag::String(message.into())),
+            (JavaString::from("color"),Tag::String("white".into())),
+        ].into());
+        game.titles.set_times(0,20,5);
+        game.titles.set_title(horizon_client::entity_nbt::name_text(&title));
+    }
     if skyblock_core::take_blood_camp_title() {
         use horizon_core::nbt::{Tag, JavaString};
         let title = Tag::Compound([

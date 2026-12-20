@@ -1,5 +1,13 @@
 # Port map
 
+## Masks, buttons and party — unvalidated source additions
+
+See [current scope and deferred checks](PARTY_MASKS_BUTTONS.md). This adds the
+Odin masks HUD, SkySoft inventory-button editor, Odin public Party Finder stats
+and selected Noamm Party Helper/Auto Requeue actions. These changes are not
+covered by the older test/build results below. The reported `ItemStack::lore`
+type error is corrected in source; no successful rebuild is claimed.
+
 ## Stella F8 and SkySoft HUD/chat — December 2026
 
 The native Stella-style F8 UI and SkySoft HUD/chat port supersede the earlier

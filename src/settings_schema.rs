@@ -3,6 +3,7 @@
 pub enum Kind {
     Toggle,
     HudEditor(&'static str),
+    InventoryButtonsEditor,
     Number { min: f32, max: f32, step: f32 },
 }
 pub struct Item {
@@ -329,5 +330,80 @@ pub fn panels() -> Vec<Panel> {
         Some("/skysoft_hearts/stop_bobbing"),
         vec![],
     ));
+    panels[6].groups.push(group(
+        "Inventory Buttons",
+        Some("/inventory_buttons/enabled"),
+        vec![Item {
+            label: "Create / Edit Buttons",
+            path: "/inventory_buttons",
+            kind: Kind::InventoryButtonsEditor,
+        }],
+    ));
+    panels.push(Panel {
+        label: "Party & Masks",
+        groups: vec![
+            group(
+                "Odin Mask Timers",
+                Some("/mask_hud/enabled"),
+                vec![
+                    toggle("Local Proc Alert", "/mask_hud/alert"),
+                    toggle("Dungeons Only", "/mask_hud/dungeons_only"),
+                    toggle("Boss Only", "/mask_hud/boss_only"),
+                    toggle("Spirit Mask", "/mask_hud/spirit"),
+                    toggle("Bonzo Mask", "/mask_hud/bonzo"),
+                    toggle("Phoenix Pet", "/mask_hud/phoenix"),
+                    slider("Scale", "/mask_hud/scale", 0.2, 5.0, 0.1),
+                    Item {
+                        label: "Move / Resize",
+                        path: "/mask_hud",
+                        kind: Kind::HudEditor("mask_hud"),
+                    },
+                ],
+            ),
+            group(
+                "Odin Party Finder",
+                Some("/party_finder/enabled"),
+                vec![
+                    toggle("Stats Display", "/party_finder/stats_display"),
+                    toggle("Manual Kick Line", "/party_finder/send_kick_line"),
+                ],
+            ),
+        ],
+    });
+    panels.last_mut().unwrap().groups.extend([
+        group(
+            "Noamm Party Helper",
+            Some("/party_helper/enabled"),
+            vec![
+                toggle("Party Commands", "/party_helper/party_commands"),
+                toggle("Leader Only", "/party_helper/leader_only"),
+                toggle("Reinvite Requests", "/party_helper/reinvite"),
+                toggle("Track Downtime", "/party_helper/downtime"),
+            ],
+        ),
+        group(
+            "Noamm Auto Requeue",
+            Some("/party_helper/auto_requeue"),
+            vec![
+                toggle("Check Party", "/party_helper/check_party"),
+                slider(
+                    "Minimum Party Size",
+                    "/party_helper/minimum_party_size",
+                    1.0,
+                    5.0,
+                    1.0,
+                ),
+                slider(
+                    "Delay (seconds)",
+                    "/party_helper/delay_seconds",
+                    1.0,
+                    10.0,
+                    1.0,
+                ),
+                toggle("Feedback", "/party_helper/feedback"),
+                toggle("Use /instancerequeue", "/party_helper/instance_requeue"),
+            ],
+        ),
+    ]);
     panels
 }

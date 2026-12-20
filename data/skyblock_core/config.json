@@ -1,4 +1,38 @@
 {
+  "party_helper": {
+    "enabled": true,
+    "party_commands": true,
+    "leader_only": false,
+    "reinvite": true,
+    "downtime": true,
+    "auto_requeue": true,
+    "check_party": true,
+    "minimum_party_size": 5,
+    "delay_seconds": 1,
+    "feedback": true,
+    "instance_requeue": false
+  },
+  "party_finder": {
+    "enabled": true,
+    "stats_display": true,
+    "send_kick_line": true,
+    "auto_kick": false
+  },
+  "inventory_buttons": {
+    "enabled": true
+  },
+  "mask_hud": {
+    "enabled": true,
+    "alert": true,
+    "dungeons_only": true,
+    "boss_only": false,
+    "spirit": true,
+    "bonzo": true,
+    "phoenix": true,
+    "x": 671,
+    "y": 359,
+    "scale": 2.3000026
+  },
   "skysoft_hearts": {
     "stop_bobbing": true
   },

@@ -431,7 +431,7 @@ try:
         ctl('key','shift','down');ctl('scroll-at','200','100','-100')
         ctl('key','shift','up');ctl('wait','10')
         ctl('screenshot',str(root/'skysoft-layout-categories.png'))
-        offset=max(0,8*260+20-logical_w)
+        offset=max(0,9*260+20-logical_w)
         config_path=clientdir/'horizon-mod-data/skyblock_core/skyblock_core/config.json'
         targets={'hotbar':(80,270),'armor':(480,170),'selected_item':(30,220),
             'health':(240,150),'mana':(350,180),'experience':(310,220),

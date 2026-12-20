@@ -69,7 +69,14 @@ pub use settings_paint::{
     Command as SettingsPaintCommand, Frame as SettingsPaintFrame, metrics as settings_metrics,
     take as take_settings_frame,
 };
+mod inventory_buttons;
+mod mask_hud;
+mod party_finder;
+mod party_helper;
+mod public_item_data;
 mod skysoft_actionbar;
+pub use mask_hud::ping as mask_server_ping;
+pub use mask_hud::take_alert as take_mask_alert;
 mod skysoft_hud;
 mod skysoft_hud_draw;
 mod skysoft_layout;
@@ -452,6 +459,10 @@ struct Config {
     skysoft_pet: bool,
     skysoft_layout: serde_json::Value,
     stop_heart_bobbing: bool,
+    masks: mask_hud::Settings,
+    inventory_buttons: bool,
+    party_finder: party_finder::Settings,
+    party_helper: party_helper::Settings,
     leap_scale: f32,
     item_protection: bool,
     slot_bindings: bool,
@@ -503,6 +514,10 @@ impl Default for Config {
             skysoft_pet: false,
             skysoft_layout: serde_json::Value::Null,
             stop_heart_bobbing: true,
+            masks: mask_hud::Settings::default(),
+            inventory_buttons: true,
+            party_finder: party_finder::Settings::default(),
+            party_helper: party_helper::Settings::default(),
             leap_scale: 1.0,
             item_protection: true,
             slot_bindings: true,
@@ -1310,6 +1325,12 @@ fn config_from_value(value: &serde_json::Value) -> Config {
     let mut config = Config::default();
     config.skysoft_pet = value["skysoft_pet"]["enabled"].as_bool().unwrap_or(false);
     config.skysoft_layout = value["skysoft_layout"].clone();
+    config.masks = mask_hud::Settings::load(&value["mask_hud"]);
+    config.inventory_buttons = value["inventory_buttons"]["enabled"]
+        .as_bool()
+        .unwrap_or(true);
+    config.party_finder = party_finder::Settings::load(&value["party_finder"]);
+    config.party_helper = party_helper::Settings::load(&value["party_helper"]);
     config.stop_heart_bobbing = value["skysoft_hearts"]["stop_bobbing"]
         .as_bool()
         .unwrap_or(true);
@@ -8396,6 +8417,27 @@ impl Hooks for State {
             }
             return Flow::Cancel;
         }
+        if self.in_skyblock.load(Ordering::Relaxed) {
+            let config = self.config.get_or_init(|| load_config(host));
+            let browser = self.item_browser.lock().unwrap();
+            let reserved = browser
+                .layout
+                .map(|l| [l.panel[0], 0.0, l.panel[2], l.search[1] + 24.0]);
+            let allowed = !browser.viewer();
+            drop(browser);
+            if allowed
+                && inventory_buttons::click(
+                    host,
+                    event.screen,
+                    event.button,
+                    true,
+                    reserved,
+                    config.inventory_buttons,
+                )
+            {
+                return Flow::Cancel;
+            }
+        }
         if self.terminal_active(host) {
             // Let the writable container input hook handle this same press,
             // without a one-tick delay or falling through to vanilla clicks.
@@ -8509,7 +8551,7 @@ impl Hooks for State {
             return Flow::Cancel;
         }
         if event.screen.id == "mod" && host.mod_screen() == Some(MOD_ID) {
-            self.settings.lock().unwrap().char_typed(event.c);
+            self.settings.lock().unwrap().char_typed(host, event.c);
             return Flow::Cancel;
         }
         if self.in_skyblock.load(Ordering::Relaxed)
@@ -8530,6 +8572,27 @@ impl Hooks for State {
         if event.screen.id == "mod" && host.mod_screen() == Some(MOD_ID) {
             self.settings.lock().unwrap().mouse_released(host);
             return Flow::Cancel;
+        }
+        if self.in_skyblock.load(Ordering::Relaxed) {
+            let config = self.config.get_or_init(|| load_config(host));
+            let browser = self.item_browser.lock().unwrap();
+            let reserved = browser
+                .layout
+                .map(|l| [l.panel[0], 0.0, l.panel[2], l.search[1] + 24.0]);
+            let allowed = !browser.viewer();
+            drop(browser);
+            if allowed
+                && inventory_buttons::click(
+                    host,
+                    event.screen,
+                    event.button,
+                    false,
+                    reserved,
+                    config.inventory_buttons,
+                )
+            {
+                return Flow::Cancel;
+            }
         }
         if self.terminal_active(host) {
             return Flow::Continue;
@@ -8655,6 +8718,24 @@ impl Hooks for State {
                 .render(host, event.draw, event.screen.mouse);
             return;
         }
+        if self.in_skyblock.load(Ordering::Relaxed) {
+            let config = self.config.get_or_init(|| load_config(host));
+            let browser = self.item_browser.lock().unwrap();
+            let reserved = browser
+                .layout
+                .map(|l| [l.panel[0], 0.0, l.panel[2], l.search[1] + 24.0]);
+            let allowed = !browser.viewer();
+            drop(browser);
+            if allowed {
+                inventory_buttons::render(
+                    host,
+                    event.draw,
+                    event.screen,
+                    reserved,
+                    config.inventory_buttons,
+                );
+            }
+        }
         if self.terminal_active(host) {
             return;
         }
@@ -8742,6 +8823,10 @@ impl Hooks for State {
             return;
         }
         skysoft_hud::render(host, event.draw);
+        {
+            let config = self.config.get_or_init(|| load_config(host));
+            mask_hud::render(host, event.draw, &config.masks);
+        }
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;
         // Keep a small, unambiguous load indicator outside dungeons too: a
         // silent failure to receive client hooks must not look like a puzzle
@@ -8912,7 +8997,7 @@ impl Hooks for State {
                 shadow: true,
             });
         }
-        if config.dungeon_hud.timers {
+        if config.dungeon_hud.timers && !config.masks.enabled {
             let mut y = if config.dungeon_hud.phase { 70 } else { 58 };
             for (name, started, duration) in &hud.timers {
                 let left = duration.saturating_sub(started.elapsed()).as_secs_f32();
@@ -8939,6 +9024,16 @@ impl Hooks for State {
             skysoft_hud::pet_chat(&event.message);
         }
         let line = clean_zone_text(&event.message.plain());
+        if event.system && !event.overlay {
+            mask_hud::chat(host, &line);
+            if self.in_skyblock.load(Ordering::Relaxed) {
+                let config = self.config.get_or_init(|| load_config(host));
+                let local = client_local_name(host).unwrap_or_default();
+                party_finder::chat(host, &line, &config.party_finder, &local);
+                let dungeon = self.zone.lock().unwrap().in_catacombs;
+                party_helper::chat(&line, dungeon, &config.party_helper);
+            }
+        }
         if event.overlay {
             skysoft_hud::actionbar(&line);
         }
@@ -9214,6 +9309,7 @@ impl Hooks for State {
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        inventory_buttons::tick(host);
         chat_copy::feedback(host);
         {
             let level = host.local_player().and_then(|p| p.level(host));
@@ -9340,6 +9436,19 @@ impl Hooks for State {
             .unwrap()
             .tick(host, skyblock, &config.economy);
         skysoft_layout::configure(&config.skysoft_layout);
+        {
+            let dungeon = self.zone.lock().unwrap().in_catacombs;
+            let boss = self.dungeon_splits.lock().unwrap().in_boss();
+            let level = host.local_player().and_then(|p| p.level(host));
+            mask_hud::scope(level.filter(|_| skyblock), dungeon, boss, &config.masks);
+            party_finder::scope(level.filter(|_| skyblock && config.party_finder.enabled));
+            party_helper::scope(
+                level.filter(|_| skyblock),
+                client_local_name(host).unwrap_or_default(),
+            );
+        }
+        party_finder::tick(host, &config.party_finder);
+        party_helper::tick(host, &config.party_helper);
         skysoft_hud::set_stop_heart_bobbing(config.stop_heart_bobbing && skyblock);
         skysoft_hud::tick(host, skyblock, config.skysoft_pet);
         if skyblock && config.economy.enabled {
