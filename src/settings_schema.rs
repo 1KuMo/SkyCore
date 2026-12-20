@@ -233,6 +233,7 @@ pub fn panels() -> Vec<Panel> {
         Panel {
             label: "Visuals",
             groups: vec![
+                group("Lava to Water", Some("/visuals/lava_to_water"), vec![]),
                 group(
                     "Render Filters",
                     None,

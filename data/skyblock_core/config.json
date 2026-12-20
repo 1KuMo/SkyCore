@@ -1,4 +1,7 @@
 {
+  "visuals": {
+    "lava_to_water": false
+  },
   "zoom": {"enabled": true, "factor": 4.0},
   "performance": {
     "uncapped_menus": true

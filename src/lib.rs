@@ -58,6 +58,7 @@ pub use economy::is_market_cache_file;
 mod inventory;
 mod item_browser;
 pub mod item_crash_cache;
+pub mod lava_to_water;
 mod leap;
 mod leap_slots;
 mod leap_ui;
@@ -1316,6 +1317,7 @@ fn load_config(host: &dyn ClientHost) -> Config {
 }
 
 fn config_from_value(value: &serde_json::Value) -> Config {
+    lava_to_water::configure(value["visuals"]["lava_to_water"].as_bool().unwrap_or(false));
     zoom::configure(
         value["zoom"]["enabled"].as_bool().unwrap_or(true),
         value["zoom"]["factor"].as_f64().unwrap_or(4.0) as f32,

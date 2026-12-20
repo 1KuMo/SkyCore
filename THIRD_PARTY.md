@@ -62,6 +62,11 @@ third-party dataset merely because the JSON is committed here.
 
 ## External services and game materials
 
+Lava to Water selects water sprites already loaded by Horizon from the user's
+active resource packs (including Defrosted, if installed). No Defrosted or
+Minecraft images, pack archives, or private migration manifests are copied or
+redistributed. The native mixins target the pinned Horizon renderer contracts.
+
 The masks/Party Finder adaptations additionally reference Odin Fabric 0.3.6;
 see [the BSD license and notice](licenses/odin/NOTICE.md). The selected Noamm
 1.3.7-legit Party Helper/Auto Requeue adaptations retain their CC0 provenance

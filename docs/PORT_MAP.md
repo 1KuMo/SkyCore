@@ -1,5 +1,23 @@
 # Port map
 
+## Lava to Water and F8 branding — pending native validation
+
+F8 → Visuals → **Lava to Water** is off by default. Nearby lava surfaces use
+the active pack's animated water sprites, biome tint and translucent layer.
+Defrosted water is used when that pack is active; no extra pack is required.
+World fluid state, damage, collision, flow and emitted world light stay lava.
+The switch rebuilds loaded sections using the renderer-only F3+A invalidation.
+Lava immersion effects and distant LOD terrain are unchanged; conversion is
+disabled with shader packs.
+
+The reported `E_UNSUPPORTED_MACRO` in `present_chunks` is addressed by wrapping
+its call in `update_world`, rather than instrumenting its `uploads` parameter.
+Both mixins pass isolated `horizon-mixins apply` on a control copy of the FNR
+wrapper using the pinned `update_world` body. Two isolated Rust policy tests
+pass. No successful full native rebuild or in-game/Windows validation is
+claimed. F8 now says **SkyCore user**, without removing Stella credits.
+No resource-pack textures or private migration manifests are bundled.
+
 ## Duplicate-role Leap and manual zoom — pending native validation
 
 Leap keeps remembered teammate names in fixed role positions and uses unplayed

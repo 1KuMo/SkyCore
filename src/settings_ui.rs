@@ -893,7 +893,7 @@ impl Screen {
         let head = Rect(w / 2.0 - 100.0, 20.0, 200.0, 60.0);
         paint.rect(head, 30.0, CRUST);
         paint.text(name, head.0 + 80.0, 30.0, 20.0, TEXT);
-        paint.text("Stella User", head.0 + 80.0, 54.0, 16.0, SUBTEXT);
+        paint.text("SkyCore user", head.0 + 80.0, 54.0, 16.0, SUBTEXT);
         paint.border(head, 30.0, true);
         // The real local head is submitted through the native bridge.
         paint.image(
