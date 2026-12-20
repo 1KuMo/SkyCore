@@ -59,9 +59,11 @@ mod inventory;
 mod item_browser;
 pub mod item_crash_cache;
 mod leap;
+mod leap_slots;
 mod leap_ui;
 mod map_style;
 mod menu_fps;
+mod zoom;
 pub use devices::{observe_active_device_name, take_device_completion_title};
 pub use menu_fps::override_limit as menu_fps_override;
 pub use terminals::claim_manual_terminal_clone;
@@ -1196,10 +1198,7 @@ impl State {
 
     fn leap_intent(&self, host: &dyn ClientHost, index: usize) -> Option<leap_ui::Intent> {
         let menu = host.screen_menu()?;
-        let party = self.leap_party.lock().unwrap();
-        let targets = party.targets(host, menu);
-        let slot = leap::clickable_slot(&targets, party.own, index)?;
-        leap_ui::Intent::new(host, targets.iter().find(|target| target.slot == slot)?)
+        self.leap_view.lock().unwrap().as_ref()?.key(menu, index)
     }
 
     fn leap_click(&self, host: &mut dyn ClientHost, intent: &leap_ui::Intent) {
@@ -1317,6 +1316,10 @@ fn load_config(host: &dyn ClientHost) -> Config {
 }
 
 fn config_from_value(value: &serde_json::Value) -> Config {
+    zoom::configure(
+        value["zoom"]["enabled"].as_bool().unwrap_or(true),
+        value["zoom"]["factor"].as_f64().unwrap_or(4.0) as f32,
+    );
     menu_fps::configure(
         value["performance"]["uncapped_menus"]
             .as_bool()
@@ -8178,7 +8181,22 @@ impl Hooks for State {
         Flow::Continue
     }
 
+    fn zoom(&self, host: &dyn ClientHost, _: &mut mod_api::ZoomEvent) -> Option<mod_api::Zoom> {
+        self.config.get_or_init(|| load_config(host));
+        let (key, _) = host.mod_key(MOD_ID, "zoom")?;
+        let factor = zoom::factor(host.is_key_down(&key))?;
+        Some(mod_api::Zoom {
+            factor,
+            smooth: true,
+            turn: 1.0 / factor,
+        })
+    }
+
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+        registrar.register_key_mapping(
+            mod_api::KeyRegistration::new("zoom", "key.keyboard.left.control")
+                .label("key.skyblock_core.zoom"),
+        );
         registrar.register_key_mapping(
             mod_api::KeyRegistration::new("class_ability", "key.keyboard.v")
                 .label("key.skyblock_core.class_ability"),
@@ -8261,6 +8279,7 @@ impl Hooks for State {
             scale,
             show_map,
             party.own,
+            &party.assigned_names(),
             &targets,
             &context,
             image.as_ref(),

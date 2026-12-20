@@ -102,6 +102,11 @@ pub fn panels() -> Vec<Panel> {
             label: "HUD & Layout",
             groups: vec![
                 group(
+                    "Zoom",
+                    Some("/zoom/enabled"),
+                    vec![slider("Factor", "/zoom/factor", 1.5, 10.0, 0.5)],
+                ),
+                group(
                     "Uncapped Menus",
                     Some("/performance/uncapped_menus"),
                     vec![],

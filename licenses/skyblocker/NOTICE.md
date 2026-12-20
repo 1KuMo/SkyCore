@@ -19,8 +19,9 @@ The native renderer uses those slices, 130×50 scaled buttons, an unscaled
 Faces use loaded skin textures only; no skin images are bundled.
 
 Native changes preserve the requested fixed class positions and reject
-dead/offline/ambiguous targets. Map hit tests use the reference four-pixel
-radius; a click is bound to the displayed name, server slot, menu and world,
+dead/offline/ambiguous targets. At the user's request, map hit tests use an
+eight-pixel radius instead of the reference's four-pixel radius; a click is
+bound to the displayed name, server slot, menu and world,
 then revalidated before sending one manual menu click. No party announcement.
 An incomplete roster without a calibrated entity position is not guessed.
 Pixel-level native graphical comparison remains pending.
@@ -60,3 +61,10 @@ reference in `devices.rs`, not a Skyblocker interaction implementation.
 
 No reference JAR, decompiled source, Minecraft source or textures are bundled.
 Compilation and native graphical validation for these changes remain deferred.
+
+## Additional usability changes
+
+The fixed-role Spirit Leap adaptation now assigns extra same-class teammates
+to unused role positions using the remembered roster. It enlarges Leap-map
+faces/hit areas and binds keyboard selection to the rendered target intent.
+These requested departures do not claim pixel parity with Skyblocker.

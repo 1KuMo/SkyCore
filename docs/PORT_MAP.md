@@ -1,5 +1,16 @@
 # Port map
 
+## Duplicate-role Leap and manual zoom — pending native validation
+
+Leap keeps remembered teammate names in fixed role positions and uses unplayed
+class positions for duplicates, including during boss fights. Death/disconnect
+does not shift the remaining players; keys and mouse share rendered name-bound
+intents. Leap-map heads are doubled in base size. See [LEAP_OVERLAY.md](LEAP_OVERLAY.md).
+
+Hold Left Ctrl for a rebindable 4× zoom, configurable in F8 → HUD & Layout.
+See [ZOOM.md](ZOOM.md). Five isolated assignment/zoom policy tests pass;
+native integration remains unvalidated.
+
 ## Dungeon-only player outlines — pending native validation
 
 Player outlines are cleared outside dungeons. Inside, only observed live

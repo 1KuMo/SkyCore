@@ -121,6 +121,7 @@ Common default controls:
 | --- | --- |
 | Waypoints | `U` toggles visibility |
 | Settings | `F8` opens categories; `Shift` + mouse wheel scrolls categories horizontally |
+| Zoom | Hold Left Ctrl; factor and enable switch in F8 → HUD & Layout → Zoom |
 | HUD placement | Open an element's **Move / Resize**, drag to move, wheel to resize, `S` to toggle snapping |
 | Item List | `Tab` focuses search; right-click clears it |
 | Item details | Click an item or press `I` while hovering |

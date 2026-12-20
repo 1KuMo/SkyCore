@@ -5,6 +5,9 @@ use mod_api::{
     GuiDraw,
     client::hud_layout::{Blend, PoseOp},
 };
+const MAP_HEAD_SCALE: f32 = 2.0;
+const MAP_HEAD_HOVER_SCALE: f32 = 3.0;
+const MAP_HEAD_RADIUS: f32 = 8.0;
 
 #[derive(Clone)]
 pub(super) struct Intent {
@@ -55,8 +58,16 @@ pub(super) struct View {
     menu: mod_api::MenuRef,
     at: Instant,
     hits: Vec<(Area, Intent)>,
+    keys: [Option<Intent>; 4],
 }
 impl View {
+    pub fn key(&self, menu: mod_api::MenuRef, index: usize) -> Option<Intent> {
+        if menu != self.menu || self.at.elapsed() > Duration::from_millis(250) {
+            return None;
+        }
+        self.keys.get(index)?.clone()
+    }
+
     pub fn click(&self, menu: mod_api::MenuRef, mouse: [f32; 2]) -> Option<Intent> {
         if menu != self.menu || self.at.elapsed() > Duration::from_millis(250) {
             return None;
@@ -195,6 +206,7 @@ pub(super) fn render(
     scale: f32,
     show_map: bool,
     own: Option<leap::Role>,
+    assigned_names: &[Option<String>; 4],
     targets: &[leap::Target],
     context: &map_style::MapHudContext,
     image: Option<&DungeonMapImage>,
@@ -202,12 +214,13 @@ pub(super) fn render(
     let layout = layout(size, scale, show_map);
     let mut paints = Vec::new();
     let mut hits = Vec::new();
+    let mut keys = std::array::from_fn(|_| None);
     let button_hover = layout
         .buttons
         .iter()
         .enumerate()
         .find(|(_, r)| leap::hit(**r, mouse))
-        .and_then(|(i, _)| leap::target_for(targets, *leap::slots(own).get(i)?))
+        .and_then(|(i, _)| leap::target_named(targets, assigned_names.get(i)?.as_deref()?))
         .map(|t| t.name.as_str());
     let mut map_hover = None;
     if let Some([x, y, w, h]) = layout.map {
@@ -235,7 +248,7 @@ pub(super) fn render(
                     head.skin.is_some()
                         && (head.at[0] - local_mouse[0]).powi(2)
                             + (head.at[1] - local_mouse[1]).powi(2)
-                            < 16.
+                            < MAP_HEAD_RADIUS * MAP_HEAD_RADIUS
                 })
                 .collect::<Vec<_>>();
             if hovered.len() == 1 {
@@ -252,7 +265,18 @@ pub(super) fn render(
                 paints.push(GuiDraw::Push(vec![
                     PoseOp::Translate(head.at[0], head.at[1]),
                     PoseOp::Rotate((head.yaw + 180.).to_radians()),
-                    PoseOp::Scale(if large { 2. } else { 1. }, if large { 2. } else { 1. }),
+                    PoseOp::Scale(
+                        if large {
+                            MAP_HEAD_HOVER_SCALE
+                        } else {
+                            MAP_HEAD_SCALE
+                        },
+                        if large {
+                            MAP_HEAD_HOVER_SCALE
+                        } else {
+                            MAP_HEAD_SCALE
+                        },
+                    ),
                 ]));
                 face(&mut paints, skin, -4, -4, 8);
                 border(&mut paints, -5, -5, 10, 10, head.color);
@@ -266,7 +290,10 @@ pub(super) fn render(
                     && let Some(intent) = Intent::new(host, matches[0])
                 {
                     hits.push((
-                        Area::Head([x + head.at[0] * scale, y + head.at[1] * scale], 4. * scale),
+                        Area::Head(
+                            [x + head.at[0] * scale, y + head.at[1] * scale],
+                            MAP_HEAD_RADIUS * scale,
+                        ),
                         intent,
                     ));
                 }
@@ -295,7 +322,10 @@ pub(super) fn render(
     }
     for (i, role) in leap::slots(own).into_iter().enumerate().take(4) {
         let [x, y, w, h] = layout.buttons[i];
-        let target = leap::target_for(targets, role);
+        let target = assigned_names[i]
+            .as_deref()
+            .and_then(|name| leap::target_named(targets, name));
+        let displayed_role = target.map_or(role, |target| target.role);
         let highlight = leap::hit(layout.buttons[i], mouse)
             || target.is_some_and(|t| {
                 map_hover
@@ -306,10 +336,10 @@ pub(super) fn render(
         let half_font = (9. * scale) as i32 / 2;
         text(
             &mut paints,
-            role.name(),
+            displayed_role.name(),
             [x + (w as i32 / 2) as f32, y + half_font as f32],
             scale,
-            role.color(),
+            displayed_role.color(),
             true,
             host,
         );
@@ -358,8 +388,21 @@ pub(super) fn render(
                 );
             }
             if let Some(intent) = Intent::new(host, target) {
+                keys[i] = Some(intent.clone());
                 hits.push((Area::Button(layout.buttons[i]), intent));
             }
+        } else if let Some(name) = &assigned_names[i] {
+            // A dead/disconnected/missing head keeps its reserved name and
+            // never frees this button for a different teammate.
+            text(
+                &mut paints,
+                name,
+                [x + w / 2., y + h / 2.],
+                scale,
+                0xff808080,
+                true,
+                host,
+            );
         }
     }
     let _ = draw.gui_paint(&paints);
@@ -367,6 +410,7 @@ pub(super) fn render(
         menu,
         at: Instant::now(),
         hits,
+        keys,
     }
 }
 #[cfg(test)]
@@ -412,10 +456,10 @@ mod tests {
         );
     }
     #[test]
-    fn head_hit_uses_the_original_four_pixel_circle_not_enlarged_hover_art() {
-        let area = Area::Head([100., 100.], 4.8);
-        assert!(area.hit([104., 100.]));
-        assert!(!area.hit([104., 104.]));
-        assert!(!area.hit([105., 100.]));
+    fn enlarged_head_hit_matches_base_size_not_enlarged_hover_art() {
+        let area = Area::Head([100., 100.], MAP_HEAD_RADIUS * 1.2);
+        assert!(area.hit([109., 100.]));
+        assert!(!area.hit([107., 107.]));
+        assert!(!area.hit([110., 100.]));
     }
 }

@@ -94,11 +94,28 @@ struct Member {
 #[derive(Default)]
 pub struct Party {
     members: HashMap<String, Member>,
+    local: String,
     pub own: Option<Role>,
     pub own_alive: bool,
 }
 
 impl Party {
+    pub fn assigned_names(&self) -> [Option<String>; 4] {
+        let Some(own) = self.own.filter(|_| !self.local.is_empty()) else {
+            return std::array::from_fn(|_| None);
+        };
+        let index = |role| Role::ORDER.iter().position(|r| *r == role).unwrap();
+        let positions = slots(Some(own));
+        let roles = std::array::from_fn(|i| index(positions[i]));
+        let roster = self
+            .members
+            .iter()
+            .filter(|(name, _)| !name.eq_ignore_ascii_case(&self.local))
+            .filter_map(|(name, member)| Some((name.clone(), index(member.role?))))
+            .collect::<Vec<_>>();
+        crate::leap_slots::assign(roles, &roster)
+    }
+
     /// Only a live, currently observed dungeon teammate can receive an outline.
     /// This deliberately does not infer a class from the entity's name.
     pub fn outline_role(&self, name: &str) -> Option<Role> {
@@ -110,6 +127,7 @@ impl Party {
 
     pub fn observe(&mut self, host: &dyn ClientHost) {
         let local = crate::client_local_name(host).unwrap_or_default();
+        self.local = local.clone();
         self.own_alive = false;
         for member in self.members.values_mut() {
             member.online = false;
@@ -217,23 +235,10 @@ pub struct Target {
     pub slot: usize,
 }
 
-/// Never pick an arbitrary player when two teammates have the same class.
-pub fn target_for(targets: &[Target], role: Role) -> Option<&Target> {
-    let mut matching = targets.iter().filter(|t| t.role == role);
+pub fn target_named<'a>(targets: &'a [Target], name: &str) -> Option<&'a Target> {
+    let mut matching = targets.iter().filter(|t| t.name.eq_ignore_ascii_case(name));
     let target = matching.next()?;
-    if matching.next().is_some() {
-        None
-    } else {
-        Some(target)
-    }
-}
-
-pub fn clickable_slot(targets: &[Target], own: Option<Role>, index: usize) -> Option<usize> {
-    let own = own?;
-    let roles = slots(Some(own));
-    target_for(targets, *roles.get(index)?)
-        .filter(|t| t.status.is_none())
-        .map(|t| t.slot)
+    matching.next().is_none().then_some(target)
 }
 
 pub fn hit([x, y, w, h]: [f32; 4], [mx, my]: [f32; 2]) -> bool {
@@ -275,25 +280,6 @@ mod tests {
             slots(Some(Role::Mage)),
             vec![Role::Archer, Role::Berserker, Role::Healer, Role::Tank]
         );
-        let targets = vec![Target {
-            name: "healer".into(),
-            role: Role::Healer,
-            status: Some("dead"),
-            slot: 12,
-        }];
-        assert!(target_for(&targets, slots(Some(Role::Archer))[0]).is_none());
-        assert_eq!(
-            target_for(&targets, slots(Some(Role::Archer))[1])
-                .unwrap()
-                .status,
-            Some("dead")
-        );
-        assert_eq!(
-            target_for(&targets, slots(Some(Role::Mage))[2])
-                .unwrap()
-                .slot,
-            12
-        );
     }
     #[test]
     fn parses_ranked_party_entries_and_ghost_entries_only() {
@@ -320,26 +306,46 @@ mod tests {
                 slot: 2,
             },
         ];
-        assert!(target_for(&targets, Role::Mage).is_none());
+        assert_eq!(target_named(&targets, "a").unwrap().slot, 1);
+        assert_eq!(target_named(&targets, "b").unwrap().slot, 2);
+        assert!(target_named(&targets, "missing").is_none());
     }
 
     #[test]
-    fn manual_shortcuts_never_click_dead_offline_missing_or_unknown_targets() {
-        let mut targets = vec![Target {
-            name: "healer".into(),
-            role: Role::Healer,
-            status: Some("dead"),
-            slot: 12,
-        }];
-        assert_eq!(clickable_slot(&targets, Some(Role::Archer), 1), None);
-        targets[0].status = Some("offline");
-        assert_eq!(clickable_slot(&targets, Some(Role::Mage), 2), None);
-        targets[0].status = None;
-        assert_eq!(clickable_slot(&targets, Some(Role::Archer), 1), Some(12));
-        assert_eq!(clickable_slot(&targets, Some(Role::Mage), 2), Some(12));
-        assert_eq!(clickable_slot(&targets, Some(Role::Mage), 1), None);
-        assert_eq!(clickable_slot(&targets, Some(Role::Mage), 4), None);
-        assert_eq!(clickable_slot(&targets, None, 2), None);
+    fn deaths_and_disconnects_keep_duplicate_class_assignments_reserved() {
+        let mut party = Party::default();
+        party.local = "Local".into();
+        party.own = Some(Role::Archer);
+        for (name, role) in [
+            ("First", Role::Mage),
+            ("Second", Role::Mage),
+            ("Bers", Role::Berserker),
+            ("Tank", Role::Tank),
+        ] {
+            party.members.insert(
+                name.into(),
+                Member {
+                    role: Some(role),
+                    alive: true,
+                    online: true,
+                    ghost: None,
+                },
+            );
+        }
+        let before = party.assigned_names();
+        assert_eq!(
+            before,
+            [
+                Some("Bers".into()),
+                Some("Second".into()),
+                Some("First".into()),
+                Some("Tank".into()),
+            ]
+        );
+        party.ghost("☠ First became a ghost.", "Local");
+        party.members.get_mut("Second").unwrap().online = false;
+        assert_eq!(party.assigned_names(), before);
+        assert!(target_named(&[], "First").is_none());
     }
 
     #[test]
