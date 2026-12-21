@@ -12,7 +12,7 @@ from import_resourcepacks import migrate
 
 class MigrationTest(unittest.TestCase):
     def test_import_preserves_originals_options_and_animation_and_is_idempotent(self):
-        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as root:
+        with tempfile.TemporaryDirectory() as root:
             root = Path(root)
             source, dest, vanilla = [root / n for n in ("java", "rust", "vanilla")]
             (source / "resourcepacks").mkdir(parents=True)

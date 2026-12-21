@@ -1,5 +1,6 @@
 // Development-only oracle. Run with the installed Skyblocker + fastutil JARs:
 // java -cp "<skyblocker.jar>:<fastutil.jar>" tools/TicTacToeOracle.java tools/skyblocker_ttt_oracle.txt
+// On Windows, separate the two classpath entries with ';' instead of ':'.
 // Invokes the real installed class, not the decompiled/reimplemented solver.
 import de.hysky.skyblocker.utils.tictactoe.TicTacToeUtils;
 import java.lang.reflect.Method;

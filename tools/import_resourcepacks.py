@@ -35,7 +35,7 @@ def copy_pack(source, destination):
 
 def option(path, key, default):
     if path.exists():
-        for line in path.read_text().splitlines():
+        for line in path.read_text(encoding="utf-8").splitlines():
             if line.startswith(key + ":"):
                 return json.loads(line.split(":", 1)[1])
     return default
@@ -139,9 +139,13 @@ def migrate(source, destination, vanilla):
         ],
     }
     report = destination / "skyblock-core-pack-import.json"
-    if report.exists() and json.loads(report.read_text()) != manifest:
+    if report.exists() and json.loads(report.read_text(encoding="utf-8")) != manifest:
         raise FileExistsError(report)
-    report.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+    report.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     return manifest
 
 

@@ -1,3 +1,17 @@
-* text=auto eol=lf
-# Preserve the owner's exact ASCII signature, including trailing spaces.
 README.md whitespace=-blank-at-eol
+*.rs text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.json text eol=lf
+*.tsv text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.java text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+*.png binary
+*.jpg binary
+*.jar binary
+*.zip binary
+*.dll binary
+*.so binary

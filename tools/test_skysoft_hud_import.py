@@ -21,7 +21,7 @@ class SkysoftImportTests(unittest.TestCase):
         self.assertEqual(module.enabled_features(source), ["parent", "parent.child"])
 
     def test_preserves_hud_settings_without_enabling_the_unfinished_port(self):
-        with tempfile.TemporaryDirectory(prefix="skysoft-import.", dir="/tmp/opencode") as tmp:
+        with tempfile.TemporaryDirectory(prefix="skysoft-import.") as tmp:
             root = Path(tmp)
             source = root / "source.json"
             out = root / "port.json"

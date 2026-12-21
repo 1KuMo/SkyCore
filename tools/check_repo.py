@@ -28,6 +28,26 @@ LICENSED_PNG = {
     "assets/skyblock_core/textures/gui/stella_caret_right.png": "2a1acabfbc8d16242115f2e614f0c8623a7eba548511884670ab7769056fd641",
     "assets/skyblock_core/textures/gui/stella_edit_locations.png": "1a9276c673b6f155d47d0101d32d59ee95dec20442cba7fbef278f2d39e53333",
     "assets/skyblock_core/textures/gui/stella_font.png": "1eb7c6bff7df27bb07fb156f09b0f8917c4b483c856e394c51c527fddb5c7491",
+
+    # Unmodified Enhanced Storage 2.0.0 sprites (GPL-3.0-only, see licenses/enhanced_storage/).
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/dark/page/page_card_active_dark.png": "056c5930b5e3e7b0984d96ebe20e0460aed4977e7718e6e09eabc727c9138c32",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/dark/page/page_card_hover_dark.png": "2ddc319d7a08dd302ec86da66b72e8a19a1e3f5260140aa427f0f772042cb2b8",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/dark/page/page_card_idle_dark.png": "642dedc05aa1de8a8c9b8ddf925d173ea744e883e3912501d982996fdaa76d61",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/dark/page/storage_slot_dark.png": "13559f9bc15241aad532474150399eca73ed2c9393a560b17e7be6cb2dfa4967",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/dark/panel/main_panel_dark.png": "348fe5091f32e33e300bc4899335c51ba8c94231cac778c2eccb2f722fc04808",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/dark/panel/storage_inventory_dark.png": "a84e25951412969c1728a818454ad77a92a109dd17f3c20b8cc92a97ed3abbed",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/light/page/page_card_active.png": "22a57bb614c7162bd909cbb4c7acf1c9ac8312043fe2dda4fbc11c33fb0e5e9c",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/light/page/page_card_hover.png": "4c679b369ed3eacf06f1d78de3b855287ebde54d37ec7b1c04c090a44b3b65c8",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/light/page/page_card_idle.png": "3e086e1b365bb51d3bd64b884ef3fc0646ed229c9f44d22f18f2dc35210457b7",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/light/page/storage_slot.png": "f657453525d95c6f5c67fdaedb8feb5ed339c6716712ad2cfc9ce33070785beb",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/light/panel/main_panel.png": "6e12490ffbc9963310031c3c6290322a2865b00505a270c83ae16fb100d220f2",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/light/panel/storage_inventory.png": "2dfb7ef1c7d83eddc7c9bc5994ac1672513c1dfb6817cdb4042e5fb090c8e992",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/transparent/page/page_card_active_trans.png": "6e0c55e10c559b564df511b38a6305e95e0bf108470beb5dbd61c3e3953f23ab",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/transparent/page/page_card_hover_trans.png": "8623490c9960d4cf55d6a4efe7f1517acab5f51a6ec44651c075d566c7054663",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/transparent/page/page_card_idle_trans.png": "5929ad0c51b3bce4f40767386242906a7695f68be8a1713d1df119329da97de0",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/transparent/page/storage_slot_trans.png": "3fa0f07f3ffb6bacee6143ccaca05c4f7f70be033c6354c7334cc6844f131868",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/transparent/panel/main_panel_trans.png": "0e4100a41e39f5dab139fa3b4e86e2ee3e0e105df405a596ff8ae69a5f80fa70",
+    "assets/skyblock_core/textures/gui/sprites/storage_overlay/transparent/panel/storage_inventory_trans.png": "6dcfb8e4f4306f5305f4c9b7dc8025dcafce7119ab61368d7d36eab88019fd04",
 }
 
 

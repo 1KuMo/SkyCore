@@ -18,6 +18,7 @@ work or grant rights to Minecraft, Hypixel, or downloaded game assets.
 | [Stella](https://github.com/Eclipse-5214/stella) | Route/waypoint references and 1.0.7 F8 UI adaptation | LGPL-3.0-or-later; see [licenses/stella/NOTICE.md](licenses/stella/NOTICE.md). |
 | [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni) | 9.8.0 enchantment tiers/chroma curve and used-Kismet marker | MPL-2.0 for identified Rust adaptations; the separate public enchant-threshold dataset is MIT. See [licenses/skyhanni/NOTICE.md](licenses/skyhanni/NOTICE.md). |
 | [networth-calculator](https://github.com/AzureAaron/networth-calculator) | Item valuation concepts and application-value data | Apache-2.0; see the upstream [license](https://github.com/AzureAaron/networth-calculator/blob/master/LICENSE). |
+| [Enhanced Storage](https://github.com/kdgaming0/Enhanced-Storage) | Unmodified 2.0.0 storage-overlay GUI sprites under `assets/skyblock_core/textures/gui/sprites/storage_overlay/` | GPL-3.0-only; see [licenses/enhanced_storage/README.md](licenses/enhanced_storage/README.md) and the bundled license text. |
 
 These are references and adaptations, not copied JARs. Any substantially
 derived or separately distributed component must continue to carry the

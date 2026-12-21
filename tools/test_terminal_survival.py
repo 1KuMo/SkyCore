@@ -6,6 +6,7 @@ The supplied world is copied, never opened in place.
 """
 import argparse, asyncio, ctypes, json, math, os, pathlib, select, shutil
 import re, signal, struct, subprocess, tempfile, threading, zlib
+import sys
 
 p=argparse.ArgumentParser()
 p.add_argument('--build',required=True,type=pathlib.Path)
@@ -33,7 +34,9 @@ p.add_argument('--chat-tabs', action='store_true',help='Exercise channel tabs an
 p.add_argument('--tab-position', choices=['ABOVE','UNDER','RIGHT'],default='ABOVE',
     help='Disposable tab position for the chat-tabs test')
 a=p.parse_args()
-root=pathlib.Path(tempfile.mkdtemp(prefix='terminal-survival.',dir='/tmp/opencode'))
+if sys.platform != 'linux':
+    p.exit(77, 'Skipped: terminal survival requires Linux (sway, Wayland and inotify).\n')
+root=pathlib.Path(tempfile.mkdtemp(prefix='terminal-survival.'))
 print(root,flush=True)
 env=dict(os.environ,HORIZON_LAUNCHER_NO_SELF_UPDATE='1',HORIZON_NO_AUDIO='1',
     WLR_BACKENDS='headless',WLR_RENDERER='pixman',WLR_LIBINPUT_NO_DEVICES='1')
