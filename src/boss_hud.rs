@@ -1,4 +1,4 @@
-//! Passive readouts for Thorn's Spirit Bear progress and Sadan's first phase.
+//! Passive readout for Thorn's Spirit Bear progress.
 
 use mod_api::{ClientHost, DrawContext, LevelRef};
 use serde_json::Value;
@@ -67,13 +67,18 @@ const M4_RING: [[i32; 2]; 30] = [
     [7, 34],
 ];
 const SAMPLE_INTERVAL: Duration = Duration::from_millis(200);
-const INTEREST_SECONDS: f32 = 120.0;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub(super) struct Settings {
     thorn: bool,
     include_f4: bool,
-    terracottas: bool,
+    pub terracottas: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self::load(&Value::Null)
+    }
 }
 
 impl Settings {
@@ -81,7 +86,7 @@ impl Settings {
         Self {
             thorn: value["thorn_counter"].as_bool().unwrap_or(false),
             include_f4: value["thorn_include_f4"].as_bool().unwrap_or(false),
-            terracottas: value["terracotta_timer"].as_bool().unwrap_or(false),
+            terracottas: value["terracotta_timer"].as_bool().unwrap_or(true),
         }
     }
 
@@ -109,51 +114,28 @@ fn ring_kills<'a>(
     Some(kills)
 }
 
-fn interest_seconds(title: &str, progress: f32) -> Option<u64> {
-    let (owner, label) = title.trim().split_once(['\'', '’'])?;
-    (owner.eq_ignore_ascii_case("Sadan")
-        && ["s Interest Meter", "s Interest Level", "s Interest"]
-            .iter()
-            .any(|expected| label.eq_ignore_ascii_case(expected))
-        && (0.0..=1.0).contains(&progress))
-    .then(|| (INTEREST_SECONDS * progress).round() as u64)
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Phase {
     #[default]
     Waiting,
     Thorn,
-    Terracottas(Option<Instant>),
     Ended,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Readout {
-    Spirits { killed: usize, total: usize },
-    Interest(u64),
-    Elapsed(u64),
 }
 
 #[derive(Default)]
 pub(super) struct Tracker {
     phase: Phase,
     sample_after: Option<Instant>,
-    saw_interest: bool,
-    value: Option<Readout>,
+    value: Option<(usize, usize)>,
     text: String,
 }
 
 impl Tracker {
     pub(super) fn observe(&mut self, phase: Phase) {
         match (self.phase, phase) {
-            (_, Phase::Waiting) => {
-                self.phase = Phase::Waiting;
-                self.saw_interest = false;
+            (_, Phase::Waiting | Phase::Ended) | (Phase::Waiting, Phase::Thorn) => {
+                self.phase = phase
             }
-            (_, Phase::Ended)
-            | (Phase::Waiting, Phase::Thorn | Phase::Terracottas(_))
-            | (Phase::Terracottas(None), Phase::Terracottas(Some(_))) => self.phase = phase,
             _ => return,
         }
         self.sample_after = None;
@@ -172,86 +154,31 @@ impl Tracker {
             self.observe(Phase::Waiting);
             return;
         };
-        let ring = settings.ring(floor).filter(|_| self.phase == Phase::Thorn);
-        let sadan = settings.terracottas
-            && matches!(floor, "F6" | "M6")
-            && matches!(self.phase, Phase::Waiting | Phase::Terracottas(_));
-        if ring.is_none() && !sadan {
+        let Some(ring) = settings.ring(floor).filter(|_| self.phase == Phase::Thorn) else {
             self.sample_after = None;
             self.set_value(None);
             return;
-        }
+        };
         if self.sample_after.is_some_and(|after| now < after) {
             return;
         }
         self.sample_after = Some(now + SAMPLE_INTERVAL);
-        if let Some(ring) = ring {
-            let killed = ring_kills(ring, |at| {
-                level
-                    .block(host, at)
-                    .and_then(mod_api::__private::block_key_id)
-            });
-            self.set_value(killed.map(|killed| Readout::Spirits {
-                killed,
-                total: ring.len(),
-            }));
-        } else {
-            let interest = host.client_session().client_boss_bars().and_then(|bars| {
-                bars.into_iter().find_map(|bar| {
-                    let name = crate::hud_parsing::clean_zone_text(&bar.name.plain());
-                    interest_seconds(&name, bar.progress)
-                })
-            });
-            self.update_terracottas(interest, now);
-        }
+        let killed = ring_kills(ring, |at| {
+            level
+                .block(host, at)
+                .and_then(mod_api::__private::block_key_id)
+        });
+        self.set_value(killed.map(|killed| (killed, ring.len())));
     }
 
-    fn update_terracottas(&mut self, interest: Option<u64>, now: Instant) {
-        if let Some(seconds) = interest {
-            // A named server bar is also evidence of the phase if chat was missed.
-            if self.phase == Phase::Waiting {
-                self.phase = Phase::Terracottas(None);
-            }
-            self.saw_interest = true;
-            self.set_value(Some(Readout::Interest(seconds)));
-        } else if let Phase::Terracottas(Some(start)) = self.phase
-            && !self.saw_interest
-        {
-            self.set_value(Some(Readout::Elapsed(
-                now.saturating_duration_since(start).as_secs(),
-            )));
-        } else {
-            self.set_value(None);
-        }
-    }
-
-    fn set_value(&mut self, value: Option<Readout>) {
+    fn set_value(&mut self, value: Option<(usize, usize)>) {
         if self.value == value {
             return;
         }
         self.value = value;
         self.text.clear();
-        match value {
-            Some(Readout::Spirits { killed, total }) => {
-                let _ = write!(self.text, "Spirit kills: {killed}/{total}");
-            }
-            Some(Readout::Interest(seconds)) => {
-                let _ = write!(
-                    self.text,
-                    "Terracottas: ~{}:{:02} left",
-                    seconds / 60,
-                    seconds % 60
-                );
-            }
-            Some(Readout::Elapsed(seconds)) => {
-                let _ = write!(
-                    self.text,
-                    "Terracottas: {}:{:02} elapsed",
-                    seconds / 60,
-                    seconds % 60
-                );
-            }
-            None => {}
+        if let Some((killed, total)) = value {
+            let _ = write!(self.text, "Spirit kills: {killed}/{total}");
         }
     }
 
@@ -301,30 +228,5 @@ mod tests {
         assert_eq!(ring_kills(ring, |_| Some("minecraft:coal_block")), Some(0));
         assert_eq!(ring_kills(ring, |_| None), None);
         assert_eq!(ring_kills(ring, |_| Some("minecraft:air")), None);
-    }
-
-    #[test]
-    fn terracotta_countdown_follows_server_progress_and_never_extends_a_finished_phase() {
-        assert_eq!(interest_seconds("Sadan’s Interest Meter", 0.5), Some(60));
-        assert_eq!(interest_seconds("Sadan", 0.5), None);
-        assert_eq!(interest_seconds("Sadan's Interest Meter", f32::NAN), None);
-
-        let now = Instant::now();
-        let mut tracker = Tracker::default();
-        tracker.observe(Phase::Terracottas(Some(now)));
-        tracker.observe(Phase::Terracottas(Some(now + Duration::from_secs(2))));
-        tracker.update_terracottas(None, now + Duration::from_secs(3));
-        assert_eq!(tracker.value, Some(Readout::Elapsed(3)));
-        tracker.update_terracottas(Some(73), now);
-        tracker.update_terracottas(Some(69), now);
-        assert_eq!(tracker.value, Some(Readout::Interest(69)));
-        tracker.update_terracottas(None, now);
-        assert!(tracker.text.is_empty());
-        tracker.observe(Phase::Ended);
-        tracker.observe(Phase::Terracottas(Some(now)));
-        assert_eq!(tracker.phase, Phase::Ended);
-        tracker.observe(Phase::Waiting);
-        assert_eq!(tracker.phase, Phase::Waiting);
-        assert!(!tracker.saw_interest);
     }
 }

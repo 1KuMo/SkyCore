@@ -98,11 +98,22 @@ pub fn hide_block_particles() -> bool {
     HIDE_BLOCK_PARTICLES.load(Ordering::Relaxed)
 }
 mod boss_hud;
+mod party_finder_classes;
+mod terracotta_timer;
+pub use terracotta_timer::{
+    clear_terracotta_timer, observe_terracotta_pot, observes_terracotta_timer,
+    terracotta_server_ping,
+};
 mod boss_overlays;
 mod dragons;
+pub use dragons::{
+    m7_dragon_server_ping, observe_m7_dragon_particles, observe_m7_dragon_spray,
+    reset_m7_dragon_packets,
+};
 mod dungeon_score;
 mod dungeon_splits;
 mod economy;
+mod profile_viewer;
 pub use economy::is_market_cache_file;
 mod enchant_palette;
 mod inventory;
@@ -250,6 +261,7 @@ const MOD_ID: &str = "skyblock_core";
 static ENTITY_OUTLINE_SEEN: AtomicBool = AtomicBool::new(false);
 static CORE_TICK_SEEN: AtomicBool = AtomicBool::new(false);
 static HIDE_FALLING_BLOCK_MODELS: AtomicBool = AtomicBool::new(false);
+static HIDE_LIGHTNING: AtomicBool = AtomicBool::new(true);
 static FALLING_MODEL_CALLS: AtomicU64 = AtomicU64::new(0);
 static CLIENT_MAPS: OnceLock<Mutex<ClientMapSnapshots>> = OnceLock::new();
 static TIC_TAC_TOE_FRAMES: Mutex<Option<TicTacToeFrameSnapshot>> = Mutex::new(None);
@@ -273,6 +285,10 @@ pub fn observe_tic_tac_toe_frames(level: mod_api::LevelRef, frames: Vec<([i32; 3
 pub fn hide_falling_block_models() -> bool {
     FALLING_MODEL_CALLS.fetch_add(1, Ordering::Relaxed);
     HIDE_FALLING_BLOCK_MODELS.load(Ordering::Relaxed)
+}
+
+pub fn hide_lightning() -> bool {
+    HIDE_LIGHTNING.load(Ordering::Relaxed)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -558,6 +574,7 @@ struct Config {
     masks: mask_hud::Settings,
     inventory_buttons: bool,
     party_finder: party_finder::Settings,
+    party_finder_classes: party_finder_classes::Settings,
     party_helper: party_helper::Settings,
     leap_scale: f32,
     leap_map: bool,
@@ -621,6 +638,7 @@ impl Default for Config {
             masks: mask_hud::Settings::default(),
             inventory_buttons: true,
             party_finder: party_finder::Settings::default(),
+            party_finder_classes: party_finder_classes::Settings::default(),
             party_helper: party_helper::Settings::default(),
             leap_scale: 1.2,
             leap_map: true,
@@ -1155,6 +1173,8 @@ struct State {
     chest_profit: Mutex<chest_profit::View>,
     config: ConfigStore,
     settings: Mutex<settings_ui::Screen>,
+    pending_profile: Mutex<Option<String>>,
+    finder_classes: Mutex<party_finder_classes::Finder>,
     chat_world: Mutex<Option<mod_api::LevelRef>>,
     points: OnceLock<Vec<Point>>,
     rooms: OnceLock<Vec<RoomInfo>>,
@@ -1220,6 +1240,8 @@ impl Default for State {
             chest_profit: Mutex::new(chest_profit::View::default()),
             config: ConfigStore::default(),
             settings: Mutex::new(settings_ui::Screen::default()),
+            pending_profile: Mutex::new(None),
+            finder_classes: Mutex::new(party_finder_classes::Finder::default()),
             chat_world: Mutex::new(None),
             points: OnceLock::new(),
             rooms: OnceLock::new(),
@@ -1536,10 +1558,12 @@ fn drop_particle_matches(name: &str, sprites: &[String], filters: &Filters) -> b
     })
 }
 
-fn glow_kind(kind: &str, name: Option<&str>, config: &Config) -> Option<u32> {
+fn glow_kind(kind: &str, name: Option<&str>, star_mobs: bool, slayer_bosses: bool) -> Option<u32> {
+    if !star_mobs && !slayer_bosses {
+        return None;
+    }
     let lower = kind.to_ascii_lowercase();
-    let entity_name = name.unwrap_or("").to_ascii_lowercase();
-    if config.star_mobs
+    if star_mobs
         && (lower == "star"
             || lower.contains("_star")
             || lower.contains("star_mob")
@@ -1550,12 +1574,17 @@ fn glow_kind(kind: &str, name: Option<&str>, config: &Config) -> Option<u32> {
                 "king midas",
             ]
             .iter()
-            .any(|mob| entity_name.contains(mob)))
+            .any(|mob| {
+                name.unwrap_or("")
+                    .as_bytes()
+                    .windows(mob.len())
+                    .any(|part| part.eq_ignore_ascii_case(mob.as_bytes()))
+            }))
     {
         // entity_outline is vanilla's team colour contract: 0xRRGGBB.
         return Some(0xff00ff);
     }
-    if config.slayer_bosses
+    if slayer_bosses
         && ["slayer", "revenant", "tarantula", "sven", "voidling"]
             .iter()
             .any(|s| lower.contains(s))
@@ -2624,6 +2653,14 @@ impl Hooks for State {
             return;
         }
         let config = self.config.get_or_init(|| load_config(host));
+        if let Some(line) = self.finder_classes.lock().unwrap().missing_line(
+            host,
+            event.stack,
+            &config.party_finder_classes,
+        ) {
+            event.lines.push((Text::literal(""), u32::MAX));
+            event.lines.push((line, u32::MAX));
+        }
         if !config.economy.enabled {
             return;
         }
@@ -2754,6 +2791,21 @@ impl Hooks for State {
             return;
         }
         self.terminals.lock().unwrap().close();
+    }
+
+    fn screen_render_background(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut mod_api::ScreenRenderBackgroundEvent<'_>,
+    ) {
+        if self.in_skyblock.load(Ordering::Relaxed)
+            && self
+                .config
+                .get()
+                .is_some_and(|c| c.party_finder_classes.enabled)
+        {
+            self.finder_classes.lock().unwrap().draw(host, event.draw);
+        }
     }
 
     fn screen_render_foreground(
@@ -2932,6 +2984,12 @@ impl Hooks for State {
     ) {
         if event.event == 3 && self.zone.lock().unwrap().in_catacombs {
             dungeon_score::entity_death(host, event.entity);
+            if let Some(config) = self.config.get() {
+                self.dragons
+                    .lock()
+                    .unwrap()
+                    .died(host, &config.dragons, event.entity.id());
+            }
         }
     }
 
@@ -2954,6 +3012,10 @@ impl Hooks for State {
                 party_helper::chat(&line, dungeon, &config.party_helper);
                 if dungeon {
                     dungeon_score::chat(&line, &local);
+                    self.dragons
+                        .lock()
+                        .unwrap()
+                        .chat(host, &config.dragons, &line);
                 }
             }
         }
@@ -3240,8 +3302,35 @@ impl Hooks for State {
         }
     }
 
-    fn command(&self, _: &mut dyn ClientHost, _: &mut CommandEvent<'_>) -> Flow {
-        Flow::Continue
+    fn register_client_commands(
+        &self,
+        _: &mut dyn ClientHost,
+        event: &mut mod_api::RegisterClientCommandsEvent<'_>,
+    ) {
+        event.commands.extend([
+            mod_api::Command::new("pv"),
+            mod_api::Command::new("pv <player:word>"),
+        ]);
+    }
+
+    fn command(&self, host: &mut dyn ClientHost, event: &mut CommandEvent<'_>) -> Flow {
+        let mut words = event.command.split_whitespace();
+        if words.next() != Some("pv") {
+            return Flow::Continue;
+        }
+        let player = words
+            .next()
+            .map(str::to_owned)
+            .or_else(|| client_local_name(host));
+        if let Some(player) = player.filter(|name| profile_viewer::valid_name(name))
+            && words.next().is_none()
+        {
+            *self.pending_profile.lock().unwrap() = Some(player);
+        } else {
+            let _ = host.chat_line(Text::literal("Usage: /pv [Minecraft username]"));
+        }
+        event.cancelled = true;
+        Flow::Cancel
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
@@ -3276,17 +3365,30 @@ impl Hooks for State {
     fn entity_outline(&self, host: &dyn ClientHost, event: &mut EntityOutlineEvent<'_>) {
         let _timer = PhaseTimer::start(5);
         ENTITY_OUTLINE_SEEN.store(true, Ordering::Relaxed);
+        let config = self.config.get();
+        let in_catacombs = self.zone.lock().unwrap().in_catacombs;
+        if event.outline.is_none()
+            && config.as_ref().is_none_or(|config| {
+                !config.slayer_bosses
+                    && !config.star_mobs
+                    && !(in_catacombs
+                        && (config.player_classes
+                            || config.highlight_secret_bats
+                            || config.highlight_hidden_mobs))
+            })
+        {
+            return;
+        }
         let entity = host.entity(event.entity_id);
         let name = entity.and_then(|e| e.name(host));
         let plain_name = name.as_deref().map(clean_zone_text);
-        let in_catacombs = self.zone.lock().unwrap().in_catacombs;
         // Clear inherited outlines as well: NPCs must not keep a team outline.
         if player_outline::is_npc(event.kind, plain_name.as_deref()) {
             *event.outline = None;
             return;
         }
         if player_outline::is_player(event.kind) {
-            let enabled = self.config.get().is_some_and(|c| c.player_classes);
+            let enabled = config.as_ref().is_some_and(|c| c.player_classes);
             let local = host
                 .local_player()
                 .is_some_and(|player| player.entity().id() == event.entity_id);
@@ -3300,7 +3402,7 @@ impl Hooks for State {
                 player_outline::color(in_catacombs, enabled, local, role.map(leap::Role::name));
             return;
         }
-        if let Some(config) = self.config.get() {
+        if let Some(config) = config {
             if in_catacombs
                 && let Some(color) = dungeon_special_outline(event.kind, name.as_deref(), &config)
             {
@@ -3328,21 +3430,17 @@ impl Hooks for State {
                 true
             };
             if allowed {
-                let glow_config = if in_catacombs {
-                    Config {
-                        star_mobs: config.star_mobs && config.dungeon_star_scan,
-                        ..Config::default()
-                    }
-                } else {
-                    (*config).clone()
-                };
-                if let Some(color) = glow_kind(event.kind, name.as_deref(), &glow_config) {
+                let star_mobs = config.star_mobs && (!in_catacombs || config.dungeon_star_scan);
+                if let Some(color) =
+                    glow_kind(event.kind, name.as_deref(), star_mobs, config.slayer_bosses)
+                {
                     *event.outline = Some(color);
                 }
             } else if in_catacombs {
                 *event.outline = None;
             }
             if config.filters.dead
+                && event.outline.is_some()
                 && entity
                     .and_then(|e| host.living(e))
                     .and_then(|l| l.health(host))

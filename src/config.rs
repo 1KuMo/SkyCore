@@ -108,6 +108,8 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
         .as_bool()
         .unwrap_or(true);
     config.party_finder = party_finder::Settings::load(&value["party_finder"]);
+    config.party_finder_classes =
+        party_finder_classes::Settings::load(&value["party_finder_classes"]);
     config.party_helper = party_helper::Settings::load(&value["party_helper"]);
     config.stop_heart_bobbing = value["skysoft_hearts"]["stop_bobbing"]
         .as_bool()
@@ -299,5 +301,6 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
         }
     }
     HIDE_BLOCK_PARTICLES.store(config.filters.block_break, Ordering::Relaxed);
+    HIDE_LIGHTNING.store(config.filters.lightning, Ordering::Relaxed);
     config
 }

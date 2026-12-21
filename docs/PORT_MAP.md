@@ -1551,13 +1551,39 @@ l'instance `skyblock`. Le déclenchement réel des touches attend un essai en je
 
 ## Interface et options de donjon ajoutées
 
+- **Terracotta Timer** remplace l'ancien HUD global de Sadan. Le port
+  d'[OdinFabric 0.3.6](https://github.com/odtheking/OdinFabric/blob/833e0533ef9c47529b790612627a65618ebd5a58/src/main/kotlin/com/odtheking/odin/features/impl/boss/TerracottaTimer.kt)
+  affiche un compte à rebours au centre de chaque nouveau pot de l'arène :
+  15 s en F6, 12 s en M6, décrément de 0,05 s par ping serveur non nul,
+  couleurs verte (> 5 s), or (> 2 s), rouge (sinon). Un pot déjà suivi ne
+  redémarre jamais son compte à rebours.
+- **SkyHanni Party Finder** reprend la classe sélectionnée depuis le slot 45
+  de **Catacombs Gate**. Les groupes qui en ont besoin sont marqués en vert,
+  après les avertissements d'inéligibilité, de carry et de groupe permanent/VC.
+  Le tooltip distingue la classe sélectionnée des autres classes manquantes.
+  Aucune action du Party Finder n'est déclenchée par le port.
+- **Hide Lightning** dans `Visuals → Render Filters` filtre le rendu des
+  éclairs et le flash du ciel, en plus des particules.
+
+Validation de ce lot : 272 tests Rust réussis, deux ignorés ; le build natif
+Linux isolé `native-7ec3f5b-fd48d84cb948` a réussi. Le comportement en partie
+et les performances sous Windows restent à mesurer.
+
 - `dungeon_hud` regroupe le panneau Score/Secrets/Devices/alertes/timers avec
   `enabled`, `x`, `y`, `scale`, l'affichage de phase boss et un interrupteur
   par ligne. La phase courante est issue des messages boss observés, jamais
   d'une action automatique.
-- `dungeon_features.m7_dragons` porte l'overlay passif Odin **Wither Dragons** :
-  boîtes, tracer, titre, durée de vie, santé quand Horizon l'expose, couleurs
-  distinctes par dragon et HUD positionnable.
+- `dungeon_features.m7_dragons` reprend les coordonnées, le signal de flammes
+  et l'ordre de priorité de [Wither Dragons dans OdinFabric 0.3.6](https://github.com/odtheking/OdinFabric/tree/833e0533ef9c47529b790612627a65618ebd5a58/src/main/kotlin/com/odtheking/odin/features/impl/boss).
+  L'affichage M7 P5 comprend le décompte, les boîtes de spawn, le tracer
+  prioritaire, le titre, la santé et les annonces locales. Le décompte utilise
+  les mêmes pings serveur non nuls qu'Odin ; ses records de durée ne sont pas
+  portés. Licence : `licenses/odin/`.
+- `/pv [pseudo]` est un résumé natif indépendant inspiré de l'usage de
+  SkyBlockPv 1.10.1 : profils, niveau, bourse, banque et expérience Catacombes
+  quand disponibles via les API officielles Mojang/Hypixel. Il n'utilise ni
+  l'authentification SkyBlockPv ni son code. Sans clé Hypixel, un lien
+  SkyCrypt est proposé dans le chat local.
 - `dungeon_map.enabled` et `dungeon_map.background_blur` complètent les
   interrupteurs de la carte Skyblocker ; la valeur par défaut reste
   `background_blur=false`, comme la configuration active de l'instance.

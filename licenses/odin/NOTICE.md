@@ -20,6 +20,14 @@ Reference: the locally installed Odin 0.3.6 JAR. Upstream project:
 https://github.com/odtheking/OdinFabric, BSD-3-Clause, odtheking and contributors.
 The upstream license is retained here.
 
+`src/dragons.rs` adapts `WitherDragons`, `WitherDragonsEnum` and `DragonCheck`
+from tag `0.3.6`, commit `833e0533ef9c47529b790612627a65618ebd5a58`.
+It uses the original statue geometry, particle signature and nonzero Ping
+clock with Horizon rendering and local-only alerts.
+
+`src/terracotta_timer.rs` adapts `TerracottaTimer` from the same commit, with
+server block updates and fixed-size 3D text in Horizon.
+
 Modifications: native Rust Horizon API rendering, owned component trees,
 bounded network worker/memory cache and strict handling of missing observations.
 Auto-kick remains disabled as in the selected preset. The mask HUD sends no

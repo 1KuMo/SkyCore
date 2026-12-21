@@ -15,6 +15,8 @@ const WIDTH: f32 = 240.0;
 const ROW: f32 = 50.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Target {
+    Panel(usize),
+    PanelBody,
     Group(usize, usize),
     Item(usize, usize, usize),
     Number(usize, usize, usize),
@@ -148,6 +150,7 @@ pub(super) struct Screen {
     editor: bool,
     editor_filter: Option<&'static str>,
     inventory_editor: bool,
+    profile: Option<crate::profile_viewer::Viewer>,
     snapping: bool,
     guides: Vec<(bool, f32)>,
     size: [f32; 2],
@@ -157,6 +160,8 @@ pub(super) struct Screen {
     reveal: f32,
     last_frame: Instant,
     panel_scroll: f32,
+    panel_order: Vec<usize>,
+    panel_preview: Option<(usize, [f32; 2])>,
     deferred_close: bool,
 }
 impl Default for Screen {
@@ -184,6 +189,7 @@ impl Default for Screen {
             editor: false,
             editor_filter: None,
             inventory_editor: false,
+            profile: None,
             snapping: false,
             guides: Vec::new(),
             size: [640.0, 360.0],
@@ -193,6 +199,8 @@ impl Default for Screen {
             reveal: 0.0,
             last_frame: Instant::now(),
             panel_scroll: 0.0,
+            panel_order: (0..count).collect(),
+            panel_preview: None,
             deferred_close: false,
         }
     }
@@ -262,9 +270,11 @@ impl Screen {
         self.loaded = false;
         self.error = None;
         self.drag = None;
+        self.panel_preview = None;
         self.editor = false;
         self.editor_filter = None;
         self.inventory_editor = false;
+        self.profile = None;
         self.search.clear();
         self.normalized_search.clear();
         self.search_cursor = 0;
@@ -325,7 +335,13 @@ impl Screen {
     pub(super) fn take_close(&mut self) -> bool {
         std::mem::take(&mut self.deferred_close)
     }
+    pub(super) fn open_profile(&mut self, profile: crate::profile_viewer::Viewer) {
+        self.reset();
+        self.profile = Some(profile);
+    }
+
     pub(super) fn close(&mut self, host: &dyn ClientHost) {
+        self.profile = None;
         self.finish_numeric(host);
         self.mouse_released(host);
         paint::clear();
@@ -375,6 +391,30 @@ impl Screen {
     fn item(&self, p: usize, g: usize, i: usize) -> &settings_schema::Item {
         &self.panels[p].groups[g].items[i]
     }
+    fn panel_path(&self, panel: usize) -> String {
+        format!("/settings_panel_positions/{}", self.panels[panel].label)
+    }
+
+    fn panel_position(&self, panel: usize) -> [f32; 2] {
+        let w = self.size[0] / self.scale;
+        let h = self.size[1] / self.scale;
+        let pos = if let Some((_, pos)) = self.panel_preview.filter(|(p, _)| *p == panel) {
+            pos
+        } else {
+            let path = self.panel_path(panel);
+            if self.value.pointer(&path).is_none() {
+                return [20.0 + panel as f32 * 260.0 - self.panel_scroll, 100.0];
+            }
+            [
+                number(&self.value, &format!("{path}/x"), 20.0),
+                number(&self.value, &format!("{path}/y"), 100.0),
+            ]
+        };
+        [
+            pos[0].clamp(0.0, (w - WIDTH).max(0.0)),
+            pos[1].clamp(0.0, (h - 90.0).max(0.0)),
+        ]
+    }
     fn hit(&mut self, rect: Rect, clip: Rect, target: Target) {
         self.hits.push(Hit { rect, clip, target });
     }
@@ -391,6 +431,9 @@ impl Screen {
         mouse: [f32; 2],
         button: i32,
     ) -> bool {
+        if self.profile.is_some() {
+            return true;
+        }
         self.init(host);
         if self.inventory_editor {
             if crate::inventory_buttons::editor_click(host, mouse, button) {
@@ -411,6 +454,16 @@ impl Screen {
         self.select_all = false;
         self.search_focus = target == Some(Target::Search);
         match target {
+            Some(Target::Panel(p)) if button == 0 => {
+                let [x, y] = self.panel_position(p);
+                self.panel_order.retain(|&panel| panel != p);
+                self.panel_order.push(p);
+                self.drag = Some(Drag {
+                    target: Target::Panel(p),
+                    offset: [units[0] - x, units[1] - y],
+                    slider: None,
+                });
+            }
             Some(Target::Search) => {
                 self.search_cursor = self.search.len();
             }
@@ -536,6 +589,15 @@ impl Screen {
         let offset = drag.offset;
         let slider = drag.slider;
         match target {
+            Target::Panel(p) => {
+                self.panel_preview = Some((
+                    p,
+                    [
+                        mouse[0] / self.scale - offset[0],
+                        mouse[1] / self.scale - offset[1],
+                    ],
+                ));
+            }
             Target::Hud(i) => {
                 let h = HUDS[i];
                 let r = self.hud_rect(i);
@@ -615,6 +677,13 @@ impl Screen {
             return;
         };
         let changes = match drag.target {
+            Target::Panel(p) => {
+                let [x, y] = self.panel_position(p);
+                self.panel_preview
+                    .take()
+                    .map(|_| vec![(self.panel_path(p), json!({ "x": x, "y": y }))])
+                    .unwrap_or_default()
+            }
             Target::Hud(i) => {
                 let h = HUDS[i];
                 [h.x, h.y]
@@ -679,9 +748,11 @@ impl Screen {
                 (self.panels.len() as f32 * 260.0 + 20.0 - self.size[0] / self.scale).max(0.0);
             self.panel_scroll = (self.panel_scroll - horizontal as f32 * 30.0).clamp(0.0, max);
         } else {
-            for p in 0..self.panels.len() {
-                let x = 20.0 + p as f32 * 260.0 - self.panel_scroll;
-                if Rect(x, 140.0, WIDTH, self.size[1] / self.scale - 140.0).contains(mouse) {
+            for &p in self.panel_order.iter().rev() {
+                let [x, y] = self.panel_position(p);
+                let body_y = y + 40.0;
+                let body_h = self.panel_height(p) + self.scroll[p] + 10.0;
+                if Rect(x, body_y, WIDTH, body_h.max(0.0)).contains(mouse) {
                     let max = self.panel_height(p).max(0.0);
                     self.scroll[p] = (self.scroll[p] + amount as f32 * 30.0).clamp(-max, 0.0);
                     break;
@@ -704,6 +775,9 @@ impl Screen {
                 self.inventory_editor = false;
             }
             return true;
+        }
+        if let Some(profile) = &mut self.profile {
+            return profile.key(key);
         }
         if self.numeric.is_some() {
             match key {
@@ -873,6 +947,11 @@ impl Screen {
         draw: &mut dyn DrawContext,
         mouse: [f32; 2],
     ) {
+        if let Some(profile) = &mut self.profile {
+            paint::clear();
+            profile.draw(draw);
+            return;
+        }
         self.init(host);
         self.mouse = mouse;
         self.size = draw.size();
@@ -928,29 +1007,33 @@ impl Screen {
             [0.0, 0.0, 1.0, 1.0],
             0xffffffff,
         );
-        for p in 0..self.panels.len() {
-            let x = 20.0 + p as f32 * 260.0 - self.panel_scroll;
+        for index in 0..self.panel_order.len() {
+            let p = self.panel_order[index];
+            let [x, top] = self.panel_position(p);
             let body = self.panel_height(p);
             self.scroll[p] = self.scroll[p].clamp(-body.max(0.0), 0.0);
-            paint.shape(
-                Rect(x, 100.0, WIDTH, 40.0),
-                [10.0, 10.0, 0.0, 0.0],
-                0.0,
-                CRUST,
-                CRUST,
-                false,
-            );
+            let header = Rect(x, top, WIDTH, 40.0);
+            paint.shape(header, [10.0, 10.0, 0.0, 0.0], 0.0, CRUST, CRUST, false);
             let label = self.panels[p].label;
             paint.text(
                 label,
                 x + WIDTH / 2.0 - paint::text_width(label, 20.0) / 2.0,
-                110.0,
+                top + 10.0,
                 20.0,
                 TEXT,
             );
             let outer = paint.clip;
-            paint.clip = outer.intersection(Rect(x, 140.0, WIDTH, (h - 140.0).max(0.0)));
-            let mut y = 140.0 + self.scroll[p];
+            self.hit(header, outer, Target::Panel(p));
+            let body_y = top + 40.0;
+            paint.clip = outer.intersection(Rect(x, body_y, WIDTH, (h - body_y).max(0.0)));
+            let panel_bottom = (body_y + body + self.scroll[p] + 10.0).max(body_y);
+            // An empty area of the front panel still covers controls behind it.
+            self.hit(
+                Rect(x, body_y, WIDTH, panel_bottom - body_y),
+                paint.clip,
+                Target::PanelBody,
+            );
+            let mut y = body_y + self.scroll[p];
             for g in 0..self.panels[p].groups.len() {
                 if !self.group_visible(p, g) {
                     continue;
@@ -1080,11 +1163,7 @@ impl Screen {
                 false,
             );
             paint.clip = outer;
-            paint.border(
-                Rect(x, 100.0, WIDTH, (y - 100.0 + 10.0).max(40.0)),
-                10.0,
-                true,
-            );
+            paint.border(Rect(x, top, WIDTH, (y - top + 10.0).max(40.0)), 10.0, true);
         }
         let search = Rect(w / 2.0 - 150.0, h - 100.0, 250.0, 40.0);
         paint.rect(search, 8.0, CRUST);
@@ -1188,11 +1267,11 @@ mod tests {
         assert!(!p.commands.is_empty());
         assert_eq!(s.hovered([30.0, 150.0]), Some(Target::Group(0, 0)));
         assert_eq!(s.hovered([290.0, 150.0]), Some(Target::Group(1, 0)));
-        assert_eq!(s.hovered([20.0, 101.0]), None); // category title never toggles a feature
+        assert_eq!(s.hovered([20.0, 101.0]), Some(Target::Panel(0)));
         s.open.insert((0, 2), true);
         frame(&mut s);
         assert_eq!(s.hovered([210.0, 305.0]), Some(Target::Item(0, 2, 0))); // 140+2*50+50+14
-        assert_eq!(s.hovered([25.0, 305.0]), None); // only toggle track, not label
+        assert_eq!(s.hovered([25.0, 305.0]), Some(Target::PanelBody));
         assert_eq!(s.hovered([210.0, 805.0]), Some(Target::Group(0, 3)));
     }
     #[test]
@@ -1206,11 +1285,32 @@ mod tests {
         assert_eq!(s.hovered([210.0, 255.0]), None);
         s.scroll[0] = -100.0;
         frame(&mut s);
-        assert_eq!(s.hovered([210.0, 105.0]), None); // behind the category header
+        assert_eq!(s.hovered([210.0, 105.0]), Some(Target::Panel(0)));
         assert_eq!(s.hovered([w_search_center(), 990.0]), Some(Target::Search));
     }
     fn w_search_center() -> f32 {
         960.0
+    }
+
+    #[test]
+    fn panel_drag_preserves_pointer_offset_and_moves_its_controls() {
+        let mut s = screen();
+        s.drag = Some(Drag {
+            target: Target::Panel(0),
+            offset: [10.0, 12.0],
+            slider: None,
+        });
+        s.mouse_dragged([130.0 / 3.0, 212.0 / 3.0]);
+        frame(&mut s);
+        assert_eq!(s.hovered([130.0, 212.0]), Some(Target::Panel(0)));
+        assert_eq!(s.hovered([130.0, 250.0]), Some(Target::Group(0, 0)));
+        assert_eq!(s.hovered([30.0, 150.0]), None);
+        let [x, y] = s.panel_position(0);
+        let path = s.panel_path(0);
+        set(&mut s.value, &path, json!({ "x": x, "y": y })).unwrap();
+        s.panel_preview = None;
+        s.panel_scroll = 90.0;
+        assert_eq!(s.panel_position(0), [x, y]);
     }
 
     #[test]

@@ -225,10 +225,27 @@ pub fn panels() -> Vec<Panel> {
                     Some("/dungeon_features/m7_dragons/enabled"),
                     vec![
                         toggle("Timer", "/dungeon_features/m7_dragons/timer"),
+                        toggle("Timer Unit", "/dungeon_features/m7_dragons/timer_symbol"),
                         toggle("Boxes", "/dungeon_features/m7_dragons/boxes"),
                         toggle("Tracer", "/dungeon_features/m7_dragons/tracer"),
                         toggle("Title", "/dungeon_features/m7_dragons/title"),
                         toggle("Health", "/dungeon_features/m7_dragons/health"),
+                        toggle(
+                            "Death Confirmation",
+                            "/dungeon_features/m7_dragons/confirm_death",
+                        ),
+                        toggle(
+                            "Spawn Message",
+                            "/dungeon_features/m7_dragons/announce_spawn",
+                        ),
+                        toggle(
+                            "Lifetime Message",
+                            "/dungeon_features/m7_dragons/announce_lifetime",
+                        ),
+                        toggle(
+                            "Ice Spray Message",
+                            "/dungeon_features/m7_dragons/announce_spray",
+                        ),
                         toggle("HUD", "/dungeon_features/m7_dragons/hud"),
                         slider(
                             "HUD Scale",
@@ -292,7 +309,7 @@ pub fn panels() -> Vec<Panel> {
                             "/render_filters/block_drop_particles",
                         ),
                         toggle("Explosion Particles", "/render_filters/explosion_particles"),
-                        toggle("Lightning", "/render_filters/lightning"),
+                        toggle("Hide Lightning", "/render_filters/lightning"),
                         toggle("Falling Blocks", "/render_filters/falling_blocks"),
                         toggle("XP Orbs", "/render_filters/xp_orbs"),
                         toggle("Fire Overlay", "/render_filters/fire_overlay"),
@@ -433,6 +450,14 @@ pub fn panels() -> Vec<Panel> {
                 vec![
                     toggle("Stats Display", "/party_finder/stats_display"),
                     toggle("Manual Kick Line", "/party_finder/send_kick_line"),
+                ],
+            ),
+            group(
+                "SkyHanni Party Finder",
+                Some("/party_finder_classes/enabled"),
+                vec![
+                    toggle("Mark Missing Class", "/party_finder_classes/mark_missing"),
+                    toggle("Show Missing Classes", "/party_finder_classes/show_missing"),
                 ],
             ),
         ],

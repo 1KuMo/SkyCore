@@ -29,6 +29,11 @@
     "inform_kicked": false,
     "kick_cache": true
   },
+  "party_finder_classes": {
+    "enabled": true,
+    "mark_missing": true,
+    "show_missing": true
+  },
   "inventory_buttons": {
     "enabled": true
   },
@@ -174,7 +179,7 @@
     "enabled": true,
     "thorn_counter": false,
     "thorn_include_f4": false,
-    "terracotta_timer": false,
+    "terracotta_timer": true,
     "boxes": true,
     "titles": true,
     "health": true,
@@ -193,10 +198,16 @@
     "m7_dragons": {
       "enabled": true,
       "timer": true,
+      "timer_style": "milliseconds",
+      "timer_symbol": true,
       "boxes": true,
       "tracer": true,
       "title": true,
       "health": true,
+      "confirm_death": true,
+      "announce_spawn": true,
+      "announce_lifetime": true,
+      "announce_spray": true,
       "hud": false,
       "hud_x": 10,
       "hud_y": 10,

@@ -33,6 +33,25 @@ impl State {
         if close && host.mod_screen() == Some(MOD_ID) {
             host.mod_screen_close(MOD_ID);
         }
+        let profile = self.pending_profile.lock().unwrap().take();
+        if let Some(player) = profile
+            && host.mod_screen_open(MOD_ID)
+        {
+            let mut link = Text::literal(format!("Open {player}'s profile on SkyCrypt"));
+            link.style.color = Some("aqua".into());
+            link.style.underlined = Some(true);
+            link.style.click = Some(mod_api::text::TextClick::OpenUrl(format!(
+                "https://sky.shiiyu.moe/stats/{player}"
+            )));
+            let _ = host.chat_line(link);
+            let key = std::env::var("SKYCORE_HYPIXEL_API_KEY")
+                .ok()
+                .filter(|key| !key.trim().is_empty());
+            self.settings
+                .lock()
+                .unwrap()
+                .open_profile(profile_viewer::Viewer::new(player, key));
+        }
         {
             let config = self.config.get_or_init(|| load_config(host));
             let clear = self.zone.lock().unwrap().in_catacombs
@@ -76,7 +95,8 @@ impl State {
             .rooms
             .get_or_init(|| load_rooms(host, &config.core_aliases));
         let _hud_timer = PhaseTimer::start(8);
-        let tab_zone = tab_zone(host);
+        let tab = host.client_session().client_tab_list();
+        let tab_zone = hud_parsing::tab_zone_snapshot(tab.as_ref());
         let lower_tab = tab_zone.to_ascii_lowercase();
         update_hud_from_tab(&mut self.hud.lock().unwrap(), &lower_tab);
         update_dungeon_keys_from_tab(&mut self.dungeon_keys.lock().unwrap(), &lower_tab);
@@ -114,14 +134,18 @@ impl State {
             .refresh(host, boss_level);
         if in_catacombs
             && config.dragons.enabled
-            && self.dungeon_splits.lock().unwrap().floor_number() == 7
+            && self.dungeon_splits.lock().unwrap().master_seven()
+            && host
+                .local_player()
+                .and_then(|p| p.entity().position(host))
+                .is_some_and(dragons::in_arena)
         {
             if due_after(&self.last_dragon_scan, Duration::from_millis(100)) {
                 if let Some(level) = dungeon_map_level(host) {
                     self.dragons
                         .lock()
                         .unwrap()
-                        .scan(host, level, Instant::now());
+                        .scan(host, level, &config.dragons, Instant::now());
                 }
                 *self.last_dragon_scan.lock().unwrap() = Some(Instant::now());
             }
@@ -142,6 +166,10 @@ impl State {
         let skyblock =
             host.local_player().is_some() && (sidebar_skyblock || lower_tab.contains("skyblock"));
         self.in_skyblock.store(skyblock, Ordering::Relaxed);
+        self.finder_classes
+            .lock()
+            .unwrap()
+            .tick(host, skyblock, &config.party_finder_classes);
         self.devices
             .lock()
             .unwrap()
@@ -172,7 +200,7 @@ impl State {
         party_finder::tick(host, &config.party_finder);
         party_helper::tick(host, &config.party_helper);
         skysoft_hud::set_stop_heart_bobbing(config.stop_heart_bobbing && skyblock);
-        skysoft_hud::tick(host, skyblock, config.skysoft_pet);
+        skysoft_hud::tick(host, skyblock, config.skysoft_pet, tab);
         if skyblock && config.economy.enabled {
             self.item_browser
                 .lock()
@@ -204,6 +232,22 @@ impl State {
             Instant::now(),
             &config.boss_overlays.hud,
         );
+        let terracotta_scope = if in_catacombs && config.boss_overlays.hud.terracottas {
+            self.dungeon_splits
+                .lock()
+                .unwrap()
+                .terracotta_floor()
+                .zip(host.local_player().and_then(|p| {
+                    p.entity()
+                        .position(host)
+                        .filter(|&pos| terracotta_timer::in_arena(pos))?;
+                    p.level(host)
+                }))
+                .map(|(floor, level)| (level, floor))
+        } else {
+            None
+        };
+        terracotta_timer::scope(terracotta_scope);
         dungeon_score::tick(
             host.local_player()
                 .and_then(|p| p.level(host))

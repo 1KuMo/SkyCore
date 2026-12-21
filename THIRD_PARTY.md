@@ -16,7 +16,7 @@ work or grant rights to Minecraft, Hypixel, or downloaded game assets.
 | [NoammAddons](https://github.com/Noamm9/NoammAddons) | Puzzle layouts, solver and class-ability behavior references | Preserve the upstream license and attribution. NoammAddons is not a runtime dependency. |
 | [Detexturify](https://modrinth.com/mod/detexturify) | Item model/head restoration behavior and item metadata snapshot | BSD-3-Clause; Detexturify 0.1.5+26.2 by Starred. The data snapshot comes from <https://data.starred.foo/items.json>; see `docs/DETEXTURIFY.md`. |
 | [Stella](https://github.com/Eclipse-5214/stella) | Route/waypoint references and 1.0.7 F8 UI adaptation | LGPL-3.0-or-later; see [licenses/stella/NOTICE.md](licenses/stella/NOTICE.md). |
-| [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni) | 9.8.0 enchantment tiers/chroma curve and used-Kismet marker | MPL-2.0 for identified Rust adaptations; the separate public enchant-threshold dataset is MIT. See [licenses/skyhanni/NOTICE.md](licenses/skyhanni/NOTICE.md). |
+| [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni) | 9.8.0 enchantment tiers/chroma curve, used-Kismet marker and class-based Party Finder highlights | MPL-2.0 for identified Rust adaptations; the separate public enchant-threshold dataset is MIT. See [licenses/skyhanni/NOTICE.md](licenses/skyhanni/NOTICE.md). |
 | [networth-calculator](https://github.com/AzureAaron/networth-calculator) | Item valuation concepts and application-value data | Apache-2.0; see the upstream [license](https://github.com/AzureAaron/networth-calculator/blob/master/LICENSE). |
 | [Enhanced Storage](https://github.com/kdgaming0/Enhanced-Storage) | Unmodified 2.0.0 storage-overlay GUI sprites under `assets/skyblock_core/textures/gui/sprites/storage_overlay/` | GPL-3.0-only; see [licenses/enhanced_storage/README.md](licenses/enhanced_storage/README.md) and the bundled license text. |
 
@@ -72,7 +72,8 @@ active resource packs (including Defrosted, if installed). No Defrosted or
 Minecraft images, pack archives, or private migration manifests are copied or
 redistributed. The native mixins target the pinned Horizon renderer contracts.
 
-The masks/Party Finder adaptations additionally reference Odin Fabric 0.3.6;
+The masks, Party Finder, Wither Dragons and Terracotta Timer adaptations
+additionally reference Odin Fabric 0.3.6;
 see [the BSD license and notice](licenses/odin/NOTICE.md). The selected Noamm
 1.3.7-legit Party Helper/Auto Requeue adaptations retain their CC0 provenance
 in [licenses/noamm/NOTICE.md](licenses/noamm/NOTICE.md). SkySoft inventory
@@ -82,6 +83,11 @@ No personal account head name is published in the example button preset.
 Party Finder uses public name lookup at `api.minecraftservices.com` and public
 Hypixel profile responses at `api.odtheking.com`, without a personal API key.
 Fetched profiles are not written to disk or bundled in the repository.
+
+The independent Profile Viewer uses the official Mojang and Hypixel API
+endpoints on request. The optional key is read from the process environment.
+SkyBlockPv was an interaction reference; its code and authentication flow are
+not bundled. The viewer also offers a link to SkyCrypt.
 
 SkyCore can query public market/catalogue endpoints described in
 [`docs/INSTALLATION.md`](docs/INSTALLATION.md) and `src/economy.rs`. Their

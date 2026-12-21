@@ -377,6 +377,23 @@ kind = "HEAD"
 cancellable = true
 helper = "src/mixins/hide_falling_blocks.rs"
 
+[[native.mixin]]
+id = "hide_lightning_bolts"
+target = "horizon_client::game::lightning::Game<'_>::bolt_instances"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/hide_lightning_bolts.rs"
+
+[[native.mixin]]
+id = "hide_lightning_flash"
+target = "horizon_client::game::lightning::Game<'_>::tick_bolts"
+kind = "RETURN"
+helper = "src/mixins/hide_lightning_flash.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "result", ty = "()", value = "$value" },
+]
+
 # Read actual formatted sidebar rows to identify F1..F7/M1..M7.
 [[native.mixin]]
 id = "dungeon_splits_sidebar"

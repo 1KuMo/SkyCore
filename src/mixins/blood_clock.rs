@@ -3,6 +3,8 @@ fn observe(game: &Game<'_>, packet: &C) {
         if let Some(level) = game.native_client_level() {
             skyblock_core::blood_server_ping(level, p.id);
             skyblock_core::mask_server_ping(level, p.id);
+            skyblock_core::m7_dragon_server_ping(p.id);
+            skyblock_core::terracotta_server_ping(level, p.id);
         }
     }
 }

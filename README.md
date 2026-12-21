@@ -21,14 +21,16 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Dungeon assistance | Blood Camp markers and timer, Mage Beam particle restoration, manual class-ability trigger, M4 Thorn Mob Counter (25-ring F4 with Include F4) and F6/M6 Terracotta Timer |
 | F7/M7 terminals | Starts With, Select All Colors, Numbers, Panes, Rubix and Melody, with an optional Odin-style GUI; Custom Terminal Interface supports Maximum custom terminals and a 1–3× zoom factor, with hitboxes derived from the same grid as the drawing |
 | F7/M7 devices | Simon Says, Arrow Align and Arrows Device / I4 |
-| Run information | Dungeon splits, live Skyblocker score/rank, boss phases, Thorn and Sadan phase HUDs, selected alerts and cooldowns |
+| Run information | Dungeon splits, live Skyblocker score/rank, Thorn counter, per-pot Terracotta respawn timers in F6/M6, and M7 dragon spawn timers |
 | Inventory | Local Item List with search, Info / Recipes / Uses, favorites, slot protection and bindings |
 | Inventory usability | Scrollable text tooltips, enchantment tier/chroma colors, cached Ender Chest/backpack hover previews and manual BIN-price clipboard suggestions |
 | Spirit Leap | Skyblocker-style map and class menu with manual head/keyboard selection |
 | Economy | Dungeon-chest and Croesus profit, Lowest BIN / estimated item value, selectable Bazaar price lines |
 | Croesus runs | Green/yellow/red opening states and a green used-Kismet checkmark |
-| Visual filtering | Configurable particles, fire overlay, falling-block models, Detexturify item models and other visual clutter |
-| F8 interface | Stella-style categories, live settings, HUD dragging, resizing and snapping |
+| Visual filtering | Configurable particles, lightning bolts and sky flashes, fire overlay, falling-block models and Detexturify item models |
+| F8 interface | Movable Stella-style category panels, live settings, HUD dragging, resizing and snapping |
+| Party Finder | Highlights listings missing the class selected at Catacombs Gate; missing classes in tooltips |
+| Profile Viewer | `/pv [username]` opens a profile summary, with an optional Hypixel API key and a SkyCrypt link |
 | SkySoft HUD | Hotbar, armor, resource bars, independently movable HP text, steady hearts and experimental pet rendering |
 | Chat | Duplicate compaction, timestamps, copy, longer history, animations and All / DM / Party tabs |
 | Experimental, pending live validation | Absorption HUD mirror, live Skyblocker score, Leap overlay, uncapped menus, Slime pivot fix, completed-arrow guard, Odin mask HUD, inventory-button editor, Party Finder stats, selected Noamm party/requeue actions |
@@ -123,7 +125,7 @@ Common default controls:
 | Context | Control |
 | --- | --- |
 | Waypoints | `U` toggles visibility |
-| Settings | `F8` opens categories; `Shift` + mouse wheel scrolls categories horizontally |
+| Settings | `F8` opens categories; drag category headers to move and save panels; `Shift` + mouse wheel scrolls unplaced categories horizontally |
 | Zoom | Hold Left Ctrl; factor and enable switch in F8 → HUD & Layout → Zoom |
 | HUD placement | Open an element's **Move / Resize**, drag to move, wheel to resize, `S` to toggle snapping |
 | Item List | `Tab` focuses search; right-click clears it |
@@ -136,6 +138,10 @@ Common default controls:
 | Terminal click | Drop or hotbar key while hovering a suggested slot; one manual click per press |
 
 Key behavior is context-sensitive. Item List editing consumes typing before inventory shortcuts. Public defaults contain **no protected item UUIDs or preconfigured personal slot bindings**.
+
+The Profile Viewer reads `SKYCORE_HYPIXEL_API_KEY` from the launcher's
+environment to display in-game stats. Use the left and right arrow keys to
+switch profiles. A SkyCrypt link is available in local chat without a key.
 
 SkySoft settings also use `skyblock_core/skysoft_hud.json`. The experimental
 HUD and pet are enabled in the bundled preset. Existing instance overrides

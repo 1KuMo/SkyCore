@@ -143,19 +143,23 @@ pub(super) fn update_hud_from_tab(hud: &mut HudState, lower: &str) {
 }
 
 pub(super) fn tab_zone(host: &dyn ClientHost) -> String {
-    let Some(tab) = host.client_session().client_tab_list() else {
+    tab_zone_snapshot(host.client_session().client_tab_list().as_ref())
+}
+
+pub(super) fn tab_zone_snapshot(tab: Option<&mod_api::ClientTabList>) -> String {
+    let Some(tab) = tab else {
         return String::new();
     };
     let mut text = String::new();
-    if let Some(header) = tab.header {
+    if let Some(header) = &tab.header {
         append_clean(&mut text, &header.plain());
         text.push('\n');
     }
-    if let Some(footer) = tab.footer {
+    if let Some(footer) = &tab.footer {
         append_clean(&mut text, &footer.plain());
         text.push('\n');
     }
-    for entry in tab.entries {
+    for entry in &tab.entries {
         append_clean(&mut text, &entry.display.plain());
         text.push('\n');
     }

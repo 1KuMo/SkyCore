@@ -43,6 +43,12 @@ impl State {
         let mut lines = Vec::new();
         let mut quads = Vec::new();
         if in_catacombs {
+            if config.boss_overlays.hud.terracottas
+                && terracotta_timer::in_arena(pos)
+                && let Some(level) = player.level(host)
+            {
+                terracotta_timer::draw(level, event.draw);
+            }
             blood_camp::render(host, event, &mut lines);
             self.devices.lock().unwrap().render(
                 host,
@@ -51,15 +57,12 @@ impl State {
                 &mut lines,
                 &mut quads,
             );
-            if config.dragons.enabled && self.dungeon_splits.lock().unwrap().floor_number() == 7 {
+            if config.dragons.enabled && dragons::in_arena(pos) {
                 dragons::render(
                     &self.dragons.lock().unwrap(),
-                    host,
                     pos,
                     &config.dragons,
                     &mut lines,
-                    &mut quads,
-                    Instant::now(),
                     event.draw,
                 );
             }

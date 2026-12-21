@@ -12,6 +12,9 @@ Native adaptations and references:
   glyph rather than fragment in `src/item_tooltips.rs`.
 - `features/dungeon/CroesusChestTracker`: struck-through Kismet Feather cost and
   green checkmark, adapted in `src/croesus_overlay.rs`.
+- `features/dungeon/DungeonFinderFeatures`, commit
+  `00b611ad2c998881efd95a9ded8de203e29ef209`: selected-class detection,
+  listing highlights and missing-class tooltips in `src/party_finder_classes.rs`.
 
 These files retain explicit MPL identifiers. They are source adaptations, not
 bundled class files, shaders, game assets or a Java runtime dependency.

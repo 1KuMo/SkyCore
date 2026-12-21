@@ -250,20 +250,13 @@ fn run_start(line: &str) -> bool {
     )
 }
 
-fn boss_phase_signal(line: &str, now: Instant) -> Option<boss_hud::Phase> {
+fn boss_phase_signal(line: &str) -> Option<boss_hud::Phase> {
     use boss_hud::Phase;
     if run_start(line) {
         Some(Phase::Waiting)
     } else if Step::Entry(4).matches(line, false) {
         Some(Phase::Thorn)
-    } else if Step::Entry(6).matches(line, false) {
-        Some(Phase::Terracottas(Some(now)))
-    } else if Step::Terracottas.matches(line, false)
-        || Step::SadanGiants.matches(line, false)
-        || line == "[BOSS] Sadan: My giants! Unleashed!"
-        || defeated(line)
-        || line.trim().trim_matches(['>', '<', ' ']) == "EXTRA STATS"
-    {
+    } else if defeated(line) || line.trim().trim_matches(['>', '<', ' ']) == "EXTRA STATS" {
         Some(Phase::Ended)
     } else {
         None
@@ -389,6 +382,18 @@ impl Splits {
             .unwrap_or(0) as u8
     }
 
+    pub(super) fn master_seven(&self) -> bool {
+        self.floor == "M7"
+    }
+
+    pub(super) fn terracotta_floor(&self) -> Option<terracotta_timer::Floor> {
+        match self.floor.as_str() {
+            "F6" => Some(terracotta_timer::Floor::Normal),
+            "M6" => Some(terracotta_timer::Floor::Master),
+            _ => None,
+        }
+    }
+
     pub(super) fn in_boss(&self) -> bool {
         self.splits
             .iter()
@@ -476,7 +481,7 @@ impl Splits {
             && !overlay
             && in_dungeon
             && self.active_level.is_some()
-            && let Some(phase) = boss_phase_signal(line, now)
+            && let Some(phase) = boss_phase_signal(line)
         {
             self.boss_hud.observe(phase);
         }
@@ -788,42 +793,30 @@ mod tests {
 
     #[test]
     fn boss_hud_uses_the_same_entry_and_transition_messages_as_splits() {
-        let now = Instant::now();
-        let sadan =
-            "[BOSS] Sadan: So you made it all the way here... Now you wish to defy me? Sadan?!";
-        assert_eq!(
-            boss_phase_signal(sadan, now),
-            Some(boss_hud::Phase::Terracottas(Some(now)))
-        );
-        assert_eq!(
-            boss_phase_signal("[BOSS] Sadan: ENOUGH!", now),
-            Some(boss_hud::Phase::Ended)
-        );
+        assert_eq!(boss_phase_signal("[BOSS] Sadan: ENOUGH!"), None);
         assert_eq!(
             boss_phase_signal(
-                "[BOSS] Thorn: Welcome Adventurers! I am Thorn, the Spirit! And host of the Vegan Trials!",
-                now
+                "[BOSS] Thorn: Welcome Adventurers! I am Thorn, the Spirit! And host of the Vegan Trials!"
             ),
             Some(boss_hud::Phase::Thorn)
         );
         assert_eq!(
-            boss_phase_signal("☠ Defeated Thorn in 2m 10s", now),
+            boss_phase_signal("☠ Defeated Thorn in 2m 10s"),
             Some(boss_hud::Phase::Ended)
         );
         assert_eq!(
             boss_phase_signal(
-                "[NPC] Mort: Here, I found this map when I first entered the dungeon.",
-                now
+                "[NPC] Mort: Here, I found this map when I first entered the dungeon."
             ),
             Some(boss_hud::Phase::Waiting)
         );
         assert_eq!(
-            boss_phase_signal("Party > Test: [BOSS] Sadan: ENOUGH!", now),
+            boss_phase_signal("Party > Test: [BOSS] Sadan: ENOUGH!"),
             None
         );
-        assert_eq!(boss_phase_signal("Party > Test: EXTRA STATS", now), None);
+        assert_eq!(boss_phase_signal("Party > Test: EXTRA STATS"), None);
         assert_eq!(
-            boss_phase_signal("  > EXTRA STATS <  ", now),
+            boss_phase_signal("  > EXTRA STATS <  "),
             Some(boss_hud::Phase::Ended)
         );
     }

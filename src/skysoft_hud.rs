@@ -228,7 +228,12 @@ pub fn chat_history_limit(host: &dyn ClientHost) -> u32 {
     limit
 }
 
-pub fn tick(host: &dyn ClientHost, skyblock: bool, pet_enabled: bool) {
+pub fn tick(
+    host: &dyn ClientHost,
+    skyblock: bool,
+    pet_enabled: bool,
+    tab: Option<mod_api::ClientTabList>,
+) {
     let c = config(host);
     crate::chat_motion::configure(c);
     crate::chat_tabs::configure(c);
@@ -241,7 +246,7 @@ pub fn tick(host: &dyn ClientHost, skyblock: bool, pet_enabled: bool) {
             .as_bool()
             .unwrap_or(false)
     {
-        host.client_session().client_tab_list().map(|tab| {
+        tab.map(|tab| {
             // API order is the same drawn player-info order as Skysoft's Tab
             // reader. Header/footer are not widget rows and must not be joined.
             tab.entries

@@ -1,5 +1,29 @@
 # Windows portability
 
+## SkyBlock stutter with high average FPS
+
+Compare **the same SkyBlock scene** on the same PC and settings with two builds:
+the installed SkyCore build, then its exact Horizon base with no SkyCore
+loaded. Turning off individual F8 switches is not this comparison: the native
+library and its observers are still loaded. Allow chunks and assets to settle
+before measuring; test the first seconds after a teleport as a separate sample.
+
+In each run, enable **Video Settings → Advanced → Performance Overlay** and
+record about 30 seconds in the same location between `/profiler start` and
+`/profiler stop`.
+Horizon prints the local `.hzperf` report path. Record the GPU, renderer
+(Vulkan or DirectX 12), screen refresh, VSync and frame generation settings.
+Compare p99 frame time and the CPU, GPU and present waits; a high FPS average
+doesn't rule out long individual frames or input-to-display delay. Check
+network latency separately if camera movement is smooth but server actions
+respond late.
+
+For a graphics A/B on Windows, keep the same build and change one variable at
+a time: frame generation off first if enabled; then Vulkan vs DirectX 12
+(restart the client and confirm the renderer in the log). A real Windows
+capture is needed to tell whether the current symptom comes from the game,
+render/display path, network or SkyCore.
+
 ## Audit boundary and conclusion
 
 This is a read-only audit of the current checkout. It covers all current
