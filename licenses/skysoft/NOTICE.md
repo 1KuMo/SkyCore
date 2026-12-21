@@ -21,6 +21,10 @@ from **Skysoft 0.1.33**, authored by the Skysoft contributors:
 `CustomBarsActionBarParser` / `SkyBlockStatGlyph`, avec filtrage des doublons
 serveur demandé par l'utilisateur et conservation des composants restants.
 
+`src/skysoft_server_info.rs` adapte `ServerInfoDisplay`, `SignalBarsRenderable`,
+`ServerTpsEstimator`, `ServerPingTracker` et `RealTimeDisplay`. Le ping mesure
+l'aller-retour des paquets de diagnostic standard de Minecraft.
+
 `src/chat_compaction.rs` et `src/mixins/chat_compaction.rs` adaptent
 `com.skysoft.features.chat.ChatCompactor`, `com.skysoft.features.chat.PreparedChatMessage`
 et les portions de compactage de `com.skysoft.mixin.ChatComponentMixin` :

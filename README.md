@@ -30,8 +30,8 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Visual filtering | Configurable particles, lightning bolts and sky flashes, fire overlay, falling-block models and Detexturify item models |
 | F8 interface | Movable Stella-style category panels, live settings, HUD dragging, resizing and snapping |
 | Party Finder | Highlights listings missing the class selected at Catacombs Gate; missing classes in tooltips |
-| Profile Viewer | `/pv [username]` opens a profile summary, with an optional Hypixel API key and a SkyCrypt link |
-| SkySoft HUD | Hotbar, armor, resource bars, independently movable HP text, steady hearts and experimental pet rendering |
+| Profile Viewer | `/pv [username]` opens the NEU-themed viewer with clickable profiles and tabs, without a personal API key |
+| SkySoft HUD | Hotbar, armor, resource bars, movable HP text, server metrics and local clock, steady hearts and experimental pet rendering |
 | Chat | Duplicate compaction, timestamps, copy, longer history, animations and All / DM / Party tabs |
 | Experimental, pending live validation | Absorption HUD mirror, live Skyblocker score, Leap overlay, uncapped menus, Slime pivot fix, completed-arrow guard, Odin mask HUD, inventory-button editor, Party Finder stats, selected Noamm party/requeue actions |
 
@@ -139,9 +139,14 @@ Common default controls:
 
 Key behavior is context-sensitive. Item List editing consumes typing before inventory shortcuts. Public defaults contain **no protected item UUIDs or preconfigured personal slot bindings**.
 
-The Profile Viewer reads `SKYCORE_HYPIXEL_API_KEY` from the launcher's
-environment to display in-game stats. Use the left and right arrow keys to
-switch profiles. A SkyCrypt link is available in local chat without a key.
+`/pv` opens your profile, and `/pv [username]` looks up another player. The
+viewer uses SkyProgression for public profile data and does not require a key.
+Choose profiles in the lower-left dropdown or with the arrow keys. Click the
+item icons to change tabs, or use the lower-right search box to look up another
+player. A SkyCrypt link is also posted in local chat.
+
+Toggle or move the FPS, ping, TPS and local clock blocks under **F8 →
+HUD & Layout → SkySoft Server Info / SkySoft Local Clock**.
 
 SkySoft settings also use `skyblock_core/skysoft_hud.json`. The experimental
 HUD and pet are enabled in the bundled preset. Existing instance overrides

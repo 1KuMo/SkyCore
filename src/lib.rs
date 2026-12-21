@@ -107,8 +107,11 @@ pub use terracotta_timer::{
 mod boss_overlays;
 mod dragons;
 pub use dragons::{
-    m7_dragon_server_ping, observe_m7_dragon_particles, observe_m7_dragon_spray,
-    reset_m7_dragon_packets,
+    m7_dragon_outline_start, m7_dragon_server_ping, m7_dragon_statue_at, observe_m7_dragon_health,
+    observe_m7_dragon_particles, observe_m7_dragon_position, observe_m7_dragon_spawn,
+    observe_m7_dragon_spray, observe_m7_dragon_statue_gone, observing_m7_dragons,
+    remove_m7_dragon_entity, reset_m7_dragon_packets, start_m7_dragon_outline,
+    take_m7_dragon_title,
 };
 mod dungeon_score;
 mod dungeon_splits;
@@ -154,6 +157,11 @@ pub use mask_hud::ping as mask_server_ping;
 pub use mask_hud::take_alert as take_mask_alert;
 mod skysoft_hud;
 mod skysoft_hud_draw;
+mod skysoft_server_info;
+pub use skysoft_server_info::{
+    observe_hud_fps, observe_server_pong, observe_server_time, reset_server_time,
+    should_send_server_ping,
+};
 mod skysoft_layout;
 mod skysoft_pet;
 mod skysoft_pet_render;
@@ -569,6 +577,7 @@ struct Config {
     economy: economy::Settings,
     leap_menu: bool,
     skysoft_pet: bool,
+    skysoft_information: skysoft_server_info::Settings,
     skysoft_layout: serde_json::Value,
     stop_heart_bobbing: bool,
     masks: mask_hud::Settings,
@@ -633,6 +642,10 @@ impl Default for Config {
             economy: economy::Settings::default(),
             leap_menu: true,
             skysoft_pet: false,
+            skysoft_information: skysoft_server_info::Settings::load(
+                &serde_json::Value::Null,
+                skysoft_hud::information_config(),
+            ),
             skysoft_layout: serde_json::Value::Null,
             stop_heart_bobbing: true,
             masks: mask_hud::Settings::default(),
@@ -1222,7 +1235,6 @@ struct State {
     last_ice_fill_scan: Mutex<Option<Instant>>,
     water_board: Mutex<WaterBoardState>,
     last_water_scan: Mutex<Option<Instant>>,
-    last_dragon_scan: Mutex<Option<Instant>>,
     last_boulder_scan: Mutex<Option<Instant>>,
     last_beams_scan: Mutex<Option<Instant>>,
     last_ttt_scan: Mutex<Option<Instant>>,
@@ -1289,7 +1301,6 @@ impl Default for State {
             last_ice_fill_scan: Mutex::new(None),
             water_board: Mutex::new(WaterBoardState::default()),
             last_water_scan: Mutex::new(None),
-            last_dragon_scan: Mutex::new(None),
             last_boulder_scan: Mutex::new(None),
             last_beams_scan: Mutex::new(None),
             last_ttt_scan: Mutex::new(None),
@@ -2908,11 +2919,9 @@ impl Hooks for State {
         if host.screen_menu().is_none() {
             auction_clipboard::render(event.draw);
         }
-        skysoft_hud::render(host, event.draw);
-        {
-            let config = self.config.get_or_init(|| load_config(host));
-            mask_hud::render(host, event.draw, &config.masks);
-        }
+        let config = self.config.get_or_init(|| load_config(host));
+        skysoft_hud::render(host, event.draw, config.skysoft_information);
+        mask_hud::render(host, event.draw, &config.masks);
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;
         if !in_catacombs {
             return;
@@ -2924,12 +2933,7 @@ impl Hooks for State {
             splits.draw_boss_hud(host, event.draw);
             drop(splits);
             blood_camp::hud(host, event.draw, &config.blood_camp, floor);
-            dragons::hud(
-                &self.dragons.lock().unwrap(),
-                event.draw,
-                &config.dragons,
-                Instant::now(),
-            );
+            dragons::hud(&self.dragons.lock().unwrap(), event.draw, &config.dragons);
         }
         if self
             .config
@@ -3367,6 +3371,17 @@ impl Hooks for State {
         ENTITY_OUTLINE_SEEN.store(true, Ordering::Relaxed);
         let config = self.config.get();
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;
+        if event.kind == "minecraft:ender_dragon"
+            && in_catacombs
+            && config
+                .as_ref()
+                .is_some_and(|c| c.dragons.enabled && c.dragons.outline)
+            && let Some(level) = dungeon_map_level(host)
+            && let Some(color) = self.dragons.lock().unwrap().outline(level, event.entity_id)
+        {
+            *event.outline = Some(color);
+            return;
+        }
         if event.outline.is_none()
             && config.as_ref().is_none_or(|config| {
                 !config.slayer_bosses

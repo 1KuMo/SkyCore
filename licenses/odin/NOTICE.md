@@ -22,8 +22,10 @@ The upstream license is retained here.
 
 `src/dragons.rs` adapts `WitherDragons`, `WitherDragonsEnum` and `DragonCheck`
 from tag `0.3.6`, commit `833e0533ef9c47529b790612627a65618ebd5a58`.
-It uses the original statue geometry, particle signature and nonzero Ping
-clock with Horizon rendering and local-only alerts.
+It uses the original statue geometry, particle signature, health metadata,
+title timing and nonzero Ping clock, with Horizon rendering and local-only
+alerts. The original `PersonalBest` behavior is adapted for the instance-local
+records file.
 
 `src/terracotta_timer.rs` adapts `TerracottaTimer` from the same commit, with
 server block updates and fixed-size 3D text in Horizon.

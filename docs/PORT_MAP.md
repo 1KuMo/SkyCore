@@ -1576,14 +1576,25 @@ et les performances sous Windows restent à mesurer.
 - `dungeon_features.m7_dragons` reprend les coordonnées, le signal de flammes
   et l'ordre de priorité de [Wither Dragons dans OdinFabric 0.3.6](https://github.com/odtheking/OdinFabric/tree/833e0533ef9c47529b790612627a65618ebd5a58/src/main/kotlin/com/odtheking/odin/features/impl/boss).
   L'affichage M7 P5 comprend le décompte, les boîtes de spawn, le tracer
-  prioritaire, le titre, la santé et les annonces locales. Le décompte utilise
-  les mêmes pings serveur non nuls qu'Odin ; ses records de durée ne sont pas
-  portés. Licence : `licenses/odin/`.
-- `/pv [pseudo]` est un résumé natif indépendant inspiré de l'usage de
-  SkyBlockPv 1.10.1 : profils, niveau, bourse, banque et expérience Catacombes
-  quand disponibles via les API officielles Mojang/Hypixel. Il n'utilise ni
-  l'authentification SkyBlockPv ni son code. Sans clé Hypixel, un lien
-  SkyCrypt est proposé dans le chat local.
+  prioritaire, le titre Minecraft avec son, les PV reçus du serveur, le
+  contour et les annonces locales. Le décompte suit les pings non nuls,
+  plafonné à 20 TPS pour les paquets reçus en rafale, et l'annonce de spawn
+  attend le paquet d'apparition. Les records sont conservés par instance.
+  Horizon ne dessine qu'un modèle de dragon à la fois ; SkyCore peut suivre
+  les PV des autres dragons par paquet. Licence : `licenses/odin/`.
+- `/pv [pseudo]` reprend le thème NEU de SkyBlockPv 1.10.1 : fenêtre floutée,
+  onglets à icônes, menus de profil et de recherche, encadrés Info, Skills,
+  Slayer et Essence et aperçu du skin en 3D. Les données publiques viennent
+  de SkyProgression, sans clé personnelle. Le lien SkyCrypt reste disponible.
+  Le portrait n'affiche pas l'armure du joueur distant et les pages dépourvues
+  de données publiques (dont Museum) restent vides.
+- **SkySoft Server Info / Local Clock** reprend l'affichage FPS, ping, TPS
+  et heure locale à côté de la hotbar. F8 expose les interrupteurs et les
+  positions. Le ping est un aller-retour de diagnostic, plafonné à une
+  requête par seconde ; les TPS proviennent des mises à jour d'heure serveur.
+- **Croesus** surligne la meilleure estimation lorsque le coût d'ouverture
+  est connu, même si des récompenses n'ont pas de prix. `~` signale une
+  estimation incomplète ; `--` signifie que le coût n'a pas été reconnu.
 - `dungeon_map.enabled` et `dungeon_map.background_blur` complètent les
   interrupteurs de la carte Skyblocker ; la valeur par défaut reste
   `background_blur=false`, comme la configuration active de l'instance.

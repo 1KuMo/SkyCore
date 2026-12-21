@@ -22,6 +22,20 @@ SIGNATURE = (
     "```"
 )
 LICENSED_PNG = {
+    # Unmodified SkyBlockPv 1.10.1 NEU sprites (CC BY 4.0, see licenses/skyblockpv/).
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/box/box.png": "e0ab63138ccfda25da92851b85e73fd3738c39647a7eb1f00564c72e91988895",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/box/rounded_box_thin.png": "b65e4482d5b3a23c23958e065bb7da9615575e2ba304c810c5b6f20c39638bf3",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/box/title.png": "ef33c366580ff8d4da6d19700378b32c1b7d369e210809308ada2ae2f0cfa657",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/buttons/disabled.png": "d483da57d9f62d3f37a7e39acfbdf02ce6b38ba7be21d1353f9b482342453ee4",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/buttons/normal.png": "c348cd82b4f60e1db165742a592fa4a175c294f324163d77a2cad3081a687562",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/item/clipboard.png": "9c72d804232055a774dee158c005d5aa7bbf12e0c163a024e03105c9a3bf6efa",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/tabs/top/hovered.png": "7ac0e0a9153deeb6d8aa2d314add84c3379a22025571a0d0947561102af1fee8",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/tabs/top/normal.png": "c8a2f4fe82bc5f4bd74fcfa14f20fb0621fe39ab36ca546c58abc803b2b5bec9",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/tabs/top/selected.png": "f6404a91a99ecff7542e7bfaf2a4bfa0c61de7aad20639f485527904b7ae9b17",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/tabs/top/selected_hovered.png": "587759002ca49efcd3a704c70c02bf490ce9205e34260e10e3b0ebd81eb37947",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/textbox/hovered.png": "d483da57d9f62d3f37a7e39acfbdf02ce6b38ba7be21d1353f9b482342453ee4",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/textbox/normal.png": "c348cd82b4f60e1db165742a592fa4a175c294f324163d77a2cad3081a687562",
+
     "assets/skyblock_core/textures/gui/leap_button.png": "153bae925e6b6181020b340778b523bd75334fcb67887bf65e79dd6843e63272",
     "assets/skyblock_core/textures/gui/leap_button_highlighted.png": "1af8d79ddc853499808ae41b5290de5465c00beecc11f28887b689a6719f093d",
     "assets/skyblock_core/textures/gui/stella_caret_down.png": "7ee585b713973a0830b9d54ae7c22b06e1f27c448d325b5e9b91655b1e70829f",

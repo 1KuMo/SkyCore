@@ -204,6 +204,7 @@
       "tracer": true,
       "title": true,
       "health": true,
+      "outline": true,
       "confirm_death": true,
       "announce_spawn": true,
       "announce_lifetime": true,

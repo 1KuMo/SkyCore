@@ -46,7 +46,7 @@ struct HudSpec {
     fallback: [f32; 3],
     gate: &'static str,
 }
-const HUDS: [HudSpec; 15] = [
+const HUDS: [HudSpec; 17] = [
     HudSpec {
         label: "Dungeon Score / Crypts",
         section: "dungeon_hud",
@@ -106,6 +106,8 @@ const HUDS: [HudSpec; 15] = [
     skysoft_spec("SkySoft Item Name", "skysoft_layout/selected_item"),
     skysoft_spec("SkySoft Pet", "skysoft_layout/pet"),
     skysoft_spec("SkySoft HP Text", "skysoft_layout/health_text"),
+    skysoft_spec("SkySoft Server Info", "skysoft_layout/server_info"),
+    skysoft_spec("SkySoft Local Clock", "skysoft_layout/local_clock"),
     HudSpec {
         label: "Odin Mask Timers",
         section: "mask_hud",
@@ -218,6 +220,9 @@ fn merge(base: &mut Value, overlay: Value) {
 fn load(host: &dyn ClientHost) -> Result<Value, String> {
     let mut defaults: Value =
         serde_json::from_str(include_str!("../data/skyblock_core/config.json")).unwrap();
+    defaults["skysoft_information"] = crate::skysoft_server_info::Settings::defaults_json(
+        crate::skysoft_hud::load_information_config(host),
+    );
     let path = ConfigPath::new(FILE).map_err(|e| e.to_string())?;
     match host.data_files().read(&path) {
         Ok(bytes) => {
@@ -431,7 +436,8 @@ impl Screen {
         mouse: [f32; 2],
         button: i32,
     ) -> bool {
-        if self.profile.is_some() {
+        if let Some(profile) = &mut self.profile {
+            profile.click(mouse, button);
             return true;
         }
         self.init(host);
@@ -883,6 +889,10 @@ impl Screen {
         true
     }
     pub(super) fn char_typed(&mut self, host: &dyn ClientHost, c: char) {
+        if let Some(profile) = &mut self.profile {
+            profile.char_typed(c);
+            return;
+        }
         if self.inventory_editor {
             crate::inventory_buttons::editor_char(host, c);
             return;
@@ -949,7 +959,7 @@ impl Screen {
     ) {
         if let Some(profile) = &mut self.profile {
             paint::clear();
-            profile.draw(draw);
+            profile.draw(host, draw, mouse);
             return;
         }
         self.init(host);

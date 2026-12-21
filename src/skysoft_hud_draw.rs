@@ -1,6 +1,9 @@
 //! Adapt SkySoft's persistent local pose to DrawContext's per-call poses.
 use mod_api::client::hud_layout::PoseOp;
-use mod_api::{DrawContext, GuiDraw, ItemStack, Text};
+use mod_api::{
+    DrawContext, GuiDraw, GuiEntityLook, GuiEntityView, GuiPlayerProfile, GuiPlayerProfileError,
+    ItemStack, Text,
+};
 
 pub struct HudDraw<'a> {
     inner: &'a mut dyn DrawContext,
@@ -39,6 +42,26 @@ impl DrawContext for HudDraw<'_> {
     fn item_stack(&mut self, item: &ItemStack, at: [f32; 2], size: f32) -> bool {
         self.inner
             .item_stack(item, self.point(at), size * self.scale)
+    }
+    fn gui_nine_slice(&mut self, sprite: &str, [x, y, w, h]: [f32; 4], color: u32) {
+        let [x, y] = self.point([x, y]);
+        self.inner
+            .gui_nine_slice(sprite, [x, y, w * self.scale, h * self.scale], color);
+    }
+    fn player_profile(
+        &mut self,
+        profile: &GuiPlayerProfile,
+        mut view: GuiEntityView,
+    ) -> Result<(), GuiPlayerProfileError> {
+        let [x0, y0, x1, y1] = view.rect;
+        let [x0, y0] = self.point([x0, y0]);
+        let [x1, y1] = self.point([x1, y1]);
+        view.rect = [x0, y0, x1, y1];
+        view.size *= self.scale;
+        if let GuiEntityLook::At(point) = &mut view.look {
+            *point = self.point(*point);
+        }
+        self.inner.player_profile(profile, view)
     }
     fn text(&mut self, text: &str, at: [f32; 2], color: u32, shadow: bool) {
         let _ = self.gui_paint(&[GuiDraw::Text {

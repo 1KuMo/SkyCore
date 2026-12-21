@@ -127,10 +127,27 @@ fn config_value() -> &'static Value {
     })
 }
 
+pub(super) fn load_information_config(host: &dyn ClientHost) -> &'static Value {
+    &config(host)["information"]
+}
+
+pub(super) fn information_config() -> &'static Value {
+    &config_value()["information"]
+}
+
 /// Default editor bounds when the corresponding live resource/pet is absent.
 /// Live rendering supplies the precise content-dependent dimensions.
 pub fn layout_default(key: &str, screen: [f32; 2]) -> ([f32; 2], [f32; 2], f32) {
     let c = config_value();
+    let information = &c["information"];
+    if let Some((name, size)) = match key {
+        "server_info" => Some(("serverInfoDisplay", [62.0, 27.0])),
+        "local_clock" => Some(("realTimeDisplay", [40.0, 9.0])),
+        _ => None,
+    } {
+        let (at, scale) = place(&information[name]["position"], screen, size);
+        return (at, size, scale);
+    }
     let inv = &c["playerHud"]["inventoryHud"];
     let b = &c["playerHud"]["customBars"];
     let inventory = enabled(inv, "enabled");
@@ -889,8 +906,13 @@ fn bars(draw: &mut dyn DrawContext, c: &Value, inventory: bool, hud: &Hud, snaps
     }
 }
 
-pub fn render(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
+pub fn render(
+    host: &dyn ClientHost,
+    draw: &mut dyn DrawContext,
+    information: super::skysoft_server_info::Settings,
+) {
     let c = config(host);
+    super::skysoft_server_info::render(host, draw, &c["information"], information);
     let mut hud = HUD.lock().unwrap();
     if !hud.ready() {
         return;

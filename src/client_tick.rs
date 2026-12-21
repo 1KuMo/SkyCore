@@ -44,13 +44,10 @@ impl State {
                 "https://sky.shiiyu.moe/stats/{player}"
             )));
             let _ = host.chat_line(link);
-            let key = std::env::var("SKYCORE_HYPIXEL_API_KEY")
-                .ok()
-                .filter(|key| !key.trim().is_empty());
             self.settings
                 .lock()
                 .unwrap()
-                .open_profile(profile_viewer::Viewer::new(player, key));
+                .open_profile(profile_viewer::Viewer::new(player));
         }
         {
             let config = self.config.get_or_init(|| load_config(host));
@@ -87,6 +84,9 @@ impl State {
             eprintln!("skyblock_core: client_tick_post active (native mod loaded)");
         }
         let config = self.config.get_or_init(|| load_config(host));
+        skysoft_server_info::set_ping_enabled(
+            config.skysoft_information.server_info && config.skysoft_information.ping,
+        );
         HIDE_FALLING_BLOCK_MODELS.store(config.filters.falling_blocks, Ordering::Relaxed);
         let points = self
             .points
@@ -132,27 +132,6 @@ impl State {
             .lock()
             .unwrap()
             .refresh(host, boss_level);
-        if in_catacombs
-            && config.dragons.enabled
-            && self.dungeon_splits.lock().unwrap().master_seven()
-            && host
-                .local_player()
-                .and_then(|p| p.entity().position(host))
-                .is_some_and(dragons::in_arena)
-        {
-            if due_after(&self.last_dragon_scan, Duration::from_millis(100)) {
-                if let Some(level) = dungeon_map_level(host) {
-                    self.dragons
-                        .lock()
-                        .unwrap()
-                        .scan(host, level, &config.dragons, Instant::now());
-                }
-                *self.last_dragon_scan.lock().unwrap() = Some(Instant::now());
-            }
-        } else {
-            self.dragons.lock().unwrap().clear();
-            *self.last_dragon_scan.lock().unwrap() = None;
-        }
         let sidebar_skyblock =
             SKYBLOCK_SIDEBAR
                 .lock()
@@ -232,6 +211,23 @@ impl State {
             Instant::now(),
             &config.boss_overlays.hud,
         );
+        if in_catacombs
+            && config.dragons.enabled
+            && self.dungeon_splits.lock().unwrap().master_seven()
+            && let Some(player) = host.local_player()
+            && player
+                .entity()
+                .position(host)
+                .is_some_and(dragons::in_arena)
+            && let Some(level) = player.level(host)
+        {
+            self.dragons
+                .lock()
+                .unwrap()
+                .tick(host, level, &config.dragons);
+        } else {
+            self.dragons.lock().unwrap().clear();
+        }
         let terracotta_scope = if in_catacombs && config.boss_overlays.hud.terracottas {
             self.dungeon_splits
                 .lock()

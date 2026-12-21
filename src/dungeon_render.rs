@@ -60,7 +60,7 @@ impl State {
             if config.dragons.enabled && dragons::in_arena(pos) {
                 dragons::render(
                     &self.dragons.lock().unwrap(),
-                    pos,
+                    host,
                     &config.dragons,
                     &mut lines,
                     event.draw,

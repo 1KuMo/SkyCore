@@ -41,6 +41,14 @@ kind = "HEAD"
 helper = "src/mixins/skysoft_snapshot.rs"
 bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
 
+# Measure the same in-session round trip as Minecraft's network charts.
+[[native.mixin]]
+id = "skysoft_server_ping"
+target = "horizon_client::game::Game<'_>::tick"
+kind = "HEAD"
+helper = "src/mixins/skysoft_ping.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
+
 # Preserve vanilla's real heart sprites and animation, not invented health.
 [[native.mixin]]
 id = "skysoft_vanilla_hearts"
@@ -63,6 +71,30 @@ bindings = [
     { name = "game", ty = "&Game<'_>", value = "&*self" },
     { name = "packet", ty = "&C", value = "&packet" },
 ]
+
+[[native.mixin]]
+id = "m7_dragon_title"
+target = "horizon_client::game::Game<'_>::hud_into"
+kind = "HEAD"
+helper = "src/mixins/m7_dragon_title.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.mixin]]
+id = "m7_dragon_outline"
+target = "horizon_client::game::dragon::Game<'_>::dragon_fireball_geometry"
+kind = "HEAD"
+helper = "src/mixins/m7_dragon_outline.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "out", ty = "&Vec<Vertex>", value = "&*out" },
+]
+
+[[native.mixin]]
+id = "m7_dragon_outline_start"
+target = "horizon_client::game::dragon::Game<'_>::dragon_geometry"
+kind = "HEAD"
+helper = "src/mixins/m7_dragon_outline_start.rs"
+bindings = [{ name = "out", ty = "&Vec<Vertex>", value = "&*out" }]
 
 [[native.mixin]]
 id = "server_absorption_hud"

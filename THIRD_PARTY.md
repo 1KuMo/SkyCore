@@ -19,6 +19,7 @@ work or grant rights to Minecraft, Hypixel, or downloaded game assets.
 | [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni) | 9.8.0 enchantment tiers/chroma curve, used-Kismet marker and class-based Party Finder highlights | MPL-2.0 for identified Rust adaptations; the separate public enchant-threshold dataset is MIT. See [licenses/skyhanni/NOTICE.md](licenses/skyhanni/NOTICE.md). |
 | [networth-calculator](https://github.com/AzureAaron/networth-calculator) | Item valuation concepts and application-value data | Apache-2.0; see the upstream [license](https://github.com/AzureAaron/networth-calculator/blob/master/LICENSE). |
 | [Enhanced Storage](https://github.com/kdgaming0/Enhanced-Storage) | Unmodified 2.0.0 storage-overlay GUI sprites under `assets/skyblock_core/textures/gui/sprites/storage_overlay/` | GPL-3.0-only; see [licenses/enhanced_storage/README.md](licenses/enhanced_storage/README.md) and the bundled license text. |
+| [SkyBlockPv](https://github.com/meowdding/skyblock-pv) | Unmodified NEU GUI sprites from 1.10.1 and a layout reference for `/pv` | The imported sprites retain CC BY 4.0; see [licenses/skyblockpv/NOTICE.md](licenses/skyblockpv/NOTICE.md). |
 
 These are references and adaptations, not copied JARs. Any substantially
 derived or separately distributed component must continue to carry the
@@ -84,10 +85,12 @@ Party Finder uses public name lookup at `api.minecraftservices.com` and public
 Hypixel profile responses at `api.odtheking.com`, without a personal API key.
 Fetched profiles are not written to disk or bundled in the repository.
 
-The independent Profile Viewer uses the official Mojang and Hypixel API
-endpoints on request. The optional key is read from the process environment.
-SkyBlockPv was an interaction reference; its code and authentication flow are
-not bundled. The viewer also offers a link to SkyCrypt.
+The Profile Viewer uses official Mojang name resolution and Hypixel's public
+skill definitions; it requests the profile by UUID through the documented
+[SkyProgression API](https://github.com/tianiste/SkyProgression-API). It sends
+no account credentials and keeps only a short in-memory cache. No Java code
+or authentication flow from SkyBlockPv is bundled. The viewer also links to
+SkyCrypt.
 
 SkyCore can query public market/catalogue endpoints described in
 [`docs/INSTALLATION.md`](docs/INSTALLATION.md) and `src/economy.rs`. Their

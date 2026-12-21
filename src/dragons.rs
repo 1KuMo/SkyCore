@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 //! Passive port of OdinFabric 0.3.6 WitherDragons and WitherDragonsEnum.
 use super::*;
+use std::collections::BTreeMap;
 use std::sync::atomic::AtomicU64;
-use std::time::{Duration, Instant};
 
 const SPAWN_TICKS: u64 = 100;
 static SERVER_TICK: AtomicU64 = AtomicU64::new(0);
+static WORLD_EPOCH: AtomicU64 = AtomicU64::new(0);
 
 struct Statue {
     name: &'static str,
@@ -59,9 +60,61 @@ const STATUES: [Statue; 5] = [
     },
 ];
 
-type SpawnSignal = (mod_api::LevelRef, Instant, u64);
-static SPAWN_SIGNALS: Mutex<[Option<SpawnSignal>; 5]> = Mutex::new([None; 5]);
-static SPRAY_SIGNALS: Mutex<Vec<(mod_api::LevelRef, u32)>> = Mutex::new(Vec::new());
+const BEST_PATH: &str = "skyblock_core/dragon_bests.json";
+const MAX_EVENTS: usize = 256;
+type Level = mod_api::LevelRef;
+
+#[derive(Clone, Copy)]
+enum Observation {
+    Flames(usize, Instant),
+    Spawn(u32, Option<usize>),
+    Health(u32, f32),
+    Spray(u32),
+    StatueGone(usize),
+}
+
+#[derive(Default)]
+struct Packets {
+    level: Option<Level>,
+    events: Vec<(u64, Observation)>,
+    positions: HashMap<u32, [f64; 3]>,
+}
+
+impl Packets {
+    fn select_level(&mut self, level: Level) {
+        if self.level != Some(level) {
+            *self = Self {
+                level: Some(level),
+                ..Self::default()
+            };
+        }
+    }
+
+    fn push(&mut self, event: Observation) {
+        if self.events.len() < MAX_EVENTS {
+            self.events.push((server_tick(), event));
+        }
+    }
+}
+
+static PACKETS: OnceLock<Mutex<Packets>> = OnceLock::new();
+static TITLE: Mutex<Option<(Level, &'static str, u32)>> = Mutex::new(None);
+static TRACKING: AtomicBool = AtomicBool::new(false);
+thread_local! {
+    static MESH_START: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+pub fn start_m7_dragon_outline(first: usize) {
+    MESH_START.set(first);
+}
+
+pub fn m7_dragon_outline_start() -> usize {
+    MESH_START.get()
+}
+
+fn packets() -> &'static Mutex<Packets> {
+    PACKETS.get_or_init(|| Mutex::new(Packets::default()))
+}
 
 pub(super) fn in_arena([x, y, z]: [f64; 3]) -> bool {
     x > -7.0 && z > -7.0 && y <= 45.0
@@ -79,13 +132,71 @@ fn signal_statue([x, y, z]: [f64; 3]) -> Option<usize> {
 
 pub fn observe_m7_dragon_particles(level: mod_api::LevelRef, pos: [f64; 3]) {
     if let Some(i) = signal_statue(pos) {
-        let now = Instant::now();
-        let mut signals = SPAWN_SIGNALS.lock().unwrap();
-        if signals[i].is_none_or(|(source, at, _)| {
-            source != level || now.saturating_duration_since(at) >= Duration::from_secs(15)
-        }) {
-            signals[i] = Some((level, now, server_tick()));
+        let mut packets = packets().lock().unwrap();
+        packets.select_level(level);
+        packets.push(Observation::Flames(i, Instant::now()));
+    }
+}
+
+fn spawn_statue(pos: [f64; 3]) -> Option<usize> {
+    STATUES.iter().position(|statue| {
+        let [min, max] = statue.bounds;
+        (0..3).all(|axis| (min[axis]..max[axis]).contains(&pos[axis]))
+    })
+}
+
+pub fn observe_m7_dragon_spawn(level: Level, id: u32, pos: [f64; 3]) {
+    if pos.iter().all(|coordinate| coordinate.is_finite()) {
+        let mut packets = packets().lock().unwrap();
+        packets.select_level(level);
+        if packets.positions.len() >= 16 {
+            return;
         }
+        packets.positions.insert(id, pos);
+        packets.push(Observation::Spawn(id, spawn_statue(pos)));
+    }
+}
+
+pub fn observe_m7_dragon_health(level: Level, id: u32, hp: f32) {
+    if !hp.is_finite() {
+        return;
+    }
+    let mut packets = packets().lock().unwrap();
+    if packets.level == Some(level) && packets.positions.contains_key(&id) {
+        packets.push(Observation::Health(id, hp));
+    }
+}
+
+pub fn observe_m7_dragon_position(level: Level, id: u32, pos: [f64; 3]) {
+    let mut packets = packets().lock().unwrap();
+    if packets.level == Some(level)
+        && let Some(previous) = packets.positions.get_mut(&id)
+        && pos.iter().all(|coordinate| coordinate.is_finite())
+    {
+        *previous = pos;
+    }
+}
+
+pub fn remove_m7_dragon_entity(level: Level, id: u32) {
+    let mut packets = packets().lock().unwrap();
+    if packets.level == Some(level) {
+        packets.positions.remove(&id);
+    }
+}
+
+pub fn observing_m7_dragons() -> bool {
+    TRACKING.load(Ordering::Relaxed)
+}
+
+pub fn m7_dragon_statue_at(pos: [i32; 3]) -> bool {
+    observing_m7_dragons() && STATUES.iter().any(|statue| statue.block == pos)
+}
+
+pub fn observe_m7_dragon_statue_gone(level: Level, pos: [i32; 3]) {
+    if let Some(i) = STATUES.iter().position(|statue| statue.block == pos) {
+        let mut packets = packets().lock().unwrap();
+        packets.select_level(level);
+        packets.push(Observation::StatueGone(i));
     }
 }
 
@@ -100,14 +211,23 @@ fn server_tick() -> u64 {
 }
 
 pub fn reset_m7_dragon_packets() {
-    *SPAWN_SIGNALS.lock().unwrap() = [None; 5];
-    SPRAY_SIGNALS.lock().unwrap().clear();
+    *packets().lock().unwrap() = Packets::default();
+    *TITLE.lock().unwrap() = None;
+    TRACKING.store(false, Ordering::Relaxed);
+    WORLD_EPOCH.fetch_add(1, Ordering::Relaxed);
 }
 
-pub fn observe_m7_dragon_spray(level: mod_api::LevelRef, entity: u32) {
-    let mut signals = SPRAY_SIGNALS.lock().unwrap();
-    if signals.len() < 32 && !signals.contains(&(level, entity)) {
-        signals.push((level, entity));
+pub fn observe_m7_dragon_spray(level: Level, entity: u32) {
+    let mut packets = packets().lock().unwrap();
+    if packets.level == Some(level) && !packets.positions.is_empty() {
+        packets.push(Observation::Spray(entity));
+    }
+}
+
+pub fn take_m7_dragon_title(level: Level) -> Option<(&'static str, u32)> {
+    match TITLE.lock().unwrap().take() {
+        Some((source, title, color)) if source == level => Some((title, color)),
+        _ => None,
     }
 }
 
@@ -119,6 +239,7 @@ pub(super) struct Settings {
     pub tracer: bool,
     pub title: bool,
     pub health: bool,
+    pub outline: bool,
     pub confirm_death: bool,
     pub announce_spawn: bool,
     pub announce_lifetime: bool,
@@ -139,6 +260,7 @@ impl Default for Settings {
             tracer: true,
             title: true,
             health: true,
+            outline: true,
             confirm_death: true,
             announce_spawn: true,
             announce_lifetime: true,
@@ -178,6 +300,7 @@ impl Settings {
         out.tracer = boolean("tracer", out.tracer);
         out.title = boolean("title", out.title);
         out.health = boolean("health", out.health);
+        out.outline = boolean("outline", out.outline);
         out.confirm_death = boolean("confirm_death", out.confirm_death);
         out.announce_spawn = boolean("announce_spawn", out.announce_spawn);
         out.announce_lifetime = boolean("announce_lifetime", out.announce_lifetime);
@@ -207,223 +330,280 @@ enum TimerStyle {
 
 #[derive(Default)]
 struct Dragon {
-    signal: Option<(Instant, u64)>,
+    signal: Option<(u64, u64, Instant)>,
     entity: Option<u32>,
-    health: Option<(f32, [f64; 3])>,
     spawned: Option<u64>,
     times_spawned: u32,
     sprayed: bool,
-    statue_seen: bool,
     statue_broken: bool,
 }
 
 impl Dragon {
-    fn countdown(&self, tick: u64) -> Option<u64> {
-        if self.entity.is_some() {
+    fn countdown(&self, tick: u64, now: Instant) -> Option<u64> {
+        let (start, _, received) = self.signal?;
+        if self.spawned.is_some() {
             return None;
         }
-        self.signal
-            .map(|(_, start)| SPAWN_TICKS.saturating_sub(tick.saturating_sub(start)))
-            .filter(|&left| left > 0)
+        // A batch of queued pings must not run the countdown faster than 20 TPS.
+        let elapsed = now.saturating_duration_since(received).as_millis() / 50;
+        let ticks = tick
+            .saturating_sub(start)
+            .min(elapsed.min(SPAWN_TICKS.into()) as u64);
+        Some(SPAWN_TICKS.saturating_sub(ticks))
     }
 }
 
 #[derive(Default)]
 pub(super) struct Tracker {
     dragons: [Dragon; 5],
-    level: Option<mod_api::LevelRef>,
-    title: Option<(usize, Instant)>,
+    level: Option<Level>,
     last_death: Option<usize>,
+    sequence: u64,
+    bests: Option<BTreeMap<String, f32>>,
+    health: HashMap<u32, f32>,
+    epoch: u64,
 }
 
-fn message(host: &mut dyn ClientHost, text: String) {
-    let _ = host.chat_line(Text::literal(format!("[SkyCore] {text}")));
+fn message(host: &mut dyn ClientHost, statue: &Statue, tail: Text) {
+    let mut name = Text::literal(statue.name);
+    name.style.color = Some(format!("#{:06x}", statue.color & 0x00ff_ffff));
+    let _ = host.chat_line(Text::literal("[SkyCore] ").append(name).append(tail));
 }
 
 impl Tracker {
     pub(super) fn clear(&mut self) {
         if self.level.is_some() {
-            *self = Self::default();
+            self.reset(None);
             reset_m7_dragon_packets();
         }
     }
 
-    pub(super) fn scan(
-        &mut self,
-        host: &mut dyn ClientHost,
-        level: mod_api::LevelRef,
-        settings: &Settings,
-        now: Instant,
-    ) {
-        if self.level != Some(level) {
-            *self = Self {
-                level: Some(level),
-                ..Self::default()
-            };
+    fn reset(&mut self, level: Option<Level>) {
+        *self = Self {
+            level,
+            bests: self.bests.take(),
+            epoch: WORLD_EPOCH.load(Ordering::Relaxed),
+            ..Self::default()
+        };
+    }
+
+    pub(super) fn tick(&mut self, host: &mut dyn ClientHost, level: Level, settings: &Settings) {
+        if self.level != Some(level) || self.epoch != WORLD_EPOCH.load(Ordering::Relaxed) {
+            self.reset(Some(level));
         }
-        let signals = std::mem::take(&mut *SPAWN_SIGNALS.lock().unwrap());
-        let sprays = std::mem::take(&mut *SPRAY_SIGNALS.lock().unwrap());
-        let tick = server_tick();
-        for (i, (dragon, statue)) in self.dragons.iter_mut().zip(&STATUES).enumerate() {
-            if let Some(state) = level
-                .block_state(host, statue.block)
-                .and_then(|state| host.block_state_string(state))
-            {
-                if matches!(
-                    state.as_str(),
-                    "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
-                ) {
-                    if dragon.statue_seen {
-                        dragon.statue_broken = true;
-                        dragon.signal = None;
+        TRACKING.store(true, Ordering::Relaxed);
+        let events = {
+            let mut packets = packets().lock().unwrap();
+            packets.select_level(level);
+            std::mem::take(&mut packets.events)
+        };
+        for (tick, event) in events {
+            match event {
+                Observation::Flames(i, received)
+                    if self.dragons[i].signal.is_none()
+                        && self.dragons[i].spawned.is_none()
+                        && !self.dragons[i].statue_broken =>
+                {
+                    self.sequence += 1;
+                    self.dragons[i].signal = Some((tick, self.sequence, received));
+                    if settings.title {
+                        let statue = &STATUES[i];
+                        *TITLE.lock().unwrap() = Some((level, statue.name, statue.color));
+                        let _ = host.play_local_sound(
+                            &mod_api::SoundPlay::ui("minecraft:block.note_block.pling"),
+                            0,
+                        );
                     }
-                } else {
-                    dragon.statue_seen = true;
                 }
-            }
-            if let Some((source, at, start)) = signals[i]
-                && source == level
-                && tick.saturating_sub(start) < SPAWN_TICKS
-                && now.saturating_duration_since(at) < Duration::from_secs(15)
-                && !dragon.statue_broken
-                && dragon.signal.is_none()
-                && dragon.entity.is_none()
-            {
-                dragon.signal = Some((at, start));
-                if settings.title && self.title.is_none_or(|(_, then)| at >= then) {
-                    self.title = Some((i, at));
+                Observation::Spawn(id, Some(i)) => {
+                    let dragon = &mut self.dragons[i];
+                    dragon.entity = Some(id);
+                    self.health.remove(&id);
+                    self.set_alive(host, settings, i, tick);
                 }
+                Observation::Spawn(id, None) => {
+                    self.health.remove(&id);
+                }
+                Observation::Health(id, hp) => {
+                    if hp <= 0.0 {
+                        self.health.remove(&id);
+                        if let Some(i) = self.dragon_index(id) {
+                            self.finish(host, settings, i, Some(tick));
+                        }
+                    } else {
+                        self.health.insert(id, hp);
+                    }
+                }
+                Observation::StatueGone(i) => {
+                    self.dragons[i].statue_broken = true;
+                    self.finish(host, settings, i, None);
+                }
+                Observation::Spray(id) => self.spray(host, settings, id, tick),
+                Observation::Flames(..) => {}
             }
-            dragon.health = None;
         }
-        let Some(entities) = level.entities_in(host, [0.0, -64.0, 28.0], [120.0, 65.0, 155.0])
+        let packets = packets().lock().unwrap();
+        self.health
+            .retain(|id, _| packets.positions.contains_key(id));
+    }
+
+    fn dragon_index(&self, id: u32) -> Option<usize> {
+        self.dragons
+            .iter()
+            .position(|dragon| dragon.entity == Some(id))
+    }
+
+    fn set_alive(&mut self, host: &mut dyn ClientHost, settings: &Settings, i: usize, tick: u64) {
+        let dragon = &mut self.dragons[i];
+        if dragon.signal.is_some() && dragon.spawned.is_none() {
+            dragon.spawned = Some(tick);
+            dragon.times_spawned += 1;
+            dragon.sprayed = false;
+            if settings.announce_spawn {
+                message(
+                    host,
+                    &STATUES[i],
+                    Text::literal(format!(" dragon spawned ({})", dragon.times_spawned)),
+                );
+            }
+        }
+    }
+
+    fn spray(&mut self, host: &mut dyn ClientHost, settings: &Settings, id: u32, tick: u64) {
+        let Some(stand_pos) = host
+            .entity(id)
+            .filter(|e| {
+                e.kind(host)
+                    .is_some_and(|kind| kind.id(host) == "minecraft:armor_stand")
+            })
+            .and_then(|stand| stand.position(host))
         else {
             return;
         };
-        for entity in entities {
-            if !entity
-                .kind(host)
-                .is_some_and(|kind| kind.id(host) == "minecraft:ender_dragon")
+        let positions = &packets().lock().unwrap().positions;
+        for (dragon, statue) in self.dragons.iter_mut().zip(&STATUES) {
+            if let Some((at, pos)) = dragon
+                .spawned
+                .zip(dragon.entity.and_then(|id| positions.get(&id)))
+                && !dragon.sprayed
+                && (0..3).map(|i| (pos[i] - stand_pos[i]).powi(2)).sum::<f64>() <= 64.0
             {
-                continue;
-            }
-            let Some(pos) = entity.position(host) else {
-                continue;
-            };
-            let id = entity.id();
-            let matched = self
-                .dragons
-                .iter()
-                .position(|dragon| dragon.entity == Some(id))
-                .or_else(|| {
-                    STATUES.iter().enumerate().position(|(i, statue)| {
-                        let [min, max] = statue.bounds;
-                        self.dragons[i].signal.is_some()
-                            && self.dragons[i].entity.is_none()
-                            && (0..3).all(|axis| (min[axis]..max[axis]).contains(&pos[axis]))
-                    })
-                });
-            let Some(i) = matched else { continue };
-            let dragon = &mut self.dragons[i];
-            if dragon.entity.is_none() {
-                dragon.entity = Some(id);
-                dragon.spawned = Some(tick);
-                dragon.times_spawned += 1;
-                dragon.sprayed = false;
-                if settings.announce_spawn {
+                dragon.sprayed = true;
+                if settings.announce_spray {
+                    let count = tick.saturating_sub(at);
+                    let unit = if count == 1 { "tick" } else { "ticks" };
                     message(
                         host,
-                        format!(
-                            "{} dragon spawned ({})",
-                            STATUES[i].name, dragon.times_spawned
-                        ),
+                        statue,
+                        Text::literal(format!(" dragon was sprayed in {count} {unit}.")),
                     );
-                }
-            }
-            if let Some(hp) = host.living(entity).and_then(|living| living.health(host)) {
-                if hp <= 0.0 {
-                    self.died(host, settings, id);
-                } else if hp.is_finite() {
-                    dragon.health = Some((hp, pos));
-                }
-            }
-        }
-        for (source, id) in sprays {
-            if source != level {
-                continue;
-            }
-            let Some(stand) = host.entity(id).filter(|e| {
-                e.kind(host)
-                    .is_some_and(|kind| kind.id(host) == "minecraft:armor_stand")
-            }) else {
-                continue;
-            };
-            let Some(stand_pos) = stand.position(host) else {
-                continue;
-            };
-            for (dragon, statue) in self.dragons.iter_mut().zip(&STATUES) {
-                let Some((_, pos)) = dragon.health else {
-                    continue;
-                };
-                let distance_sq: f64 = (0..3).map(|i| (stand_pos[i] - pos[i]).powi(2)).sum();
-                if !dragon.sprayed
-                    && distance_sq <= 64.0
-                    && let Some(spawned) = dragon.spawned
-                {
-                    dragon.sprayed = true;
-                    if settings.announce_spray {
-                        let ticks = tick.saturating_sub(spawned);
-                        message(
-                            host,
-                            format!("{} dragon was sprayed in {ticks} ticks.", statue.name),
-                        );
-                    }
                 }
             }
         }
     }
 
     pub(super) fn died(&mut self, host: &mut dyn ClientHost, settings: &Settings, id: u32) {
-        if let Some((i, dragon)) = self
-            .dragons
-            .iter_mut()
-            .enumerate()
-            .find(|(_, dragon)| dragon.entity == Some(id))
-        {
-            dragon.signal = None;
-            dragon.entity = None;
-            dragon.health = None;
-            self.last_death = Some(i);
-            if let Some(at) = dragon.spawned.take()
-                && settings.announce_lifetime
-            {
-                let secs = server_tick().saturating_sub(at) as f32 / 20.0;
-                message(
-                    host,
-                    format!("{} dragon was alive for {secs:.2}s.", STATUES[i].name),
-                );
-            }
+        if let Some(i) = self.dragon_index(id) {
+            self.finish(host, settings, i, Some(server_tick()));
         }
     }
 
+    fn finish(
+        &mut self,
+        host: &mut dyn ClientHost,
+        settings: &Settings,
+        i: usize,
+        death_tick: Option<u64>,
+    ) {
+        let dragon = &mut self.dragons[i];
+        let spawned = dragon.spawned.take();
+        if dragon.signal.take().is_none() && dragon.entity.is_none() {
+            return;
+        }
+        if let Some(id) = dragon.entity.take() {
+            packets().lock().unwrap().positions.remove(&id);
+        }
+        self.last_death = Some(i);
+        if let Some((tick, at)) = death_tick.zip(spawned)
+            && settings.announce_lifetime
+        {
+            self.lifetime(host, i, tick.saturating_sub(at) as f32 / 20.0);
+        }
+    }
+
+    fn lifetime(&mut self, host: &mut dyn ClientHost, i: usize, secs: f32) {
+        let Ok(path) = mod_api::ConfigPath::new(BEST_PATH) else {
+            return;
+        };
+        let bests = self.bests.get_or_insert_with(|| {
+            host.data_files()
+                .read(&path)
+                .ok()
+                .filter(|bytes| bytes.len() <= 4096)
+                .and_then(|bytes| serde_json::from_slice::<BTreeMap<String, f32>>(&bytes).ok())
+                .unwrap_or_default()
+        });
+        let name = STATUES[i].name;
+        let old = bests.get(name).copied().unwrap_or(9999.0);
+        let annotation = if secs < old {
+            bests.insert(name.into(), secs);
+            if let Ok(bytes) = serde_json::to_vec_pretty(bests) {
+                let _ = host.data_files().write(&path, &bytes);
+            }
+            let mut best = Text::literal("New PB");
+            best.style.bold = Some(true);
+            best.style.color = Some("light_purple".into());
+            Text::literal(" (")
+                .append(best)
+                .append(Text::literal(format!(") Old PB was {old}")))
+        } else {
+            Text::literal(format!(" ({old})"))
+        };
+        message(
+            host,
+            &STATUES[i],
+            Text::literal(format!(" was alive for {secs}s!")).append(annotation),
+        );
+    }
+
     pub(super) fn chat(&mut self, host: &mut dyn ClientHost, settings: &Settings, line: &str) {
+        let Some(level) = self.level.filter(|_| settings.enabled) else {
+            return;
+        };
         if matches!(
             line,
             "[BOSS] Wither King: Oh, this one hurts!"
                 | "[BOSS] Wither King: I have more of those."
                 | "[BOSS] Wither King: My soul is disposable."
-        ) && let Some(i) = self.last_death.take()
-            && settings.confirm_death
-        {
-            message(host, format!("{} dragon counts.", STATUES[i].name));
+        ) {
+            self.tick(host, level, settings);
+            if let Some(i) = self.last_death.take().or_else(|| {
+                self.dragons
+                    .iter()
+                    .position(|dragon| dragon.signal.is_some())
+            }) {
+                if settings.confirm_death {
+                    message(host, &STATUES[i], Text::literal(" dragon counts."));
+                }
+                self.finish(host, settings, i, None);
+                self.last_death = None;
+            }
         }
+    }
+
+    pub(super) fn outline(&self, level: Level, id: u32) -> Option<u32> {
+        if self.level != Some(level) {
+            return None;
+        }
+        self.dragon_index(id)
+            .map(|i| STATUES[i].color & 0x00ff_ffff)
     }
 
     fn priority(&self) -> Option<usize> {
         self.dragons
             .iter()
             .enumerate()
-            .filter_map(|(i, dragon)| dragon.signal.map(|at| (at, i)))
+            .filter_map(|(i, dragon)| dragon.signal.map(|(_, order, _)| (order, i)))
             .min()
             .map(|(_, i)| i)
     }
@@ -452,7 +632,7 @@ fn timer(ticks: u64, settings: &Settings) -> (String, u32) {
 
 pub(super) fn render(
     tracker: &Tracker,
-    player: [f64; 3],
+    host: &dyn ClientHost,
     settings: &Settings,
     lines: &mut Vec<WorldLine>,
     draw: &mut dyn mod_api::WorldDrawContext,
@@ -461,125 +641,127 @@ pub(super) fn render(
         return;
     }
     let tick = server_tick();
+    let now = Instant::now();
     for (dragon, statue) in tracker.dragons.iter().zip(&STATUES) {
         if settings.boxes && dragon.signal.is_some() && !dragon.statue_broken {
+            let first = lines.len();
             box_edges(
                 lines,
                 box_corners(statue.bounds[0], statue.bounds[1]),
                 statue.color,
-                WorldDepth::ThroughWalls,
+                WorldDepth::Tested,
             );
+            for edge in &mut lines[first..] {
+                edge.width = 3.0;
+            }
         }
         if settings.timer
-            && let Some(left) = dragon.countdown(tick)
+            && let Some(left) = dragon.countdown(tick, now)
         {
             let (time, color) = timer(left, settings);
-            let _ = draw.text(&WorldText::new(
-                statue.spawn,
-                format!("{}: {time}", &statue.name[..1]),
-                color,
-                WorldDepth::ThroughWalls,
-            ));
+            let _ = draw.text(
+                &WorldText::new(
+                    statue.spawn,
+                    format!("{}: {time}", &statue.name[..1]),
+                    color,
+                    WorldDepth::ThroughWalls,
+                )
+                .scale(5.0),
+            );
         }
-        if settings.health
-            && let Some((hp, pos)) = dragon.health
-        {
-            let (scale, unit) = if hp >= 1e9 {
-                (1e9, "b")
-            } else if hp >= 1e6 {
-                (1e6, "m")
-            } else if hp >= 1e3 {
-                (1e3, "k")
-            } else {
-                (1.0, "")
+    }
+    if settings.health {
+        let packets = packets().lock().unwrap();
+        for (&id, &hp) in &tracker.health {
+            let Some(pos) = host
+                .entity(id)
+                .filter(|entity| {
+                    entity
+                        .kind(host)
+                        .is_some_and(|kind| kind.id(host) == "minecraft:ender_dragon")
+                })
+                .and_then(|entity| entity.position(host))
+                .or_else(|| packets.positions.get(&id).copied())
+            else {
+                continue;
             };
-            let color = if hp >= 750e6 {
-                0xff55ff55
-            } else if hp >= 500e6 {
-                0xffffff55
-            } else if hp >= 250e6 {
-                0xffffaa00
-            } else {
-                0xffff5555
-            };
-            let _ = draw.text(&WorldText::new(
-                pos,
-                format!("{:.1}{unit}", hp / scale),
-                color,
-                WorldDepth::ThroughWalls,
-            ));
+            let (text, color) = health_label(hp);
+            let _ =
+                draw.text(&WorldText::new(pos, text, color, WorldDepth::ThroughWalls).scale(5.0));
         }
     }
     if settings.tracer
         && let Some(i) = tracker.priority()
-        && tracker.dragons[i].countdown(tick).is_some()
+        && tracker.dragons[i].spawned.is_none()
+        && let Some(camera) = host.camera()
     {
+        let [yaw, pitch] =
+            [camera.yaw, camera.pitch].map(|degrees| f64::from(degrees).to_radians());
+        let forward = [
+            -yaw.sin() * pitch.cos(),
+            -pitch.sin(),
+            yaw.cos() * pitch.cos(),
+        ];
         lines.push(WorldLine::new(
-            [player[0], player[1] + 1.62, player[2]],
+            std::array::from_fn(|axis| camera.position[axis] + forward[axis]),
             STATUES[i].spawn,
             STATUES[i].color,
-            2.0,
-            WorldDepth::ThroughWalls,
+            3.0,
+            WorldDepth::Tested,
         ));
     }
 }
 
-pub(super) fn hud(
-    tracker: &Tracker,
-    draw: &mut dyn mod_api::DrawContext,
-    settings: &Settings,
-    now: Instant,
-) {
-    if !settings.enabled {
-        return;
-    }
-    if settings.title
-        && let Some((i, at)) = tracker.title
-        && now.saturating_duration_since(at) < Duration::from_secs(2)
-    {
-        let title = format!("{} is spawning!", STATUES[i].name);
-        let width = draw.text_width(&title);
-        let text = Text::literal(title);
-        {
-            let [w, h] = draw.size();
-            let _ = draw.gui_paint(&[
-                mod_api::GuiDraw::Push(vec![
-                    mod_api::client::hud_layout::PoseOp::Translate(w / 2.0 - width, h / 3.0),
-                    mod_api::client::hud_layout::PoseOp::Scale(2.0, 2.0),
-                ]),
-                mod_api::GuiDraw::Text {
-                    text,
-                    x: 0,
-                    y: 0,
-                    color: STATUES[i].color,
-                    shadow: true,
-                },
-                mod_api::GuiDraw::Pop,
-            ]);
-        }
-    }
-    if !settings.hud {
+pub(super) fn hud(tracker: &Tracker, draw: &mut dyn mod_api::DrawContext, settings: &Settings) {
+    if !settings.enabled || !settings.hud {
         return;
     }
     let Some(i) = tracker.priority() else { return };
-    let Some(left) = tracker.dragons[i].countdown(server_tick()) else {
+    let Some(left) = tracker.dragons[i].countdown(server_tick(), Instant::now()) else {
         return;
     };
     let (time, color) = timer(left, settings);
+    let statue = &STATUES[i];
+    let mut prefix = Text::literal(format!("{}: ", &statue.name[..1]));
+    prefix.style.color = Some(format!("#{:06x}", statue.color & 0x00ff_ffff));
+    let mut time = Text::literal(time);
+    time.style.color = Some(format!("#{:06x}", color & 0x00ff_ffff));
     let _ = draw.gui_paint(&[
         mod_api::GuiDraw::Push(vec![
             mod_api::client::hud_layout::PoseOp::Translate(settings.hud_at[0], settings.hud_at[1]),
             mod_api::client::hud_layout::PoseOp::Scale(settings.hud_scale, settings.hud_scale),
         ]),
         mod_api::GuiDraw::Text {
-            text: Text::literal(format!("{}: {time}", &STATUES[i].name[..1])),
+            text: Text::literal("").append(prefix).append(time),
             x: 0,
             y: 0,
-            color,
+            color: 0xffffffff,
             shadow: false,
         },
         mod_api::GuiDraw::Pop,
     ]);
+}
+
+fn health_label(hp: f32) -> (String, u32) {
+    let text = if hp >= 1e9 {
+        format!("{:.1}b", hp / 1e9)
+    } else if hp >= 1e6 {
+        format!("{:.1}m", hp / 1e6)
+    } else if hp >= 1e3 {
+        format!("{:.1}k", hp / 1e3)
+    } else {
+        (hp as u32).to_string()
+    };
+    let color = if hp >= 750e6 {
+        0xff55ff55
+    } else if hp >= 500e6 {
+        0xffffff55
+    } else if hp >= 250e6 {
+        0xffffaa00
+    } else {
+        0xffff5555
+    };
+    (text, color)
 }
 
 #[cfg(test)]
@@ -597,18 +779,37 @@ mod tests {
     }
 
     #[test]
-    fn timer_starts_at_five_seconds_and_stops_on_entity_arrival() {
+    fn countdown_limits_batched_pings_and_only_ends_on_actual_spawn() {
+        let start = Instant::now();
         let mut dragon = Dragon {
-            signal: Some((Instant::now(), 50)),
+            signal: Some((50, 1, start)),
             ..Dragon::default()
         };
         let settings = Settings::default();
-        assert_eq!(timer(dragon.countdown(50).unwrap(), &settings).0, "5000ms");
         assert_eq!(
-            timer(dragon.countdown(130).unwrap(), &settings),
+            timer(dragon.countdown(50, start).unwrap(), &settings).0,
+            "5000ms"
+        );
+        let four_seconds = start + Duration::from_secs(4);
+        assert_eq!(dragon.countdown(130, four_seconds), Some(20));
+        assert_eq!(
+            timer(dragon.countdown(250, four_seconds).unwrap(), &settings),
             ("1000ms".into(), 0xffff5555)
         );
-        dragon.entity = Some(42);
-        assert_eq!(dragon.countdown(50), None);
+        assert_eq!(
+            dragon.countdown(155, start + Duration::from_secs(6)),
+            Some(0)
+        );
+        dragon.spawned = Some(156);
+        assert_eq!(dragon.countdown(156, start + Duration::from_secs(6)), None);
+    }
+
+    #[test]
+    fn odin_hp_format_keeps_exact_color_thresholds_and_integer_low_health() {
+        assert_eq!(health_label(1e9), ("1.0b".into(), 0xff55ff55));
+        assert_eq!(health_label(500e6), ("500.0m".into(), 0xffffff55));
+        assert_eq!(health_label(250e6), ("250.0m".into(), 0xffffaa00));
+        assert_eq!(health_label(1200.0), ("1.2k".into(), 0xffff5555));
+        assert_eq!(health_label(200.9), ("200".into(), 0xffff5555));
     }
 }

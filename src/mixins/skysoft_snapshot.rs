@@ -1,6 +1,7 @@
 fn snapshot(game: &Game<'_>) {
     use horizon_gameplay::api_values::TryIntoApi;
     let Some(level) = game.native_client_level() else { return; };
+    skyblock_core::observe_hud_fps(game.fps.round() as u32);
     if !skyblock_core::skysoft_snapshot_due(level) { return; }
     // A refused component conversion is not an empty slot.
     let Some(hotbar) = game.inventory.iter().take(9)

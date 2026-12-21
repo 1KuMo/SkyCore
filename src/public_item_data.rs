@@ -90,6 +90,8 @@ pub struct Item {
     pub id: String,
     pub name: String,
     pub lore: Vec<String>,
+    pub material: Option<String>,
+    pub legacy_material: Option<i64>,
 }
 /// Skysoft StoragePreviews' bounded gzip-NBT `i` container payload.
 /// Keep raw public/server item fields for renderer-only icon reconstruction.
@@ -171,6 +173,8 @@ pub fn decode(contents: &Value) -> Option<Vec<Option<Item>>> {
                         .filter_map(Value::as_str)
                         .map(str::to_owned)
                         .collect(),
+                    material: item["id"].as_str().map(str::to_owned),
+                    legacy_material: item["id"].as_i64(),
                 })
             })
             .collect(),

@@ -50,6 +50,7 @@ pub(super) fn bool_field(
 }
 
 pub(super) fn load_config(host: &dyn ClientHost) -> Config {
+    skysoft_hud::load_information_config(host);
     let config = Config::default();
     // Per-instance settings override the bundled defaults. read_json is
     // resource-first for solver data; that order must not swallow a user's
@@ -102,6 +103,10 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
         .as_bool()
         .unwrap_or(true);
     config.skysoft_pet = value["skysoft_pet"]["enabled"].as_bool().unwrap_or(false);
+    config.skysoft_information = skysoft_server_info::Settings::load(
+        &value["skysoft_information"],
+        skysoft_hud::information_config(),
+    );
     config.skysoft_layout = value["skysoft_layout"].clone();
     config.masks = mask_hud::Settings::load(&value["mask_hud"]);
     config.inventory_buttons = value["inventory_buttons"]["enabled"]

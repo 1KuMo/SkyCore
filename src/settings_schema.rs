@@ -136,6 +136,29 @@ pub fn panels() -> Vec<Panel> {
             label: "HUD & Layout",
             groups: vec![
                 group(
+                    "SkySoft Server Info",
+                    Some("/skysoft_information/server_info"),
+                    vec![
+                        toggle("FPS", "/skysoft_information/fps"),
+                        toggle("Ping", "/skysoft_information/ping"),
+                        toggle("TPS", "/skysoft_information/tps"),
+                        Item {
+                            label: "Move / Resize",
+                            path: "/skysoft_layout/server_info",
+                            kind: Kind::HudEditor("server_info"),
+                        },
+                    ],
+                ),
+                group(
+                    "SkySoft Local Clock",
+                    Some("/skysoft_information/clock"),
+                    vec![Item {
+                        label: "Move / Resize",
+                        path: "/skysoft_layout/local_clock",
+                        kind: Kind::HudEditor("local_clock"),
+                    }],
+                ),
+                group(
                     "Zoom",
                     Some("/zoom/enabled"),
                     vec![slider("Factor", "/zoom/factor", 1.5, 10.0, 0.5)],
@@ -230,6 +253,7 @@ pub fn panels() -> Vec<Panel> {
                         toggle("Tracer", "/dungeon_features/m7_dragons/tracer"),
                         toggle("Title", "/dungeon_features/m7_dragons/title"),
                         toggle("Health", "/dungeon_features/m7_dragons/health"),
+                        toggle("Dragon Outline", "/dungeon_features/m7_dragons/outline"),
                         toggle(
                             "Death Confirmation",
                             "/dungeon_features/m7_dragons/confirm_death",

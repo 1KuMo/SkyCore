@@ -41,7 +41,8 @@ pub fn croesus_title(title: &str) -> bool {
     title.starts_with("Catacombs - Flo") || title.starts_with("Master Catacombs - Flo")
 }
 pub fn chest_name(name: &str) -> bool {
-    ["Wood", "Gold", "Diamond", "Emerald", "Obsidian", "Bedrock"].contains(&name)
+    ["Wood", "Gold", "Diamond", "Emerald", "Obsidian", "Bedrock"]
+        .contains(&name.strip_suffix(" Chest").unwrap_or(name))
 }
 
 fn worthless(id: &str) -> bool {
@@ -184,8 +185,15 @@ pub fn croesus(m: &Market, lore: &[String], settings: &Settings) -> Profit {
     for raw in lore {
         let line = crate::clean_zone_text(raw);
         let line = line.trim();
-        if line.contains("Contents") {
+        if matches!(line, "Contents" | "Contents:") {
             contents = true;
+            continue;
+        }
+        if line == "Cost" || line.starts_with("Cost:") {
+            contents = false;
+            if let Some(cost) = line.strip_prefix("Cost:").and_then(coin_cost) {
+                p.cost = Some(cost);
+            }
             continue;
         }
         if line.is_empty() {
@@ -264,22 +272,25 @@ pub fn reward(m: &Market, items: &[Reward], settings: &Settings) -> Profit {
     }
     p
 }
-/// Do not recommend a partial valuation over another chest with unknown drops.
+/// Rank the available net estimates. A missing reward price is shown as an
+/// estimate on that chest; a missing opening cost makes it unrankable.
 pub fn highlights(values: &[(usize, Profit)], m: &Market) -> Vec<(usize, u32)> {
-    if values.iter().any(|(_, p)| !p.complete()) {
-        return vec![];
-    }
     let mut ranked = values
         .iter()
-        .filter(|(_, p)| p.value > 0.0)
+        .filter(|(_, p)| p.cost.is_some())
         .collect::<Vec<_>>();
-    ranked.sort_by(|(ai, a), (bi, b)| b.value.total_cmp(&a.value).then(ai.cmp(bi)));
+    ranked.sort_by(|(ai, a), (bi, b)| {
+        b.value
+            .total_cmp(&a.value)
+            .then_with(|| b.complete().cmp(&a.complete()))
+            .then(ai.cmp(bi))
+    });
     let mut out = Vec::new();
     if let Some((slot, _)) = ranked.first() {
         out.push((*slot, 0x6000ff00));
     }
     if let (Some((slot, p)), Some(key)) = (ranked.get(1), m.sell("DUNGEON_CHEST_KEY")) {
-        if p.value > key * 2.0 {
+        if p.complete() && p.value > key * 2.0 {
             out.push((*slot, 0x60ffff00));
         }
     }
@@ -433,7 +444,13 @@ impl View {
         self.values.extend(values.into_iter().map(|(slot, profit)| {
             (
                 slot,
-                mod_api::Text::literal(compact(profit.value)),
+                mod_api::Text::literal(if profit.cost.is_none() {
+                    "--".to_owned()
+                } else if profit.complete() {
+                    compact(profit.value)
+                } else {
+                    format!("~{}", compact(profit.value))
+                }),
                 profit.color(),
             )
         }));
@@ -519,7 +536,7 @@ mod tests {
         );
     }
     #[test]
-    fn only_complete_profitable_chests_are_recommended_and_neutral_threshold_is_1000() {
+    fn ranks_known_costs_even_when_other_chests_are_incomplete() {
         let m = Market::default();
         let p = |v| Profit {
             value: v,
@@ -531,8 +548,26 @@ mod tests {
             vec![(11, 0x6000ff00)]
         );
         assert_eq!(p(999.0).color(), 0xff555555);
-        let mut missing = p(99999.0);
+        let mut missing = p(9999.0);
         missing.missing.push("unknown".into());
-        assert!(highlights(&[(11, p(5000.0)), (12, missing)], &m).is_empty());
+        assert_eq!(
+            highlights(&[(11, p(5000.0)), (12, missing.clone())], &m),
+            vec![(12, 0x6000ff00)]
+        );
+        missing.cost = None;
+        assert_eq!(
+            highlights(&[(11, p(-5000.0)), (12, missing), (13, p(0.0))], &m),
+            vec![(13, 0x6000ff00)]
+        );
+    }
+
+    #[test]
+    fn croesus_cost_can_follow_contents_without_a_separator() {
+        let lore = ["Contents:", "Unknown Drop", "Cost: 10,000 Coins"].map(str::to_owned);
+        let p = croesus(&Market::default(), &lore, &Settings::default());
+        assert_eq!(p.cost, Some(10_000.0));
+        assert_eq!(p.value, -10_000.0);
+        assert_eq!(p.missing, ["Unknown Drop"]);
+        assert!(chest_name("Bedrock Chest"));
     }
 }

@@ -22,7 +22,12 @@ impl TimestampFormat {
 }
 
 /// Pure formatter used by tests; `hour` is local time 0..=23.
+#[cfg(test)]
 pub fn format_prefix(format: TimestampFormat, hour: u32, minute: u32, second: u32) -> String {
+    format!("[{}] ", format_time(format, hour, minute, second))
+}
+
+fn format_time(format: TimestampFormat, hour: u32, minute: u32, second: u32) -> String {
     let (two_digit_hour, suffix) = match format {
         TimestampFormat::TwentyFourHour | TimestampFormat::TwentyFourHourSeconds => (hour, ""),
         TimestampFormat::TwelveHour | TimestampFormat::TwelveHourSeconds => {
@@ -38,21 +43,25 @@ pub fn format_prefix(format: TimestampFormat, hour: u32, minute: u32, second: u3
         TimestampFormat::TwentyFourHourSeconds | TimestampFormat::TwelveHourSeconds
     );
     if seconds {
-        format!("[{two_digit_hour:02}:{minute:02}:{second:02}{suffix}] ")
+        format!("{two_digit_hour:02}:{minute:02}:{second:02}{suffix}")
     } else {
-        format!("[{two_digit_hour:02}:{minute:02}{suffix}] ")
+        format!("{two_digit_hour:02}:{minute:02}{suffix}")
     }
 }
 
-#[cfg(any(unix, windows))]
 pub fn now_prefix(format: TimestampFormat) -> Option<String> {
+    now_time(format).map(|time| format!("[{time}] "))
+}
+
+#[cfg(any(unix, windows))]
+pub(super) fn now_time(format: TimestampFormat) -> Option<String> {
     // SAFETY: a null output pointer asks the C runtime to return the time only.
     let time = unsafe { libc::time(std::ptr::null_mut()) };
     if time == -1 {
         return None;
     }
     let tm = local_time(time)?;
-    Some(format_prefix(
+    Some(format_time(
         format,
         tm.tm_hour as u32,
         tm.tm_min as u32,
@@ -75,7 +84,7 @@ fn local_time(time: libc::time_t) -> Option<libc::tm> {
 }
 
 #[cfg(not(any(unix, windows)))]
-pub fn now_prefix(_: TimestampFormat) -> Option<String> {
+pub(super) fn now_time(_: TimestampFormat) -> Option<String> {
     None
 }
 
