@@ -1,5 +1,8 @@
 # Live score and completed-arrow protection
 
+These are notes from the initial implementation. The
+[tracker](OPTIMIZATION_TRACKER.md) records later tests and the current build.
+
 ## Replaced HUD
 
 The old **Dungeon HUD** panel (background, secrets/devices/phase/timers and

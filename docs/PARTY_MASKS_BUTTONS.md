@@ -2,15 +2,16 @@
 
 ## Validation boundary
 
-These changes are source-only. No Rust check/test/build or native client launch
-has been performed for this pass: the user is playing and requested deferring
-compilation. Earlier validation results apply to the earlier snapshot, not
-these additions. Do not describe this work as validated or visually identical.
+The initial pass deferred compilation and client launch. For later Rust and
+native build results, see the [tracker](OPTIMIZATION_TRACKER.md). These results
+do not establish visual parity or behavior on Hypixel.
 
-The user subsequently reported a failed native build: `ItemStack::lore`
-returns a vector, not an `Option`. The call now uses `map` instead of
-`and_then`, addressing both reported type errors; the two reported warnings
-were also removed. No successful rebuild has been observed since that fix.
+A static review of the inventory-button editor was completed: F8 opening,
+editor rendering, click/drag/release/scroll/key/char routing, hit-testing in
+GUI coordinates, pending-key capture, deferred save on commit/release/close and
+merge-preserving writes were checked against the SDK signatures. No blocking
+type or routing error was found by that review. It is not a substitute for a
+Rust build or an in-game test.
 
 ## Implemented source
 

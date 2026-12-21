@@ -4,7 +4,7 @@
 
 Dungeon overlays, puzzle and terminal helpers, inventory tools, and market information — without rebuilding a Java modpack.
 
-> **Experimental, source-first project.** SkyCore is a **native Horizon mod**, not a Fabric/Forge mod or a `.jar`. Some features have only been tested against local fixtures, not exhaustively on Hypixel. Read the [feature status](docs/PORT_MAP.md) and [limitations](#limitations--safety) before using it.
+> **Experimental, source-first project.** SkyCore is a **native Horizon mod**, not a Fabric/Forge mod or a `.jar`. Some features have only been tested against local fixtures, not exhaustively on Hypixel. Read the [feature status](docs/PORT_MAP.md), the [installation guide](docs/INSTALL.md), the [validation tracker](docs/OPTIMIZATION_TRACKER.md) and [limitations](#limitations--safety) before using it.
 
 ## Why this exists
 
@@ -18,10 +18,10 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | --- | --- |
 | Dungeon navigation | Received-map HUD, room detection, secret waypoints, door and starred-mob highlights |
 | Dungeon puzzles | Blaze, Three Weirdos, Quiz, Boulder, Creeper Beams, Ice Fill, Water Board, Tic-Tac-Toe and teleport-maze helpers |
-| Dungeon assistance | Blood Camp markers and timer, Mage Beam particle restoration, manual class-ability trigger |
-| F7/M7 terminals | Starts With, Select All Colors, Numbers, Panes, Rubix and Melody, with an optional Odin-style GUI |
+| Dungeon assistance | Blood Camp markers and timer, Mage Beam particle restoration, manual class-ability trigger, M4 Thorn Mob Counter (25-ring F4 with Include F4) and F6/M6 Terracotta Timer |
+| F7/M7 terminals | Starts With, Select All Colors, Numbers, Panes, Rubix and Melody, with an optional Odin-style GUI; Custom Terminal Interface supports Maximum custom terminals and a 1–3× zoom factor, with hitboxes derived from the same grid as the drawing |
 | F7/M7 devices | Simon Says, Arrow Align and Arrows Device / I4 |
-| Run information | Dungeon splits, live Skyblocker score/rank, boss phases, selected alerts and cooldowns |
+| Run information | Dungeon splits, live Skyblocker score/rank, boss phases, Thorn and Sadan phase HUDs, selected alerts and cooldowns |
 | Inventory | Local Item List with search, Info / Recipes / Uses, favorites, slot protection and bindings |
 | Inventory usability | Scrollable text tooltips, enchantment tier/chroma colors, cached Ender Chest/backpack hover previews and manual BIN-price clipboard suggestions |
 | Spirit Leap | Skyblocker-style map and class menu with manual head/keyboard selection |
@@ -31,7 +31,7 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | F8 interface | Stella-style categories, live settings, HUD dragging, resizing and snapping |
 | SkySoft HUD | Hotbar, armor, resource bars, independently movable HP text, steady hearts and experimental pet rendering |
 | Chat | Duplicate compaction, timestamps, copy, longer history, animations and All / DM / Party tabs |
-| New, unvalidated source | Live Skyblocker score, Leap overlay, uncapped menus, Slime pivot fix, completed-arrow guard, Odin mask HUD, inventory-button editor, Party Finder stats, selected Noamm party/requeue actions |
+| Experimental, pending live validation | Absorption HUD mirror, live Skyblocker score, Leap overlay, uncapped menus, Slime pivot fix, completed-arrow guard, Odin mask HUD, inventory-button editor, Party Finder stats, selected Noamm party/requeue actions |
 
 These are ports/adaptations of selected behaviors, **not complete replacements for every feature of the original mods**. Terminal hints work on the real server slots; an optional Odin-style GUI and scale override are visual only, and a click is sent only for an explicit manual gesture. Sources and credits: [THIRD_PARTY.md](THIRD_PARTY.md).
 
@@ -44,8 +44,9 @@ These are ports/adaptations of selected behaviors, **not complete replacements f
 | Native internals catalog | `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` |
 | Development Rust | **1.99.1**, matching the tested native toolchain |
 | Runtime platform tested | Linux x86-64 |
+| Windows | Not validated; see [Windows portability](docs/WINDOWS_PORTABILITY.md) |
 
-The exact pins live in [`horizon-mod.toml`](horizon-mod.toml) and [`rust-toolchain.toml`](rust-toolchain.toml). **Do not assume that another Nightly, SDK, platform, or Java mod loader is compatible.** Windows/macOS have not been validated for SkyCore.
+The exact pins live in [`horizon-mod.toml`](horizon-mod.toml) and [`rust-toolchain.toml`](rust-toolchain.toml). **Do not assume that another Nightly, SDK, platform, or Java mod loader is compatible.** Windows and macOS have not been validated for SkyCore; Windows steps in [`INSTALL.md`](docs/INSTALL.md) are experimental.
 
 ## Installation
 
@@ -60,7 +61,7 @@ The tested base identifies itself as **Nightly 2026-12-13 · 7ec3f5b**. At the t
 ```bash
 horizon-launcher install nightly
 horizon-launcher versions --installed
-horizon-launcher instance create SkyCore
+horizon-launcher instance create skyblock
 ```
 
 **`nightly` is a moving alias, not a reproducibility pin.** Verify that the installed base matches the full commit above. If it has moved, stop: obtain the matching official base/SDK or wait for a tested SkyCore compatibility update. Do not edit the manifest to a newer hash just to make a build start.
@@ -86,7 +87,7 @@ Python **3.11+** is required for the helper scripts. Install Horizon's own nativ
 
 ```bash
 horizon-launcher rust install
-python3 tools/build_native.py --instance SkyCore --trust-native-code
+python3 tools/build_native.py --instance skyblock --trust-native-code
 ```
 
 If the launcher is not on your `PATH`, add `--launcher /path/to/horizon-launcher`. The build wrapper uses the official `native-build` pipeline. It does **not** substitute a plain `cargo build`.
@@ -98,12 +99,12 @@ If the launcher is not on your `PATH`, add `--launcher /path/to/horizon-launcher
 Use the **exact native version printed by your build**, for example:
 
 ```bash
-horizon-launcher play --instance SkyCore --version native-7ec3f5b-YOUR_BUILD_ID
+horizon-launcher play --instance skyblock --version native-7ec3f5b-YOUR_BUILD_ID
 ```
 
 `YOUR_BUILD_ID` is a placeholder, not a downloadable release. Starting the base Nightly instead will not load the compiled mod.
 
-See the [installation and troubleshooting guide](docs/INSTALLATION.md) for SDK problems, configuration, updates, and uninstalling.
+See the [installation and troubleshooting guide](docs/INSTALL.md) for Linux and Windows prerequisites, SDK problems, configuration, updates and uninstalling. For agent-assisted verification use [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md); [`docs/INSTALLATION.md`](docs/INSTALLATION.md) keeps the shorter historical notes.
 
 ## Configuration & controls
 
@@ -145,12 +146,18 @@ See [the port status](docs/SKYSOFT_PARITY.md) for known limits.
 
 ## Limitations & safety
 
-- The new absorption/inventory usability batch passes Rust unit tests but still
-  needs native and graphical validation. Storage previews are **last seen**
-  copies of manually opened pages; BIN clipboard amounts are suggestions only.
-  See [scope and remaining limits](docs/INVENTORY_VISUALS.md).
+- The absorption/inventory batch passes Rust tests and is included in the final
+  Linux native build `native-7ec3f5b-09d775d9229e`, but live graphical validation
+  is still pending. Storage previews are **last seen** copies of manually
+  opened pages; BIN clipboard amounts are suggestions only. See
+  [scope and remaining limits](docs/INVENTORY_VISUALS.md).
 
-- The new masks/buttons/party and score/Leap/Slime/FPS changes have **not passed a native build or graphical validation**. A reported lore API type error was corrected without rebuilding. See [current scope and remaining gaps](docs/PARTY_MASKS_BUTTONS.md) and [score/Slime/FPS details](docs/CLEAR_SCORE_SLIME_FPS.md).
+- The masks/buttons/party, score/Leap/Slime/FPS and boss/terminal HUD additions
+  are compiled in the native build but have **not passed live graphical or
+  Hypixel validation**. Windows remains unvalidated. See
+  [current scope and remaining gaps](docs/PARTY_MASKS_BUTTONS.md),
+  [score/Slime/FPS details](docs/CLEAR_SCORE_SLIME_FPS.md) and
+  [Windows portability](docs/WINDOWS_PORTABILITY.md).
 - The experimental Noamm actions can send `/p list`, reinvitations and automatic queue commands when enabled. Disable **Party Helper** and **Auto Requeue** separately in F8 to turn off both; automatic combat, movement and kicking are not included.
 
 - **Use at your own risk on Hypixel.** Visual assistance is not a promise of server approval or protection against bans. Check the current server rules.
@@ -175,6 +182,12 @@ git diff --check
 
 These tests do not start Minecraft or need an account. A native build is a **separate required validation** for runtime changes.
 
+- [Installation guide](docs/INSTALL.md)
+- [Agent setup and verification prompt](docs/AGENT_SETUP.md)
+- [Windows portability audit](docs/WINDOWS_PORTABILITY.md)
+- [Publication checklist](docs/GITHUB_CHECKLIST.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Optimization and validation tracker](docs/OPTIMIZATION_TRACKER.md)
 - [Developer guide](docs/DEVELOPMENT.md)
 - [Contributor guide](CONTRIBUTING.md)
 - [Instructions for future agents](AGENTS.md)

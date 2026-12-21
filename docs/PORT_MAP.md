@@ -1,146 +1,140 @@
 # Port map
 
-## Absorption and inventory usability — pending native validation
+L’[architecture](ARCHITECTURE.md) indique les modules actuels, et le
+[tracker](OPTIMIZATION_TRACKER.md) donne le build et les résultats de validation
+de référence. Les notes datées ci-dessous décrivent leurs propres snapshots :
+« non compilé » dans un lot ancien ne décrit pas le build natif actuel.
 
-The SkySoft heart HUD now mirrors server-owned absorption until its next
-authoritative reduction/zero, rather than losing shields to local clamping.
-Protection/bind/swap decorations render before item tooltips.
+| Puzzle | État actuel |
+|---|---|
+| Tic-Tac-Toe | Mixin passif actif, reconstruction depuis les cartes reçues et oracle Skyblocker. Essai isolé antérieur réussi ; validation Hypixel du build actuel à faire. |
+| Water Board | Origine centre→coin corrigée, pattern/gates et ordre des leviers couverts hors jeu. L’assistant s’abstient sans lecture fiable ; timings à vérifier en jeu. |
+| Ice Fill | Trois grilles fixes Skyblocker, reconnaissance corrigée pour le core avec barrière, tracés rouges indépendants. Tests de chemin et de géométrie ; confirmation en jeu à faire. |
 
-Added independent F8 switches for Croesus run status (green/yellow/red, used
-Kismet checkmark), SkyHanni enchant tiers/glyph chroma, Skysoft-style wheel
-tooltips, cached Skyblocker-style Ender Chest/backpack hover previews, and manual
-BIN price clipboard suggestions (Lowest BIN minus 50,000, on-screen notice).
-Nothing automatically clicks, lists, prices or moves an item. Private storage
-contents remain in instance data and are not published.
+## Absorption Hyperion — état du lot initial
 
-Validation: **242 Rust unit tests passed, one oracle test ignored**, using the
-local pinned API; the reviewed public feature sources match those tested.
-Three absorption-related mixins passed isolated application on a control FNR
-wrapper. No full native build, Windows run or graphical Hypixel validation
-was performed. Detailed provenance, behavior and limitations:
-[INVENTORY_VISUALS.md](INVENTORY_VISUALS.md).
+L'affichage des cœurs du HUD SkySoft conserve la dernière quantité
+d'absorption reçue pour le joueur local, jusqu'à la prochaine mise à jour
+serveur (dégâts, expiration ou nouveau bouclier). Il n'ajoute pas un délai
+arbitraire de cinq secondes et ne modifie ni la santé ni les dégâts réels.
+Le rendu et le placement des cœurs stabilisés utilisent la même quantité.
+Sans métadonnée reçue, le rendu natif reste la référence ; un HUD entièrement
+remplacé par un autre mod est respecté.
 
-## Lava to Water and F8 branding — pending native validation
+Le miroir est isolé par monde et identifiant d'entité, puis effacé à la mort,
+au login/respawn et lors d'un tick sans monde. Trois tests Rust isolés passent
+(persistance et consommation, invalidation de contexte, valeurs invalides).
+Les trois mixins concernés passent l'application isolée sur une copie de
+contrôle FNR avec le corps épinglé de `native_health_hud`. Pas de compilation
+native ni de validation Hyperion en jeu. Publication différée à la demande
+de l'utilisateur, pour grouper avec la prochaine fonctionnalité.
 
-F8 → Visuals → **Lava to Water** is off by default. Nearby lava surfaces use
-the active pack's animated water sprites, biome tint and translucent layer.
-Defrosted water is used when that pack is active; no extra pack is required.
-World fluid state, damage, collision, flow and emitted world light stay lava.
-The switch rebuilds loaded sections using the renderer-only F3+A invalidation.
-Lava immersion effects and distant LOD terrain are unchanged; conversion is
-disabled with shader packs.
+## Lava to Water — état du lot initial
 
-The reported `E_UNSUPPORTED_MACRO` in `present_chunks` is addressed by wrapping
-its call in `update_world`, rather than instrumenting its `uploads` parameter.
-Both mixins pass isolated `horizon-mixins apply` on a control copy of the FNR
-wrapper using the pinned `update_world` body. Two isolated Rust policy tests
-pass. No successful full native rebuild or in-game/Windows validation is
-claimed. F8 now says **SkyCore user**, without removing Stella credits.
-No resource-pack textures or private migration manifests are bundled.
+F8 → Visuals → **Lava to Water** (`visuals.lava_to_water`, désactivé par défaut).
+Les surfaces de lave des sections proches reprennent les sprites d'eau animés
+du pack actif, sa teinte de biome et la couche translucide, sans pack additionnel.
+Avec Defrosted actif, ce sont donc ses textures d'eau qui sont utilisées.
+Le changement reconstruit les sections comme F3+A ; aucun état du monde,
+dégât, collision, flux réel ou éclairage émis dans le monde n'est modifié.
 
-## Duplicate-role Leap and manual zoom — pending native validation
+Limites : conversion désactivée avec un pack de shaders ; terrain lointain
+(LOD), brouillard et effets d'immersion de la lave non remplacés. Deux tests
+Rust isolés passent (sprites/flags et teinte), mais ni compilation native ni
+validation en jeu n'ont été effectuées. Après l'erreur `E_UNSUPPORTED_MACRO`
+dans `present_chunks`, l'interception enveloppe son appel depuis `update_world`
+(`WRAP_OPERATION`) au lieu d'instrumenter sa variable `uploads`. Les deux
+mixins passent `horizon-mixins apply` sur une copie de contrôle du wrapper FNR,
+avec le corps `update_world` de la révision épinglée ; ceci ne remplace pas
+la compilation native complète.
+Le libellé utilisateur F8 devient **SkyCore user** ; les crédits restent inchangés.
 
-Leap keeps remembered teammate names in fixed role positions and uses unplayed
-class positions for duplicates, including during boss fights. Death/disconnect
-does not shift the remaining players; keys and mouse share rendered name-bound
-intents. Leap-map heads are doubled in base size. See [LEAP_OVERLAY.md](LEAP_OVERLAY.md).
+## Performances de l'inventaire — cache ciblé, à valider en jeu
 
-Hold Left Ctrl for a rebindable 4× zoom, configurable in F8 → HUD & Layout.
-See [ZOOM.md](ZOOM.md). Five isolated assignment/zoom policy tests pass;
-native integration remains unvalidated.
+La capture locale confirme un goulot CPU et non un plafond FPS :
+`item_crash_details` représente environ 34,6 % des échantillons CPU principaux.
+Le nouveau mixin `cached_item_crash_details` mémorise le texte des composants
+inchangés sans retirer les détails des rapports de crash ni modifier le rendu.
+Quatre tests isolés du cache passent ; le mixin est compilé dans le build natif
+`native-7ec3f5b-09d775d9229e` et la passe complète (caches de présentation,
+profil optionnel) est documentée dans le tracker et
+[INVENTORY_PERFORMANCE.md](INVENTORY_PERFORMANCE.md). La confirmation visuelle
+en jeu reste à faire.
 
-## Dungeon-only player outlines — pending native validation
+## Score en clear, Slime et FPS menus — état du lot initial
 
-Player outlines are cleared outside dungeons. Inside, only observed live
-teammates get a role color: Mage blue, Tank green, Berserker orange, Archer red,
-Healer purple. NPC labels/types and unrecognized player-shaped entities are
-excluded. The map and Leap palettes are unchanged.
-See [PLAYER_OUTLINES.md](PLAYER_OUTLINES.md) for gates and validation limits.
+Le score Skyblocker relit désormais la sidebar au tick client et non seulement
+au dessin du scoreboard, tolère les labels colorés/espacés et récupère le
+chronomètre depuis `Time Elapsed` lorsque les champs de progression sont
+présents. Le pivot Slime est vérifié par coffre chargé pour la seule salle
+Slime (`SW` au lieu du coin clay `NE`), sans rotation globale des autres
+salles. Les menus focalisés (inventaire, chat, pause, options, écran-titre)
+sont illimités (`260`) via `performance.uncapped_menus` et le mixin
+`focused_menu_fps`, sans réappliquer les plafonds batterie/autres mods dans
+ces menus. Les Inventory Buttons sont masqués et non cliquables dans Spirit
+Leap. Détails, limites et
+vérifications statiques : [CLEAR_SCORE_SLIME_FPS.md](CLEAR_SCORE_SLIME_FPS.md).
+Aucune compilation, test Rust ou validation native pour ces ajustements.
 
-## Inventory performance and Leap buttons — pending native validation
+## Leap Skyblocker et durée orange Phoenix — état du lot initial
 
-A local capture identified a CPU bottleneck, not an FPS cap:
-`item_crash_details` accounted for about 34.6% of main-thread CPU samples.
-The `cached_item_crash_details` mixin caches unchanged component diagnostic
-text without removing crash-report details or changing rendering. Four isolated
-cache tests pass; the mixin still needs native compilation and measurement.
-See [INVENTORY_PERFORMANCE.md](INVENTORY_PERFORMANCE.md).
+Leap reprend les sprites, visages 2D et métriques du `LeapOverlay` Skyblocker
+activé, avec la map au-dessus et clic manuel d'une tête vers le slot serveur
+du joueur. Les classes gardent leurs positions fixes. Voir
+[comportement et limites graphiques](LEAP_OVERLAY.md).
 
-Inventory Buttons are hidden and non-clickable in Spirit Leap, even if the
-Leap overlay is disabled. Other inventory screens retain their buttons.
+La durée orange Phoenix est réduite de 80 à 60 ticks à la demande de
+l'utilisateur ; la recharge totale reste 60 secondes. Aucune compilation ou
+validation native supplémentaire n'est revendiquée.
 
-## Live score, Slime pivot and uncapped menus — unvalidated source additions
+Protection Arrow Align renforcée pour les rafales : chaque clic manuel autorisé
+est compté immédiatement avant la réponse serveur ; les confirmations de
+rotation consomment ce compteur. Les clics excédentaires sont donc bloqués même
+si l'écran n'a pas encore reçu zéro, sans verrou permanent après un clic de mate.
 
-The Skyblocker-style live dungeon score reads the sidebar on the client tick
-instead of only when the scoreboard is drawn, tolerates colored/spaced labels,
-and recovers the clock from `Time Elapsed` when the progress fields are present.
-The Slime pivot is verified from loaded chests for the `Slime` room only (`SW`
-instead of the clay `NE` corner), without rotating other rooms. Focused menus
-(inventory, chat, pause, options, title screen) use Horizon's unlimited `260`
-sentinel via `performance.uncapped_menus` and the `focused_menu_fps` mixin without
-reapplying battery or native-mod caps in those focused menus. Details, limits and static
-checks: [CLEAR_SCORE_SLIME_FPS.md](CLEAR_SCORE_SLIME_FPS.md). No Rust compile,
-Rust test or native validation was run for these adjustments.
+## Score Skyblocker et protection Arrow Align — état du lot initial
 
-## Skyblocker Leap and Phoenix orange duration — unvalidated source additions
+L'ancien panneau Dungeon HUD est remplacé par le score/rang dynamique de
+Skyblocker et une ligne Crypts désactivable séparément. La protection des cadres
+Arrow Align fonctionne aussi avant Goldor, bloque à zéro et se libère sur la
+rotation reçue si un autre joueur dérègle la flèche. Aucun clic automatique.
+Voir [comportement et validation différée](SCORE_AND_ARROW_GUARD.md) et
+[provenance Skyblocker](../licenses/skyblocker/NOTICE.md).
 
-Leap uses the active Skyblocker `LeapOverlay` sprites, 2D faces and metrics, with
-the map above and a manual head click bound to the player's server slot. Classes
-keep fixed positions. See [behavior and graphical limits](LEAP_OVERLAY.md).
+## F8 Stella — 19 décembre
 
-Phoenix's orange invulnerability duration is shortened from 80 to 60 ticks at
-the user's request; the total 60-second cooldown is unchanged. No additional
-compile or native validation is claimed.
+Écran en colonnes, renderer Lumina natif et police Montserrat du JAR.
+Toggles, recherche, saisie/sliders numériques, déplacement et échelle des HUDs
+testés dans un client isolé ; configuration appliquée sans redémarrage.
+168 tests Rust, 5 Python et oracle géométrique du JAR réussis.
+Le compactage chat SkySoft (retrait de la ligne précédente, compteur gris,
+style/événements conservés, divider blocks) est validé dans le même parcours
+`--settings` sur le build natif isolé `native-7ec3f5b-923a6e28c4b4`.
+La comparaison visuelle complète avec le client Stella reste à faire.
+État, preuves et commandes : [STELLA_UI_PARITY.md](STELLA_UI_PARITY.md).
 
-Arrow Align protection was strengthened for bursts: every accepted manual click
-is counted immediately before the server response, and confirmed rotations
-consume that count. Excess clicks are blocked even before the screen receives
-zero, without a permanent lock after a teammate clicks the frame.
+## Skysoft personnel — audit et prototype HUD, 19 décembre
 
-## Skyblocker score and Arrow Align protection — unvalidated source additions
+Voir `docs/SKYSOFT_PARITY.md` pour la référence 0.1.33, les 39 gates actifs,
+les réglages exacts importés et le tableau des fonctionnalités restantes.
+`src/skysoft_hud.rs` commence l'adaptation directe hotbar/armure/barres ;
+`src/skysoft_pet.rs`/`src/skysoft_pet_render.rs` portent le pet ; le
+compactage chat et les divider blocks sont portés dans `src/chat_compaction.rs`
+et `src/mixins/chat_compaction.rs`.
 
-The old Dungeon HUD panel is replaced by Skyblocker's live score/rank and a
-separately toggleable Crypts line. Arrow Align frame protection also works
-before Goldor, blocks at zero and releases when another player turns the arrow.
-No automatic clicks. See [behavior and deferred validation](SCORE_AND_ARROW_GUARD.md)
-and [Skyblocker provenance](../licenses/skyblocker/NOTICE.md).
-
-## Masks, buttons and party — unvalidated source additions
-
-See [current scope and deferred checks](PARTY_MASKS_BUTTONS.md). This adds the
-Odin masks HUD, SkySoft inventory-button editor, Odin public Party Finder stats
-and selected Noamm Party Helper/Auto Requeue actions. These changes are not
-covered by the older test/build results below. The reported `ItemStack::lore`
-type error is corrected in source; no successful rebuild is claimed.
-
-## Stella F8 and SkySoft HUD/chat — December 2026
-
-The native Stella-style F8 UI and SkySoft HUD/chat port supersede the earlier
-flat settings and provisional resource-text HUD described below. Boss overlays
-and M7 dragons now live in dedicated modules; existing dungeon behavior remains
-passive. Current feature scope, fixture results, licensing and limitations:
-[SkySoft status](SKYSOFT_PARITY.md), [Stella UI](STELLA_UI_PARITY.md).
-
-The experimental preset is enabled. Nine HUD placement targets include separate
-HP text; steady hearts and duplicate-server-stat suppression are implemented.
-All/DM/Party tabs, compaction, timestamps, copy, history capacity and animation
-have native graphical fixture coverage. No complete Hypixel or Java pixel-parity
-claim is made. Personal overrides and feature-audit exports are not published.
-
-## Skysoft HUD subset — 19 décembre
-
-- L’actionbar est observée passivement pour afficher la vitesse, ainsi que les
-  valeurs vie, mana, défense et vitalité déjà exposées par Horizon.
-- L’objet tenu est affiché dans le HUD sans modifier l’inventaire.
-- Les quatre pièces d’armure sont lues via `LivingRef::equipment` et affichées
-  à droite ; main/off-hand peuvent être activées séparément.
-- Les protections déclenchées Bonzo, Spirit Mask et Phoenix sont affichées
-  comme timers, y compris pendant le boss quand la minimap est masquée.
-- Les barres vie/mana et ces deux éléments disposent de réglages séparés dans
-  `skyblock_core/config.json` et dans `F8 → HUD layout`.
-- L’inventaire complet par slots reste réservé aux écrans d’inventaire ; le HUD
-  lit uniquement l’équipement porté exposé par Horizon, sans supposer de slots
-  absents.
+Suite chat SkySoft : timestamps, copie souris/clavier, capacité d'historique et
+animations verticales sont maintenant testés nativement ; preuves et limites
+dans `docs/SKYSOFT_PARITY.md` (build `native-7ec3f5b-61e054e7fd8a`).
+Les onglets ont ensuite été câblés (All/DM/Party, réponses sociales, sélection
+souris/clavier) et validés sur les trois positions avec le build
+`native-7ec3f5b-37790665ec4b` ; limites détaillées dans le document de parité.
+La migration globale reste incomplète ; ne pas activer les HUD expérimentaux
+sur cette seule validation chat.
+**Port toujours incomplet et désactivé** par `skysoft_hud.json:enabled=false`
+et `petEnabled=false` ; parité visuelle complète non démontrée. Les mixins
+HUD, pet et chat compilent maintenant nativement dans un launcher isolé
+(`native-7ec3f5b-923a6e28c4b4`). Ne pas qualifier ce travail de migration de
+toutes les fonctionnalités.
 
 ## Freezes périodiques du cache marché — 19 décembre
 
@@ -177,7 +171,7 @@ et sélectionné ; le test de survie terminal reste indépendant.
 ## Blood Camp Odin, Mage Beam et capacité Noamm — 19 décembre
 
 Références relues dans les JARs installés : Odin **0.3.6**, Noamm
-**1.3.7-26.2-legit**. Configuration testée :
+**1.3.7-26.2-legit**. Configuration personnelle confirmée :
 Blood Camp Odin activé (Noamm désactivé), capacité Noamm normale sur **V**
 (`key=86`), ultime non bindé.
 
@@ -211,9 +205,8 @@ Blood Camp Odin activé (Noamm désactivé), capacité Noamm normale sur **V**
   Contrôles ; option `class_ability.enabled`. Réglages visuels dans `blood_camp`.
 
 Validation : **125 tests Rust**, formatage et diff check ; build natif isolé
-**`native-7ec3f5b-40c2c6e1ced8`**. Essai distant survie
-`tools/test_terminal_survival.py --dungeon-helpers` :
-`<temp>/terminal-survival.u3yqo27i`.
+**`native-7ec3f5b-40c2c6e1ced8`**. Essai distant survie en environnement isolé,
+avec `tools/test_terminal_survival.py --dungeon-helpers` :
 Deux appuis distincts → deux seuls paquets action 4 ; auto-repeat ignoré,
 inventaire client identique, menu sans requête différée ; 20 firework créés
 et zéro flame. Captures vérifiées : `blood-helper.png` (boîtes/ligne/temps)
@@ -261,13 +254,13 @@ idempotence, conservation des originaux/options, refus d'écrasement),
 `tools/test_geometry.sh`. Build natif isolé :
 **`native-7ec3f5b-0afda7ca925f`**.
 Test survie distant `--visuals` réussi sous
-`<temp>/terminal-survival.p50f24f3` :
+un environnement isolé :
 Hyperion Hypixel identique pixel par pixel à l'épée de fer vanilla ;
 20 particules de critique visibles, zéro block/item de récolte créé ;
 clic Numbers réel conservé (`slot=11`, `button=2`, `kind=3`).
-La partie Hypixel active n'a pas été pilotée ni interrompue.
+La partie Hypixel personnelle n'a pas été pilotée ni interrompue.
 Essai supplémentaire avec le pack généré chargé :
-`<temp>/terminal-survival.9wfhlbyr` ; lave affichée bleue avec texture
+un environnement isolé ; lave affichée bleue avec texture
 d'eau, puis joueur réellement en feu (`Fire=161` ticks d'après le serveur),
 capture `burning-no-overlay.png` sans overlay. Le test de lave et tous les
 tests précédents passent dans ce même essai. Les processus isolés sont arrêtés.
@@ -301,12 +294,12 @@ en créatif ne couvraient pas ce refus.
 Validation : **116 tests** Rust, `tools/test_geometry.sh`, formatage et
 `git diff --check` réussis. Build natif isolé du correctif :
 **`native-7ec3f5b-17f2704f8703`**.
-Essai distant survie réussi sous `<temp>/terminal-survival.dnks5gir` :
+Essai distant survie réussi sur une instance isolée :
 clic Numbers valide reçu par le proxy avec `slot=11`, `button=2`,
 `input=3 (CLONE)` ; clic hors ordre bloqué ; aucun clic automatique.
 L'instance Hypixel de l'utilisateur n'a pas été pilotée ni arrêtée.
 Même test sur l'ancien build `43a21f1e705f` : zéro paquet pour le clic valide,
-reproduisant le bug (`<temp>/terminal-survival.fp_45jks`).
+reproduisant le bug sur cette version.
 Tous les processus des nouveaux essais ont été arrêtés.
 
 ## Fidélité visuelle des terminaux/devices Odin — 17 décembre
@@ -363,7 +356,7 @@ Validation locale : **115 tests**, `tools/test_geometry.sh`, formatage et
 Capture avec client distant, serveur/proxy et compositeur headless isolés :
 fond sombre, objets masqués, quatre verts et labels visibles en mode ODIN.
 Le proxy confirme **zéro clic/action joueur sans entrée manuelle**.
-Capture : `<isolated-cache>/inventory-e2e.soqcchcy/odin-order.png`.
+Capture de l’essai isolé : `odin-order.png`.
 La comparaison pixel à pixel avec un client Java Odin n'est pas encore faite :
 ne pas présenter ce port comme visuellement indiscernable avant cette comparaison.
 Les annonces automatiques de groupe et points de visée optionnels (désactivés
@@ -448,7 +441,7 @@ Arrow Align reconnue avec **5** clics restants sur chaque frame ; disparition
 des labels à la fin de P3. Proxy : **aucun paquet de clic de menu ou d'action
 joueur émis par les solvers**. Captures `terminal-order.png`,
 `device-{simon,simon-ack,arrows,align,phase-exit}.png` sous
-`<temp>/inventory-e2e.pum_mtxn/`.
+un environnement isolé.
 Validation sur Hypixel encore nécessaire.
 
 `cargo fmt`, `cargo test` (**109 tests réussis**), `bash tools/test_geometry.sh`
@@ -576,7 +569,7 @@ Validation Hypixel utilisateur encore nécessaire.
   Tooltips d'une arme améliorée et d'un stack Bazaar observés.
   Coffres Croesus synthétiques : prix par coffre, meilleur en vert, tooltip
   profit ; menu Bedrock Chest : profit total au-dessus du conteneur.
-  Captures sous `<temp>/inventory-e2e.pum_mtxn/`.
+  Captures de l’essai local conservées hors dépôt.
   Les captures précèdent les derniers ajustements couleur/alias ; ceux-ci
   sont validés par tests et compilation native, pas par connexion Hypixel.
 - Aucun commit ni modification de l'instance Prism.
@@ -608,7 +601,7 @@ précédents ne validaient pas ces chemins d'intégration.
   protections de conteneur et les liaisons existantes restent inchangées.
 
 Validation **du vrai prébuild officiel**, client distant offscreen et serveur
-local isolés sous `<temp>/inventory-e2e.unwvchdi`, pas seulement des mocks :
+local isolés, avec de vrais conteneurs :
 
 1. Tab reçu : local Mage, Healer vivant et Tank mort ; capture `leap.png`
    examinée : overlay personnalisé, quatre boutons fixes, Healer en 3,
@@ -623,7 +616,7 @@ local isolés sous `<temp>/inventory-e2e.unwvchdi`, pas seulement des mocks :
    épée conservée. Objet non protégé : drop vanilla encore fonctionnel.
 
 Résultats assertions : `results.json` et capture `leap-final.png` dans ce
-dossier isolé ; pilote de test `<temp>/inventory-regression.py`.
+dossier isolé ; le pilote de test n’est pas livré.
 Client, serveur, proxy et compositor de test arrêtés après les essais.
 Build officiel : **`native-7ec3f5b-233b26458a77`**, uniquement installé dans le
 launcher isolé. 84 tests Rust, géométrie, fmt et diff-check passent.
@@ -708,7 +701,7 @@ persistance préservant les champs inconnus. Validation visuelle Hypixel à fair
 Validation finale : 83 tests Rust réussis, `tools/test_geometry.sh`,
 `cargo fmt --check` et `git diff --check` propres. Build officiel
 `native-7ec3f5b-df44f40686e7` compilé et sélectionné **uniquement** dans
-`<temp>/skyblock-inventory._ui5bmec`, pas dans l'instance personnelle.
+une instance distincte de l’instance de jeu.
 Le prébuild officiel expose `Objective.display_name` comme JSON : le mixin
 lit donc `objective.display_text().plain()`, compatible avec ce prébuild et
 le SDK local. Aucun lancement du jeu, moteur modifié ou commit dans cette passe.
@@ -755,8 +748,7 @@ masques identiques pour les 2 097 plateaux. Tests supplémentaires : géométrie
 des quatre rotations (dont la position utilisateur négative), cartes
 manquantes/inconnues, hors plateau, tour adverse/fin, boîte verte.
 
-Essai client/serveur officiel isolé sous
-`<temp>/skyblock-splits.uzlie1xw` : colonne/core et pivot de la salle
+Essai client/serveur officiel isolé : colonne/core et pivot de la salle
 utilisateur reproduits, vraies cartes NBT envoyées par le serveur local.
 Après X au coin : `board=[88,0,0,0,0,0,0,0,0]`,
 `best_moves=[[-50,71,-58]]`, `Suggested` ; capture
@@ -807,7 +799,7 @@ validée pour ce lot de travail.
 Nouveaux fichiers : `src/dungeon_splits.rs` et
 `src/mixins/splits_sidebar.rs`. Référence réextraite du JAR installé
 `skyblocker-6.12.0-beta.2+26.2.jar`, décompilation CFR 0.152 sous
-`<temp>/splits-java/` :
+un répertoire de travail hors dépôt :
 `DungeonSplitsWidget`, `ElementBasedWidget`, `TableElement`,
 `PlainTextElement`, `SkyBlockColors`.
 
@@ -850,8 +842,7 @@ Nouveaux fichiers : `src/dungeon_splits.rs` et
 Tests déterministes : messages exacts des 14 étages, rejeu F7 complet,
 M7/Wither King, doublons, actionbar, hors-donjon, échec et reset,
 records par segment/différences positif-négatif et géométrie MINIMAL.
-Essai client/serveur `7ec3f5b` en environnement isolé
-`<temp>/skyblock-splits.uzlie1xw` : étage réellement lu dans la
+Essai client/serveur `7ec3f5b` en environnement isolé : étage réellement lu dans la
 sidebar, démarrage Mort, Blood Open/Clear et fin F7 affichés et persistés ;
 M7 reste `running=true` après Necron avec Wither King encadré.
 La défaite Wither King a ensuite été rejouée : `running=false`,
@@ -871,8 +862,8 @@ launcher isolé de test** ; pas déployé automatiquement dans l'instance
 personnelle. Pour installer puis éviter le retour accidentel à la nightly :
 
 ```sh
-<horizon-launcher> native-build <repo> --instance skyblock --trust-native-code
-<horizon-launcher> play --instance skyblock --version native-7ec3f5b-2bf853725d7b
+horizon-launcher native-build "$PWD" --instance skyblock --trust-native-code
+horizon-launcher play --instance skyblock --version native-7ec3f5b-2bf853725d7b
 ```
 
 ## État vérifié le 16 décembre — carte et animation des portes
@@ -883,7 +874,7 @@ et sur les chauves-souris des portes.
 ### Cause racine de la carte absente
 
 La source **officielle** de `7ec3f5b`, récupérée depuis GitHub et conservée
-dans `<temp>/native_level_refs-official.rs`, fait passer
+dans une extraction locale `native_level_refs-official.rs`, fait passer
 `level_map_data` par `native_world_data_allowed`, qui refuse le client.
 La source du SDK dans le dossier personnel avait été modifiée auparavant
 pour accepter une lecture client, sans changer le prébuild. Ne pas prendre
@@ -910,7 +901,7 @@ Le cache est limité à 64 cartes et invalidé par le handle du niveau
 Références : JAR installé `skyblocker-6.12.0-beta.2+26.2.jar`,
 `DungeonMap`, `DungeonMapTexture`, `DungeonMapLabels`, `DungeonMapUtils`,
 `DungeonPlayerManager`, `DungeonClass` et `GuiHelper`.
-Sources décompilées sous `<temp>/skyblocker-map-decompiled/`.
+Sources de travail décompilées hors dépôt.
 
 - Config réellement lue : `SkyBlock Enhanced (Hypixel)/minecraft/config/skyblocker.json`.
   Position `(2,2)`, échelle `1.4`, 128×128 pixels, contour gris
@@ -942,8 +933,8 @@ Sources décompilées sous `<temp>/skyblocker-map-decompiled/`.
 - Les fichiers de config d'instance prennent maintenant priorité sur les
   valeurs embarquées ; auparavant le fichier resource masquait ces overrides.
 
-**Tests réellement exécutés :** client/serveur `7ec3f5b` isolés dans
-`<temp>/skyblock-map-build.8ca5fg_r`, rendu Vulkan offscreen dans un
+**Tests réellement exécutés :** client/serveur `7ec3f5b` isolés,
+rendu Vulkan offscreen dans un
 compositeur Wayland headless séparé. Aucun compte Microsoft/Hypixel utilisé,
 aucune fenêtre ni saisie sur l'écran utilisateur.
 
@@ -958,7 +949,7 @@ avec un client Java Skyblocker. La parité totale ne doit pas être annoncée.
 
 JARs installés : Odin `0.3.6`, NoammAddons `1.3.7-26.2-legit`.
 Décompilation des classes réelles, dont `RenderOptimizer$1`, sous
-`<temp>/door-reference-decompiled/`.
+un répertoire de travail hors dépôt.
 Odin retire localement les entités `FALLING_BLOCK` à leur ajout ;
 Noamm filtre aussi ce type. Aucun des deux ne justifie le masquage
 des bats supposé précédemment.
@@ -995,14 +986,8 @@ dans cette décompilation. Le timer générique existant n'est **pas** son port
 identique ; ne pas le présenter comme tel. La validation de la carte
 reste prioritaire.
 
-This file records the bytecode-backed source of truth used before changing
-`src/lib.rs`.  Readable CFR output is in:
-
-- `<temp>/decomp/skyblocker/`
-- `<temp>/decomp/odin/`
-
-The decompiler used was CFR 0.152 (`<temp>/cfr.jar`).  The original
-JARs remain outside this repository.
+This section records the Skyblocker and Odin bytecode checked before changing
+`src/lib.rs`. The original JARs and CFR 0.152 output remain outside this repository.
 
 ## Room tile coordinates and pivot
 
@@ -1176,16 +1161,15 @@ solveurs de puzzles (`NoammAddons/config/NoammAddons/config.json`). Les tables
 de référence locales `quizSolutions.json` et `waterSolutions.json` ont été
 copiées dans `data/skyblock_core/`. Boulder et Creeper Beams restent validés
 en jeu. Quiz, Water Board et Teleport Maze sont portés en lecture seule et
-restent à valider en jeu. Ice Fill suit les coordonnées NoammAddons et son
-recherche est bornée pour éviter les crashes. Ice Path est désactivé par
-défaut. Tic-Tac-Toe conserve son minimax, mais le SDK du jeu précompilé
-`7ec3f5b` ne fournit pas la lecture des cartes des ItemFrames côté client.
+restent à valider en jeu. Ice Fill suit les trois grilles fixes Skyblocker
+et sa recherche est bornée. Ice Path est désactivé par défaut. Tic-Tac-Toe
+reçoit ses observations client via le mixin natif passif décrit plus haut.
 
 | Fonctionnalité | Source de référence | Équivalent Rust | Écart Horizon assumé |
 |---|---|---|---|
 | Boulder | Odin `BoulderSolver` (`onRoomEnter`, `onRenderWorld`, `playerInteract`) | `boulder_grid_key`, `boulder_steps_for_grid`, `scan_boulder_state`, `consume_boulder_click`, `boulder_render_step`, rendu dans `render_level_stage`, `data/skyblock_core/boulder_solutions.json` | La grille 6×6 est lue aux coordonnées relatives `x=24→6`, `z=24→9` pas -3 à `y=66` ; `air`/`cave_air`/`void_air` → `0`, tout autre bloc → `1`, toute lecture manquante → `InsufficientEvidence`. La clé doit exister dans le JSON Odin embarqué ; les étapes `[renderX,renderZ,clickX,clickZ]` sont converties par `project_room_coords` (rotation de salle, `terracotta_found` exigé) en conservant leur ordre. Seule la première étape restante est rendue (AABB 1×1×1 à `y=65`, vert `0xff55ff55`, `ThroughWalls`). Le clic est seulement observé dans `use_item_on_block` (`UsePhase::Block`, `event.click.pos`), avec `Flow::Continue` ; il retire la première étape dont `click` correspond. Horizon n'a pas de `RoomEnterEvent` ni de `BlockChangedEvent` client exploitable : scan immédiat à l'entrée dans la portée de salle, puis nouvelle tentative toutes les 500 ms uniquement tant que l'état n'est pas `Suggested` ; jamais de nouveau scan sur un état `Suggested` avant changement de salle/portée. Reset sur changement de salle/portée, sortie des Catacombs, changement de zone, `room_analysis`/option désactivés ou perte de projection. |
 | Creeper Beams | Odin `BeamsSolver` (`recalculateLanternPairs`, `onRenderWorld`, `onBlockChange`) | `beam_pairs`, `beam_color`, `scan_beams_state`, `beams_render_pairs`, rendu dans `render_level_stage`, `data/skyblock_core/creeper_beams_solutions.json` | Les 13 paires Odin sont projetées par `project_room_coords` (rotation de salle, `terracotta_found` exigé). Les deux extrémités doivent être `minecraft:sea_lantern` ; une lecture de bloc indisponible pour l'une des extrémités rend l'état `InsufficientEvidence` sans suggestion partielle, aucune paire valide → `InsufficientEvidence`, au moins une paire → `Suggested`. Les couleurs cycliques Odin (or, vert, violet clair, cyan foncé, jaune, rouge foncé, blanc, violet foncé) suivent l'index d'origine de la paire ; une paire dupliquée par première position écrase la précédente et sa couleur comme dans la `ConcurrentHashMap` Odin. Rendu des deux boîtes 1×1×1 et d'un traceur `WorldLine` entre les centres, en `ThroughWalls`, avec alpha plein. Le coffre de fin est lu à la position relative `(15,69,15)` ; `chest_found` supprime le rendu des suggestions (équivalent de la complétion Odin, sans `BlockChangedEvent` client). Horizon n'exposant pas de changement de bloc client, un polling est fait toutes les 300 ms dans la salle confirmée, en plus du scan immédiat à l'entrée, avec reset sur changement de salle/portée, sortie des Catacombs/zone, option ou projection perdue. |
-| Tic-Tac-Toe | Skyblocker `TicTacToe` / `TicTacToeUtils`, NoammAddons `TicTacToeSolver` | `TicTacToeState`, `tic_tac_toe_state_from_frames`, minimax conservé et testé | Le `native-build` officiel `7ec3f5b` utilise son prébuild. `LevelRef::map_data` **est disponible** et fournit les pixels d'une carte dont l'id est connu, mais `EntityRef::item_frame_map_id` y est absent (`E0599`) : impossible d'attribuer chaque MapId aux neuf ItemFrames. Le scan renvoie donc toujours `InsufficientEvidence`. La logique hors-jeu du pixel 8256 (114 = X, 33 = O) reste testée. |
+| Tic-Tac-Toe | Skyblocker `TicTacToe` / `TicTacToeUtils`, NoammAddons `TicTacToeSolver` | `puzzle_tic_tac_toe.rs`, `tic_tac_toe_state_from_maps`, mixin `tic_tac_toe.rs` | Le mixin observe le pixel 8256 (114 = X, 33 = O) des cartes reçues. Sans lecture fiable des cases jouées, le solveur reste `InsufficientEvidence`. |
 | Ice Fill | Skyblocker `IceFill.BOARD_ORIGINS` / `updateBoard` / `solve`, Odin `IceFillSolver` | `scan_ice_fill_state`, `ice_fill_path_between`, rendu `WorldLine` | Les trois grilles fixes Skyblocker (3×3 à `(16,70,9)`, 5×5 à `(17,71,16)`, 7×7 à `(18,72,25)`) remplacent le balayage de la salle et ses checkpoints non alignés. Exactement 83 cases potentielles, chaque case requiert un support lisible non-air ; les cases libres sont de l'air, les obstacles des blocs non-air. Départ `(col=n/2,row=n-1)` et arrivée `(col=n/2,row=0)` ; recherche bornée à 250 000 nœuds par palier, aucune solution partielle si un palier échoue. Le rendu ne relie pas deux paliers distincts et reste au niveau du plancher. Odin utilise des identifiants de patterns préenregistrés plutôt qu'un scan global. Validation en jeu encore requise. |
 | Ice Path | Odin/Skyblocker board traversal | `ice_path_solution` | Désactivé par défaut (`puzzle_solvers.ice_path=false`) à la demande ; aucune logique active de rendu ou d'interaction. |
 | Quiz | NoammAddons `QuizSolver`, Odin `QuizSolver` | `scan_quiz_state`, `quiz_choice_positions`, `quiz_solution_answers` | Réponse déduite dès le chat. Les trois boîtes utilisent les positions fixes **coin-relatives** Odin `(20,70,6)`, `(15,70,9)`, `(10,70,6)`, vérifiées par deux séries de positions d'ArmorStands mesurées à rotations différentes ; pas d'attente de l'animation des choix. |
@@ -1218,8 +1202,8 @@ classification exacte des messages, la géométrie des quatre rotations, les
 lecture manquante), la recherche et la rotation des étapes Boulder, la
 consommation du premier clic correspondant, la validation des extrémités
 Creeper Beams, les couleurs cycliques, la rotation, le coffre qui supprime le
-rendu, l'invalidation de portée et le maintien de Tic-Tac-Toe en
-`InsufficientEvidence`. Ces tests ne remplacent pas une validation en jeu des
+rendu, l'invalidation de portée et le refus des états Tic-Tac-Toe ambigus
+ou incomplets. Ces tests ne remplacent pas une validation en jeu des
 libellés, positions, identifiants de blocs, clics Boulder, changements
 Creeper Beams et alignement visuel des boîtes.
 
@@ -1233,8 +1217,9 @@ Creeper Beams et alignement visuel des boîtes.
 `LevelRef::map_data(host, id)` fonctionne côté client ; les affirmations
 précédentes selon lesquelles *aucun pixel de carte* n'était exposé sont
 incorrectes. Le bloc « grille stable » ci-dessous décrit **le build antérieur
-872e0b67**, pas le nouveau rendu des vrais pixels. L'API ne relie toujours
-pas les neuf ItemFrames à leurs MapIds, d'où la limite Tic-Tac-Toe distincte.
+872e0b67**, pas le rendu des vrais pixels. L’API publique ne reliait pas
+les ItemFrames à leurs MapIds ; le port Tic-Tac-Toe ultérieur utilise
+l’observateur natif décrit plus haut.
 
 **Correctifs suite aux essais utilisateur (journal actif vers 23:36) :**
 `DungeonMap.extractRenderState` de Skyblocker lit la carte `filled_map` au
@@ -1318,8 +1303,7 @@ donc pas une preuve indépendante de la clé réelle du niveau distant.
 Le dump peut aussi fonctionner via le joueur si le handle « overworld »
 est absent. Aucun pixel, paquet ou état de monde n'est modifié.
 
-Compilation officielle vérifiée en environnement isolé sous
-`<temp>/skyblock-map-build.8ca5fg_r` :
+Compilation officielle vérifiée en environnement isolé :
 `native-7ec3f5b-3c88bea3fb00`. Les 52 tests, `tools/test_geometry.sh`,
 `cargo fmt` et `git diff --check` passent.
 L'instance réelle reste inchangée sur `native-7ec3f5b-3984bef65ea4` ;
@@ -1354,7 +1338,7 @@ chauves-souris secrètes loin des portes restent visibles.
 
 Vérifications de ce correctif : `cargo fmt`, `cargo test` (50 tests),
 `tools/test_geometry.sh`, `git diff --check` et
-`<horizon-launcher> native-build ... --instance skyblock
+`horizon-launcher native-build ... --instance skyblock
 --trust-native-code` réussis ; build `native-7ec3f5b-82e2c5bc7a19`
 sélectionné. Aucun résultat visuel de ce **nouveau** build n'est encore
 observé en jeu, notamment le rendu de la vraie carte et la séquence
@@ -1365,7 +1349,8 @@ Water Board après le démarrage de l'eau.
   de la carte. Les décorations et les coches propres au rendu Skyblocker ne
   sont toujours pas exposées par `MapState`. Les portes spéciales ne sont
   suivies que pour la salle courante par `scan_doors`.
-- Skyblocker `TicTacToe.tick` obtient l'item de chaque `ItemFrame`, le `MapId`
+- Limite de ce snapshot, levée ensuite par le mixin : Skyblocker
+  `TicTacToe.tick` obtient l'item de chaque `ItemFrame`, le `MapId`
   de la carte et `MapItemSavedData.colors[8256]` (114 X / 33 O). Le SDK
   **précompilé** du launcher 7ec3f5b ne fournit pas
   `EntityRef::item_frame_map_id`; le `ClientPacket` n'expose que l'identifiant
@@ -1472,13 +1457,6 @@ Water Board après le démarrage de l'eau.
   protection qui annulaient des entrées ont été désactivés pour cette règle.
   `docs/NEXT_ROADMAP.md` est conservé jusqu'à livraison et validation.
 
-- **Réglages en jeu :** F8 ouvre maintenant un écran de configuration SkyCore
-  de style Stella, avec catégories Dungeon/HUD/Other, activation individuelle
-  des puzzles, overlays, filtres, terminaux, devices et économie, ainsi que
-  les positions et échelles de la minimap, des splits et des barres
-  vie/mana. Les changements sont sauvegardés dans le fichier d'instance
-  `skyblock_core/config.json`; les autres réglages existants sont conservés.
-
 **Exception explicite demandée ensuite par l'utilisateur :** les cinq
 raccourcis manuels `/trades`, `/stats`, `/loadout`, `/setspawn` et `/warp garden`
 sont réenregistrés et leur touche envoie la commande correspondante dans le
@@ -1500,8 +1478,7 @@ l'instance `skyblock`. Le déclenchement réel des touches attend un essai en je
   et leurs limites sont détaillés ci-dessus. `docs/NEXT_ROADMAP.md` reste
   conservé jusqu'à validation complète.
 - Après retrait de la lecture des ItemFrames non exposée par le prébuild,
-  `<horizon-launcher> native-build
-  <repo> --instance skyblock --trust-native-code`
+  `horizon-launcher native-build "$PWD" --instance skyblock --trust-native-code`
   a réussi (`exit status 0`, 6 s) : build
   `native-7ec3f5b-11daac2117d6` sélectionné pour l'instance `skyblock`.
   Les 42 tests et `tools/test_geometry.sh` passent ; Tic-Tac-Toe demeure
@@ -1513,13 +1490,13 @@ l'instance `skyblock`. Le déclenchement réel des touches attend un essai en je
   `MenuRef::slot_boxes`, `ScreenView::title` et `screen_render_post` : des
   surlignages passifs des terminaux sont donc possibles sans `menu_click`.
   Les implémentations passives des lots A/B/C sont décrites ci-dessus.
-- Valider en jeu la deuxième fournée sur un build natif après `dcfcb8c` :
+- Vérifications proposées à l’époque pour la deuxième fournée :
   Boulder (grille lue, solution affichée, clic observé qui fait avancer
   l'étape suivante, quatre rotations, invalidation), Creeper Beams (paires
   `sea_lantern`, couleurs cycliques, traceurs, coffre de fin, polling sans
-  surcharge `SLOW_PHASE`), et vérifier que Tic-Tac-Toe reste explicitement
-  `InsufficientEvidence` sans aucune suggestion. Quiz, Ice Fill, Water Board et
-  Teleport Maze nécessitent encore une validation visuelle en jeu.
+  surcharge `SLOW_PHASE`). Pour Tic-Tac-Toe, le port ultérieur doit s’abstenir
+  seulement sans données fiables, hors tour du joueur ou après la fin de partie.
+  La [checklist actuelle](NEXT_ROADMAP.md) couvre le build sélectionné.
 - Odin 0.3.6 `WorldScan.scanRoom` obtains `RoomData.Companion.getRoomData(core)`
   and groups scanned tiles by the same `RoomData` in `dataToRoom`, then calls
   `DungeonRoom.addSegment`; it does **not** require an air junction. `MapScan`
@@ -1571,3 +1548,24 @@ l'instance `skyblock`. Le déclenchement réel des touches attend un essai en je
 - Confirm Quartz Knight, Gravel, Layers, Mage, and the previous 14 passing
   rooms in game; check `SLOW_PHASE` for the real entry-time bottleneck.
   Offline tests and a successful native build are not in-game tests.
+
+## Interface et options de donjon ajoutées
+
+- `dungeon_hud` regroupe le panneau Score/Secrets/Devices/alertes/timers avec
+  `enabled`, `x`, `y`, `scale`, l'affichage de phase boss et un interrupteur
+  par ligne. La phase courante est issue des messages boss observés, jamais
+  d'une action automatique.
+- `dungeon_features.m7_dragons` porte l'overlay passif Odin **Wither Dragons** :
+  boîtes, tracer, titre, durée de vie, santé quand Horizon l'expose, couleurs
+  distinctes par dragon et HUD positionnable.
+- `dungeon_map.enabled` et `dungeon_map.background_blur` complètent les
+  interrupteurs de la carte Skyblocker ; la valeur par défaut reste
+  `background_blur=false`, comme la configuration active de l'instance.
+- `dungeon_features.fairy_entrance` surligne en rose l'entrée d'une salle
+  Fairy voisine uniquement pendant le Blood Camp, après identification de son
+  core réel. Le marquage disparaît dès que la salle courante devient Fairy.
+- Ces rendus utilisent uniquement les lectures d'entités/blocs existantes :
+  aucun clic, déplacement, paquet ou interaction serveur n'est ajouté.
+- `boss_overlays` ajoute les boîtes, titres, santé et tracers passifs pour
+  Professor, Livid, Maxor, Storm, Goldor, Necron et Wither King quand leur
+  entité expose un nom dans Horizon. L'overlay reste désactivable séparément.

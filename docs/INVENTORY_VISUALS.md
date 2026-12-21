@@ -103,6 +103,15 @@ world clear the mirror; another mod's complete health-HUD replacement is respect
 
 ## Configuration and validation
 
+The reported native `E0308` in the absorption HUD was caused by using the API's
+`GuiDraw` for the engine's output buffer. Both the helper and its manifest binding
+now use `horizon_client::hud_layout::GuiDraw`; health inputs remain API inputs.
+No SDK library is replaced. A metadata-only check against the actual native SDK
+reproduced both errors before the fix and passed afterward. Applying all 39
+mixins to an isolated copy of the real FNR inputs and typechecking the complete
+transformed client crate also passed. Linking and in-game validation remain
+separate; no game rebuild was performed for this correction.
+
 The inventory features have independent F8 switches under Visuals → Economy:
 Croesus Run States, Scrollable Tooltips, Enchant Colors, Ender Chest / Backpack
 Previews, and Auction Lowest BIN Clipboard.
