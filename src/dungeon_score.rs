@@ -98,7 +98,7 @@ fn time_score(seconds: u64, limit: u64) -> i32 {
     };
     (100 - penalty as i32).clamp(0, 100)
 }
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 struct Inputs {
     completed: Option<u32>,
     clear: Option<f64>,
@@ -475,6 +475,10 @@ struct State {
     epoch: u64,
     run: Run,
     sidebar: Option<(LevelRef, Instant, Vec<String>)>,
+    cached_tab: String,
+    cached_input: Option<Inputs>,
+    #[cfg(test)]
+    input_reads: usize,
     score: Option<u32>,
     crypts: Option<u32>,
     worker: Option<Worker>,
@@ -487,7 +491,17 @@ fn state() -> &'static Mutex<State> {
     STATE.get_or_init(|| Mutex::new(State::default()))
 }
 pub fn sidebar(level: LevelRef, lines: &[String]) {
-    state().lock().unwrap().sidebar = Some((level, Instant::now(), lines.to_vec()));
+    let mut t = state().lock().unwrap();
+    let now = Instant::now();
+    if let Some((scope, at, previous)) = &mut t.sidebar
+        && *scope == level
+        && previous == lines
+    {
+        *at = now;
+    } else {
+        t.sidebar = Some((level, now, lines.to_vec()));
+        t.cached_input = None;
+    }
 }
 pub fn chat(line: &str, local: &str) {
     let mut t = state().lock().unwrap();
@@ -544,6 +558,7 @@ pub fn tick(level: Option<LevelRef>, tab: &str, boss: bool, settings: &Settings)
         t.score = None;
         t.crypts = None;
         t.latest = None;
+        t.cached_input = None;
         t.floor = None;
     }
     let replies = t
@@ -570,7 +585,19 @@ pub fn tick(level: Option<LevelRef>, tab: &str, boss: bool, settings: &Settings)
         t.crypts = None;
         return;
     };
-    let input = Inputs::read(tab, lines);
+    let input = if let Some(input) = t.cached_input.filter(|_| t.cached_tab == tab) {
+        input
+    } else {
+        let input = Inputs::read(tab, lines);
+        #[cfg(test)]
+        {
+            t.input_reads += 1;
+        }
+        t.cached_tab.clear();
+        t.cached_tab.push_str(tab);
+        t.cached_input = Some(input);
+        input
+    };
     t.run.recover_clock(&input, now);
     t.crypts = input.crypts;
     t.floor = crate::dungeon_splits::observed_floor(level);
@@ -694,6 +721,54 @@ pub fn render(draw: &mut dyn DrawContext, settings: &Settings) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn score_reuses_parsed_inputs_until_tab_sidebar_or_world_changes() {
+        let level = |epoch| {
+            LevelRef::new(
+                mod_api::WorldEpoch::new(epoch),
+                mod_api::DimensionKey::OVERWORLD,
+            )
+        };
+        let settings = Settings {
+            enabled: false,
+            ..Settings::default()
+        };
+        let lines =
+            ["The Catacombs (F7)", "Cleared: 80%", "Time Elapsed: 1m 23s"].map(str::to_owned);
+        let tab = "Completed Rooms: 20  Secrets Found: 50.0%  Crypts: 4";
+        let updated_tab = "Completed Rooms: 20  Secrets Found: 50.0%  Crypts: 5";
+        let check = |level, tab, reads, crypts| {
+            tick(Some(level), tab, false, &settings);
+            let t = state().lock().unwrap();
+            assert_eq!(t.input_reads, reads);
+            assert_eq!(t.crypts, crypts);
+            assert_eq!(t.score.is_some(), crypts.is_some());
+            t.score
+        };
+
+        *state().lock().unwrap() = State::default();
+        crate::dungeon_splits::observe_sidebar(level(1), &lines);
+        sidebar(level(1), &lines);
+        let initial_score = check(level(1), tab, 1, Some(4));
+        state().lock().unwrap().sidebar.as_mut().unwrap().1 -= Duration::from_secs(3);
+        check(level(1), tab, 1, None);
+        sidebar(level(1), &lines);
+        assert_eq!(check(level(1), tab, 1, Some(4)), initial_score);
+        assert!(check(level(1), updated_tab, 2, Some(5)) > initial_score);
+
+        let mut changed_lines = lines.clone();
+        changed_lines[1] = "Cleared: 90%".into();
+        sidebar(level(1), &changed_lines);
+        check(level(1), updated_tab, 3, Some(5));
+        check(level(2), updated_tab, 3, None);
+        crate::dungeon_splits::observe_sidebar(level(2), &changed_lines);
+        sidebar(level(2), &changed_lines);
+        check(level(2), updated_tab, 4, Some(5));
+
+        *state().lock().unwrap() = State::default();
+        crate::dungeon_splits::observe_sidebar(level(2), &[]);
+    }
     #[test]
     fn colored_flattened_live_updates_change_the_score_without_receiving_morts_message() {
         let now = Instant::now();

@@ -101,11 +101,7 @@ pub fn normalize_uuid(raw: &str) -> Option<String> {
 }
 
 pub fn custom_string(stack: &mod_api::ItemStack, field: &str) -> Option<String> {
-    let components = stack.components()?;
-    let (_, data) = components
-        .as_nbt()
-        .iter()
-        .find(|(k, _)| k.to_string_lossy() == "minecraft:custom_data")?;
+    let data = crate::economy::custom_tag(stack)?;
     match data.get(field)? {
         mod_api::Tag::String(s) => Some(s.to_string_lossy()),
         _ => None,

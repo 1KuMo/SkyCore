@@ -112,9 +112,9 @@ fn proc_kind(line: &str) -> Option<usize> {
         .is_match(line)
         .then_some(1)
 }
-fn bonzo_cooldown(lore: &[String]) -> Option<u32> {
-    lore.iter().rev().find_map(|line| {
-        let clean = crate::clean_zone_text(line);
+fn bonzo_cooldown(lore: impl DoubleEndedIterator<Item = impl AsRef<str>>) -> Option<u32> {
+    lore.rev().find_map(|line| {
+        let clean = crate::clean_zone_text(line.as_ref());
         clean
             .strip_prefix("Cooldown: ")?
             .strip_suffix('s')?
@@ -130,9 +130,7 @@ pub fn chat(host: &dyn ClientHost, line: &str) {
     let custom = if kind == 1 {
         crate::skysoft_hud::head_snapshot()
             .flatten()
-            .map(|head| head.lore(host))
-            .map(|lore| lore.into_iter().map(|t| t.plain()).collect::<Vec<_>>())
-            .and_then(|lore| bonzo_cooldown(&lore))
+            .and_then(|head| bonzo_cooldown(head.lore(host).into_iter().map(|line| line.plain())))
     } else {
         None
     };
@@ -160,13 +158,18 @@ pub fn take_alert() -> Option<&'static str> {
         .take()
         .map(|kind| ["Spirit", "Bonzo", "Phoenix"][kind])
 }
-fn label(active: u32, cooldown: u32) -> (String, u32) {
+fn label(text: &mut String, active: u32, cooldown: u32) -> u32 {
+    use std::fmt::Write as _;
+    text.clear();
     if active > 0 {
-        (format!("{:.2}s", active as f32 / 20.0), 0xffffaa00)
+        let _ = write!(text, "{:.2}s", active as f32 / 20.0);
+        0xffffaa00
     } else if cooldown > 0 {
-        (format!("{:.2}s", cooldown as f32 / 20.0), 0xffff5555)
+        let _ = write!(text, "{:.2}s", cooldown as f32 / 20.0);
+        0xffff5555
     } else {
-        ("✔".into(), 0xff55ff55)
+        text.push('✔');
+        0xff55ff55
     }
 }
 pub fn render(host: &dyn ClientHost, draw: &mut dyn DrawContext, settings: &Settings) {
@@ -193,6 +196,7 @@ pub fn render(host: &dyn ClientHost, draw: &mut dyn DrawContext, settings: &Sett
     let draw: &mut dyn DrawContext = &mut transformed;
     crate::skysoft_hud::push(draw, [x, y], settings.scale);
     let mut row = 0;
+    let mut text = String::new();
     for kind in 0..3 {
         if !settings.show[kind] {
             continue;
@@ -209,7 +213,7 @@ pub fn render(host: &dyn ClientHost, draw: &mut dyn DrawContext, settings: &Sett
         if equipped {
             draw.fill([14.0, y + 3.0, 1.0, 9.0], 0xffaa00aa);
         }
-        let (text, color) = label(active[kind], cooldown[kind]);
+        let color = label(&mut text, active[kind], cooldown[kind]);
         draw.text(&text, [16.0, y + 3.0], color, true);
         row += 1;
     }
@@ -238,11 +242,15 @@ mod tests {
             None
         );
         assert_eq!(
-            bonzo_cooldown(&["§7Cooldown: 360s".into(), "Cooldown: 180s".into()]),
+            bonzo_cooldown(["§7Cooldown: 360s", "Cooldown: 180s"].into_iter()),
             Some(180)
         );
-        assert_eq!(label(60, 3600), ("3.00s".into(), 0xffffaa00));
-        assert_eq!(label(0, 3598), ("179.90s".into(), 0xffff5555));
-        assert_eq!(label(0, 0), ("✔".into(), 0xff55ff55));
+        let mut text = String::new();
+        assert_eq!(label(&mut text, 60, 3600), 0xffffaa00);
+        assert_eq!(text, "3.00s");
+        assert_eq!(label(&mut text, 0, 3598), 0xffff5555);
+        assert_eq!(text, "179.90s");
+        assert_eq!(label(&mut text, 0, 0), 0xff55ff55);
+        assert_eq!(text, "✔");
     }
 }

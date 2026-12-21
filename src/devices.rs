@@ -177,6 +177,21 @@ fn frame_position(i: usize) -> Pos {
     [-2, 120 + (i % 5) as i32, 75 + (i / 5) as i32]
 }
 
+fn frame_rotations(frames: &[(Pos, i8)]) -> Option<[i8; 25]> {
+    let mut rotations = [-1; 25];
+    for &([x, y, z], rotation) in frames {
+        if x != -2 || !(120..125).contains(&y) || !(75..80).contains(&z) {
+            continue;
+        }
+        let index = ((z - 75) * 5 + y - 120) as usize;
+        if rotations[index] != -1 {
+            return None;
+        }
+        rotations[index] = rotation.rem_euclid(8);
+    }
+    Some(rotations)
+}
+
 #[derive(Default)]
 struct Simon {
     order: Vec<Pos>,
@@ -238,19 +253,19 @@ fn align_remaining(rotations: &[i8; 25]) -> Vec<(usize, u8)> {
     if rotations.iter().any(|r| !(-1..=7).contains(r)) {
         return vec![];
     }
-    let candidates = ALIGN
-        .iter()
-        .filter(|pattern| {
-            pattern
-                .iter()
-                .zip(rotations)
-                .all(|(target, current)| (*target == -1) == (*current == -1))
-        })
-        .collect::<Vec<_>>();
-    if candidates.len() != 1 {
+    let mut candidates = ALIGN.iter().filter(|pattern| {
+        pattern
+            .iter()
+            .zip(rotations)
+            .all(|(target, current)| (*target == -1) == (*current == -1))
+    });
+    let Some(pattern) = candidates.next() else {
+        return vec![];
+    };
+    if candidates.next().is_some() {
         return vec![];
     }
-    candidates[0]
+    pattern
         .iter()
         .zip(rotations)
         .enumerate()
@@ -501,9 +516,9 @@ impl Devices {
                 .flat_map(|y| (92..=95).map(move |z| [110, y, z]))
                 .filter(|p| {
                     level
-                        .block_state(host, *p)
-                        .and_then(|b| host.block_state_string(b))
-                        .is_some_and(|b| is(&b, "minecraft:stone_button"))
+                        .block(host, *p)
+                        .and_then(mod_api::__private::block_key_id)
+                        == Some("minecraft:stone_button")
                 })
                 .count();
             if buttons > 8
@@ -523,21 +538,9 @@ impl Devices {
             let frames = FRAMES.lock().unwrap();
             if let Some((scope, at, frames)) = &*frames {
                 if *scope == level && at.elapsed() < Duration::from_secs(1) {
-                    let mut rotations = [-1; 25];
-                    for (i, current) in rotations.iter_mut().enumerate() {
-                        let matches = frames
-                            .iter()
-                            .filter(|(p, _)| *p == frame_position(i))
-                            .collect::<Vec<_>>();
-                        if matches.len() > 1 {
-                            rotations = [-1; 25];
-                            break;
-                        }
-                        if let Some((_, rotation)) = matches.first() {
-                            *current = rotation.rem_euclid(8);
-                        }
+                    if let Some(rotations) = frame_rotations(frames) {
+                        self.align = align_clicks(&rotations);
                     }
-                    self.align = align_clicks(&rotations);
                 }
             }
         }
@@ -699,6 +702,15 @@ fn device_box(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn frame_snapshot_ignores_outside_cells_and_rejects_duplicate_cells() {
+        let frame = (frame_position(24), -1);
+        let rotations = frame_rotations(&[([0, 124, 79], 2), frame]).unwrap();
+        assert_eq!(rotations[0], -1);
+        assert_eq!(rotations[24], 7);
+        assert_eq!(frame_rotations(&[frame, frame]), None);
+    }
     #[test]
     fn fast_bursts_never_send_more_manual_turns_than_needed_before_any_server_ack() {
         let now = Instant::now();

@@ -41,6 +41,8 @@ pub struct Inventory {
     menu: Option<MenuRef>,
     panel: [f32; 4],
     messages: Vec<String>,
+    protection_cache: crate::inventory_perf::Slots<bool>,
+    pub(super) hover_prices: crate::inventory_perf::HoverPrices,
 }
 
 #[derive(Clone, Copy)]
@@ -122,6 +124,7 @@ impl Inventory {
         self.protect_down = false;
         self.drag = None;
         self.menu = None;
+        self.protection_cache.clear();
     }
 
     fn sync_menu(&mut self, menu: MenuRef) {
@@ -263,6 +266,7 @@ impl Inventory {
                 );
                 return true;
             };
+            self.protection_cache.clear();
             let added = !self.protected.remove(&uuid);
             if added {
                 self.protected.insert(uuid.clone());
@@ -437,8 +441,14 @@ impl Inventory {
         };
         self.load(host);
         self.sync_menu(menu);
-        let slots = slots(host, menu);
-        if protect_enabled {
+        let _profile =
+            crate::inventory_perf::Sample::start(crate::inventory_perf::Pass::Slots, true);
+        if protect_enabled && !self.protected.is_empty() {
+            let protected = &self.protected;
+            let marking_enabled = self.document["protect_items_enabled"]
+                .as_bool()
+                .unwrap_or(true);
+            let mut glyph_width = None;
             for (index, rect) in menu
                 .slot_boxes(host)
                 .unwrap_or_default()
@@ -448,12 +458,16 @@ impl Inventory {
                 let Some(rect) = rect else {
                     continue;
                 };
-                if menu
-                    .slot(host, index)
-                    .flatten()
-                    .is_some_and(|s| self.is_protected(&s))
+                if marking_enabled
+                    && self.protection_cache.observe(
+                        index,
+                        menu.slot(host, index).flatten(),
+                        |stack| {
+                            protection::uuid(stack).is_some_and(|uuid| protected.contains(&uuid))
+                        },
+                    ) == Some(&true)
                 {
-                    let width = draw.text_width("✦");
+                    let width = *glyph_width.get_or_insert_with(|| draw.text_width("✦"));
                     draw.text(
                         "✦",
                         [rect[0] + 16.0 - width, rect[1] + 7.0],
@@ -463,9 +477,10 @@ impl Inventory {
                 }
             }
         }
-        if !bindings_enabled {
+        if !bindings_enabled || (self.pairs.is_empty() && !self.binding_down) {
             return;
         }
+        let slots = slots(host, menu);
         let hovered = hovered(&slots, host.cursor()).filter(|s| s.player <= 39);
         for &Pair(a, b) in &self.pairs {
             if let (Some(a), Some(b)) = (

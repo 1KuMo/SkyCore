@@ -180,7 +180,7 @@
     {
       "x": 130,
       "y": -19,
-      "icon": "player:MHF_Steve",
+      "icon": "player:set",
       "playerInvOnly": false,
       "anchorRight": false,
       "anchorBottom": false,

@@ -42,7 +42,7 @@ pub enum Command {
         clip: Rect,
     },
     Image {
-        name: String,
+        name: &'static str,
         dest: Rect,
         uv: [f32; 4],
         color: u32,
@@ -131,9 +131,9 @@ impl Paint {
             clip: self.screen_rect(self.clip),
         });
     }
-    pub fn image(&mut self, name: &str, r: Rect, uv: [f32; 4], color: u32) {
+    pub fn image(&mut self, name: &'static str, r: Rect, uv: [f32; 4], color: u32) {
         self.commands.push(Command::Image {
-            name: name.into(),
+            name,
             dest: self.screen_rect(r),
             uv,
             color,
@@ -374,7 +374,9 @@ mod tests {
     #[test]
     #[ignore = "requires installed Stella JAR oracle; see docs/STELLA_UI_PARITY.md"]
     fn geometry_matches_installed_stella_jar() {
-        let path = std::env::var("STELLA_SHAPE_ORACLE").expect("STELLA_SHAPE_ORACLE JSON path");
+        let path = std::path::PathBuf::from(
+            std::env::var_os("STELLA_SHAPE_ORACLE").expect("STELLA_SHAPE_ORACLE JSON path"),
+        );
         let value: serde_json::Value =
             serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         for case in value["cases"].as_array().unwrap() {

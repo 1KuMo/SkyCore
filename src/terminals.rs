@@ -2,7 +2,7 @@
 //! Prediction is visual only; the server's item stacks are never changed.
 use crate::{TerminalKind, rubix_delta, rubix_index, terminal_kind, terminal_pane_color};
 use mod_api::client::hud_layout::PoseOp;
-use mod_api::{ClientHost, DrawContext, MenuRef, ScreenView};
+use mod_api::{ClientHost, Compound, DrawContext, MenuRef, ScreenView, Tag};
 use serde_json::Value;
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -65,6 +65,8 @@ pub struct Settings {
     pub left_only: bool,
     pub melody: bool,
     pub custom_gui: bool,
+    pub maximize: bool,
+    pub maximize_factor: f32,
     pub scale: f32,
     pub melody_scale: f32,
     pub gap: f32,
@@ -80,6 +82,8 @@ impl Default for Settings {
             left_only: false,
             melody: true,
             custom_gui: false,
+            maximize: false,
+            maximize_factor: 1.5,
             scale: 2.0,
             melody_scale: 1.5,
             gap: 2.0,
@@ -97,6 +101,11 @@ impl Settings {
         s.left_only = v["rubix_left_only"].as_bool().unwrap_or(s.left_only);
         s.melody = v["melody"].as_bool().unwrap_or(s.melody);
         s.custom_gui = v["render_type"].as_str() == Some("CUSTOM_GUI");
+        s.maximize = v["maximize"].as_bool().unwrap_or(s.maximize);
+        s.maximize_factor = v["maximize_factor"]
+            .as_f64()
+            .unwrap_or(f64::from(s.maximize_factor))
+            .clamp(1.0, 3.0) as f32;
         s.scale = v["scale"].as_f64().unwrap_or(2.0).clamp(1.0, 3.0) as f32;
         s.melody_scale = v["melody_scale"].as_f64().unwrap_or(1.5).clamp(1.0, 3.0) as f32;
         s.gap = v["slot_gap"].as_u64().unwrap_or(2).min(8) as f32;
@@ -114,21 +123,31 @@ impl Settings {
 
 /// Glint override false must not mark a pane solved; an empty enchantment
 /// component does not enchant an item either.
-fn has_glint(v: &Value) -> bool {
-    if let Some(value) = v.get("minecraft:enchantment_glint_override") {
-        return value
-            .as_bool()
-            .unwrap_or_else(|| value.as_i64().unwrap_or(0) != 0);
+fn has_glint(components: &Compound) -> bool {
+    let integer = |tag: &Tag| match tag {
+        Tag::Byte(n) => i64::from(*n),
+        Tag::Short(n) => i64::from(*n),
+        Tag::Int(n) => i64::from(*n),
+        Tag::Long(n) => *n,
+        _ => 0,
+    };
+    let get = |key| {
+        components
+            .iter()
+            .find(|(k, _)| k.to_string_lossy() == key)
+            .map(|(_, v)| v)
+    };
+    if let Some(value) = get("minecraft:enchantment_glint_override") {
+        return integer(value) != 0;
     }
-    v.get("minecraft:enchantments")
-        .and_then(Value::as_object)
-        .is_some_and(|o| {
-            o.get("levels")
-                .and_then(Value::as_object)
-                .unwrap_or(o)
-                .values()
-                .any(|n| n.as_u64().unwrap_or(0) > 0)
-        })
+    let Some(tag @ Tag::Compound(enchantments)) = get("minecraft:enchantments") else {
+        return false;
+    };
+    let levels = match tag.get("levels") {
+        Some(Tag::Compound(levels)) => levels,
+        _ => enchantments,
+    };
+    levels.iter().any(|(_, level)| integer(level) > 0)
 }
 fn color_matches(color: &str, name: &str) -> bool {
     let name = name.to_lowercase();
@@ -326,11 +345,8 @@ impl Solver {
                 .unwrap_or_default()
                 .to_owned();
             let name = crate::clean_zone_text(&stack.display_name_plain(host).unwrap_or_default());
-            let components = stack
-                .components()
-                .map(|c| crate::economy::tag_json(&mod_api::Tag::Compound(c.as_nbt().clone())))
-                .unwrap_or(Value::Null);
-            items.push((index, id, name, has_glint(&components), stack.count()));
+            let glint = stack.components().is_some_and(|c| has_glint(c.as_nbt()));
+            items.push((index, id, name, glint, stack.count()));
         }
         // A server update of a clicked slot acknowledges it and every click
         // before it, exactly as TerminalHandler.updateSlot does.
@@ -347,6 +363,9 @@ impl Solver {
     }
 
     fn acknowledge(&mut self, items: &[Item]) {
+        if self.pending.is_empty() {
+            return;
+        }
         let mut changed = self
             .items
             .iter()
@@ -366,28 +385,31 @@ impl Solver {
     }
 
     fn marks(&mut self, kind: TerminalKind, settings: &Settings) -> Vec<Mark> {
+        let items = std::mem::take(&mut self.items);
+        if !settings.prediction || self.pending.is_empty() || kind == TerminalKind::Melody {
+            let marks = self.solve(kind, &items, settings);
+            self.items = items;
+            return marks;
+        }
         // Lock Rubix's target against authoritative input BEFORE prediction.
-        let items = self.items.clone();
-        let _ = self.solve(kind, &items, settings);
-        let mut predicted = items;
-        if settings.prediction {
-            for &(slot, button, _) in &self.pending {
-                if kind == TerminalKind::Melody {
-                    continue;
+        if kind == TerminalKind::Rubix && (self.kind != Some(kind) || self.target.is_none()) {
+            let _ = self.solve(kind, &items, settings);
+        }
+        let mut predicted = items.clone();
+        self.items = items;
+        for &(slot, button, _) in &self.pending {
+            if kind == TerminalKind::Rubix {
+                if let Some(item) = predicted.iter_mut().find(|i| i.0 == slot)
+                    && let Some(current) = rubix_index(&item.1)
+                {
+                    let next = (current + if button == 1 { -1 } else { 1 }).rem_euclid(5);
+                    item.1 = format!(
+                        "minecraft:{}_stained_glass_pane",
+                        ["red", "orange", "yellow", "green", "blue"][next as usize]
+                    );
                 }
-                if kind == TerminalKind::Rubix {
-                    if let Some(item) = predicted.iter_mut().find(|i| i.0 == slot) {
-                        if let Some(current) = rubix_index(&item.1) {
-                            let next = (current + if button == 1 { -1 } else { 1 }).rem_euclid(5);
-                            item.1 = format!(
-                                "minecraft:{}_stained_glass_pane",
-                                ["red", "orange", "yellow", "green", "blue"][next as usize]
-                            );
-                        }
-                    }
-                } else {
-                    predicted.retain(|i| i.0 != slot);
-                }
+            } else {
+                predicted.retain(|i| i.0 != slot);
             }
         }
         self.solve(kind, &predicted, settings)
@@ -478,7 +500,7 @@ impl Solver {
                 settings.roundness * grid.scale,
                 0xff1a1a1a,
             );
-            for (slot, rect) in grid.boxes {
+            for (slot, rect) in grid.boxes() {
                 self.boxes.push((slot, rect));
                 let mark = marks.iter().find(|m| m.0 == slot);
                 let border = [0, 4].contains(&(slot / 9)) || slot % 9 == 6;
@@ -552,7 +574,9 @@ struct Grid {
     width: f32,
     height: f32,
     scale: f32,
-    boxes: Vec<(usize, [f32; 4])>,
+    dimensions: [usize; 2],
+    first_slot: usize,
+    gap: f32,
 }
 impl Grid {
     fn new(kind: TerminalKind, size: [f32; 2], s: &Settings) -> Self {
@@ -571,31 +595,45 @@ impl Grid {
         };
         let width = cols as f32 * 24.0 + (cols - 1) as f32 * s.gap;
         let height = rows as f32 * 24.0 + (rows - 1) as f32 * s.gap;
+        // Include Odin's 2px padding on each side so every slot stays on-screen
+        // even at the largest factor or with a small logical GUI viewport.
+        let scale = if s.maximize {
+            (scale * s.maximize_factor)
+                .min(size[0] / (width + 4.0))
+                .min(size[1] / (height + 4.0))
+        } else {
+            scale
+        };
         let origin = [
             (size[0] - width * scale) / 2.0,
             (size[1] - height * scale) / 2.0,
         ];
-        let mut boxes = Vec::new();
-        for row in 0..rows {
-            for col in 0..cols {
-                boxes.push((
-                    (start_row + row) * 9 + start_col + col,
-                    [
-                        origin[0] + col as f32 * (24.0 + s.gap) * scale,
-                        origin[1] + row as f32 * (24.0 + s.gap) * scale,
-                        24.0 * scale,
-                        24.0 * scale,
-                    ],
-                ));
-            }
-        }
         Self {
             origin,
             width,
             height,
             scale,
-            boxes,
+            dimensions: [rows, cols],
+            first_slot: start_row * 9 + start_col,
+            gap: s.gap,
         }
+    }
+
+    fn boxes(&self) -> impl Iterator<Item = (usize, [f32; 4])> + '_ {
+        let [rows, cols] = self.dimensions;
+        (0..rows).flat_map(move |row| {
+            (0..cols).map(move |col| {
+                (
+                    self.first_slot + row * 9 + col,
+                    [
+                        self.origin[0] + col as f32 * (24.0 + self.gap) * self.scale,
+                        self.origin[1] + row as f32 * (24.0 + self.gap) * self.scale,
+                        24.0 * self.scale,
+                        24.0 * self.scale,
+                    ],
+                )
+            })
+        })
     }
 }
 
@@ -606,6 +644,7 @@ fn rounded(draw: &mut dyn DrawContext, [x, y, w, h]: [f32; 4], r: f32, color: u3
     let r = r.min(w / 2.0).min(h / 2.0);
     // Subpixel strips keep roundness independent of the configured GUI scale.
     let step = 0.25;
+    let flat_end = ((h - r + step / 2.0) / step).floor() * step;
     let mut dy = 0.0;
     while dy < h {
         let cy = dy + step / 2.0;
@@ -614,7 +653,12 @@ fn rounded(draw: &mut dyn DrawContext, [x, y, w, h]: [f32; 4], r: f32, color: u3
         } else if cy > h - r {
             cy - (h - r)
         } else {
-            0.0
+            // These strips all have zero inset; submit their union as one fill,
+            // especially for a maximized grid with a tall, wide background.
+            let end = flat_end.max(dy + step).min(h);
+            draw.fill([x, y + dy, w, end - dy], color);
+            dy = end;
+            continue;
         };
         let inset = r - (r * r - d * d).max(0.0).sqrt();
         draw.fill(
@@ -755,9 +799,17 @@ mod tests {
         );
         assert!(color_matches("white", "Wool"));
         assert!(color_matches("light_gray", "Silver Dye"));
-        assert!(!has_glint(
-            &serde_json::json!({"minecraft:enchantment_glint_override":0,"minecraft:enchantments":{}})
-        ));
+        let enchants = Tag::Compound(Compound::from_iter([(
+            "levels".into(),
+            Tag::Compound(Compound::from_iter([(
+                "minecraft:unbreaking".into(),
+                Tag::Int(1),
+            )])),
+        )]));
+        let mut components = Compound::from_iter([("minecraft:enchantments".into(), enchants)]);
+        assert!(has_glint(&components));
+        components.insert("minecraft:enchantment_glint_override".into(), Tag::Byte(0));
+        assert!(!has_glint(&components));
     }
     #[test]
     fn rubix_waits_for_complete_board_and_left_only_never_requests_right_clicks() {
@@ -843,10 +895,56 @@ mod tests {
         let settings = Settings::default();
         let grid = Grid::new(TerminalKind::Order, [800.0, 600.0], &settings);
         assert_eq!(grid.origin, [272.0, 250.0]);
-        assert_eq!(grid.boxes[0], (11, [272.0, 250.0, 48.0, 48.0]));
-        assert_eq!(grid.boxes[9], (24, [480.0, 302.0, 48.0, 48.0]));
+        assert_eq!(grid.boxes().count(), 10);
+        assert_eq!(grid.boxes().next(), Some((11, [272.0, 250.0, 48.0, 48.0])));
+        assert_eq!(grid.boxes().last(), Some((24, [480.0, 302.0, 48.0, 48.0])));
         let melody = Grid::new(TerminalKind::Melody, [800.0, 600.0], &settings);
-        assert_eq!(melody.boxes[0], (1, [265.0, 204.0, 36.0, 36.0]));
-        assert_eq!(melody.boxes.last().unwrap().0, 43);
+        assert_eq!(melody.boxes().count(), 35);
+        assert_eq!(melody.boxes().next(), Some((1, [265.0, 204.0, 36.0, 36.0])));
+        assert_eq!(melody.boxes().last().unwrap().0, 43);
+    }
+
+    #[test]
+    fn maximized_terminal_grid_preserves_slot_order_and_clicked_rectangles() {
+        let settings = Settings::load(&serde_json::json!({
+            "render_type": "CUSTOM_GUI", "maximize": true, "maximize_factor": 2.0
+        }));
+        let normal = Settings {
+            maximize: false,
+            ..settings.clone()
+        };
+        for kind in [
+            TerminalKind::Order,
+            TerminalKind::Panes,
+            TerminalKind::Rubix,
+            TerminalKind::Colors("blue"),
+            TerminalKind::Starts('A'),
+            TerminalKind::Melody,
+        ] {
+            let size = [1920.0, 1080.0];
+            let base = Grid::new(kind, size, &normal);
+            let zoomed = Grid::new(kind, size, &settings);
+            assert_eq!(zoomed.scale, base.scale * 2.0);
+            assert!(
+                zoomed
+                    .boxes()
+                    .map(|(slot, _)| slot)
+                    .eq(base.boxes().map(|(slot, _)| slot))
+            );
+            let [w, h] = [302.0, 213.0];
+            let fitted = Grid::new(kind, [w, h], &settings);
+            let solver = Solver {
+                boxes: fitted.boxes().collect(),
+                ..Solver::default()
+            };
+            for &(slot, [x, y, sw, sh]) in &solver.boxes {
+                assert!(x > 0.0 && y > 0.0 && x + sw < w && y + sh < h);
+                assert_eq!(solver.hovered([x + sw / 2.0, y + sh / 2.0]), Some(slot));
+                assert_eq!(
+                    solver.hovered([x + sw + fitted.gap * fitted.scale / 2.0, y]),
+                    None
+                );
+            }
+        }
     }
 }

@@ -290,8 +290,14 @@ pub fn highlights(values: &[(usize, Profit)], m: &Market) -> Vec<(usize, u32)> {
 pub struct View {
     menu: Option<mod_api::MenuRef>,
     next: Option<std::time::Instant>,
-    values: Vec<(usize, Profit)>,
-    single: Option<Profit>,
+    price_stamp: (u64, [bool; 3]),
+    options: [bool; 4],
+    reward_ready: bool,
+    stacks: Vec<(usize, mod_api::ItemStack)>,
+    scratch: Vec<(usize, mod_api::ItemStack)>,
+    values: Vec<(usize, mod_api::Text, u32)>,
+    highlights: Vec<(usize, u32)>,
+    single: Option<(String, u32)>,
 }
 impl View {
     pub fn render(
@@ -310,81 +316,127 @@ impl View {
         let is_reward = s.profit && reward_title(&title);
         if !is_croesus && !is_reward {
             self.menu = None;
+            self.stacks.clear();
             self.values.clear();
+            self.highlights.clear();
             self.single = None;
             return;
         }
         let Some(menu) = host.screen_menu() else {
             return;
         };
-        if self.menu != Some(menu) || self.next.is_none_or(|t| std::time::Instant::now() >= t) {
-            self.menu = Some(menu);
+        let stamp = m.price_stamp();
+        let options = [is_croesus, is_reward, s.essence, s.kismet];
+        let invalid =
+            self.menu != Some(menu) || self.price_stamp != stamp || self.options != options;
+        if invalid || self.next.is_none_or(|t| std::time::Instant::now() >= t) {
             self.next = Some(std::time::Instant::now() + std::time::Duration::from_millis(200));
-            self.values.clear();
-            self.single = None;
-            let kinds = menu.slot_kinds(host).unwrap_or_default();
-            let mut items = Vec::new();
-            for (i, kind) in kinds.iter().enumerate() {
-                if matches!(kind, mod_api::MenuSlotKind::Player(_)) {
-                    continue;
-                }
-                let Some(stack) = menu.slot(host, i).flatten() else {
-                    continue;
-                };
-                let name =
-                    crate::clean_zone_text(&stack.display_name_plain(host).unwrap_or_default());
-                let lore = stack
-                    .lore(host)
-                    .iter()
-                    .map(|t| t.plain())
-                    .collect::<Vec<_>>();
-                if is_croesus && chest_name(&name) {
-                    self.values.push((i, croesus(m, &lore, s)));
-                }
-                if is_reward {
-                    items.push((i, name, crate::economy::api_id(&stack), stack.count(), lore));
+            self.scratch.clear();
+            for (slot, kind) in menu
+                .slot_kinds(host)
+                .unwrap_or_default()
+                .into_iter()
+                .enumerate()
+            {
+                if !matches!(kind, mod_api::MenuSlotKind::Player(_))
+                    && let Some(stack) = menu.slot(host, slot).flatten()
+                {
+                    self.scratch.push((slot, stack));
                 }
             }
-            if is_reward
+            let reward_ready = is_reward
                 && menu.slot(host, 31).flatten().is_some()
-                && menu.slot(host, 50).flatten().is_some()
-            {
-                self.single = Some(reward(m, &items, s));
+                && menu.slot(host, 50).flatten().is_some();
+            if invalid || self.stacks != self.scratch || self.reward_ready != reward_ready {
+                self.menu = Some(menu);
+                self.price_stamp = stamp;
+                self.options = options;
+                self.reward_ready = reward_ready;
+                std::mem::swap(&mut self.stacks, &mut self.scratch);
+                self.scratch.clear();
+                self.revalue(host, m, s, options);
+            } else {
+                self.scratch.clear();
             }
         }
-        let boxes = menu.slot_boxes(host).unwrap_or_default();
-        for (index, color) in highlights(&self.values, m) {
+        let boxes = if self.values.is_empty() {
+            Vec::new()
+        } else {
+            menu.slot_boxes(host).unwrap_or_default()
+        };
+        for &(index, color) in &self.highlights {
             if let Some(Some([x, y, w, h])) = boxes.get(index) {
                 draw.fill([*x - 1.0, *y - 1.0, *w + 2.0, *h + 2.0], color);
             }
         }
-        for (index, profit) in &self.values {
+        for (index, label, color) in &self.values {
             if let Some(Some([x, y, _, _])) = boxes.get(*index) {
-                let label = compact(profit.value);
                 let _ = draw.gui_paint(&[
                     mod_api::GuiDraw::Push(vec![
                         mod_api::client::hud_layout::PoseOp::Translate(*x, *y + 12.0),
                         mod_api::client::hud_layout::PoseOp::Scale(0.5, 0.5),
                     ]),
                     mod_api::GuiDraw::Text {
-                        text: mod_api::Text::literal(label),
+                        text: label.clone(),
                         x: 0,
                         y: 0,
-                        color: profit.color(),
+                        color: *color,
                         shadow: true,
                     },
                     mod_api::GuiDraw::Pop,
                 ]);
             }
         }
-        if let Some(p) = &self.single {
+        if let Some((label, color)) = &self.single {
             draw.text(
-                &p.label(),
+                label,
                 [screen.rect[0], (screen.rect[1] - 12.0).max(0.0)],
-                p.color(),
+                *color,
                 true,
             );
         }
+    }
+
+    fn revalue(
+        &mut self,
+        host: &dyn mod_api::ClientHost,
+        m: &Market,
+        s: &Settings,
+        [is_croesus, is_reward, _, _]: [bool; 4],
+    ) {
+        self.values.clear();
+        self.single = None;
+        let mut items = Vec::new();
+        let mut values = Vec::new();
+        for (i, stack) in &self.stacks {
+            let name = crate::clean_zone_text(&stack.display_name_plain(host).unwrap_or_default());
+            if !is_reward && !chest_name(&name) {
+                continue;
+            }
+            let lore = stack
+                .lore(host)
+                .iter()
+                .map(|t| t.plain())
+                .collect::<Vec<_>>();
+            if is_croesus && chest_name(&name) {
+                values.push((*i, croesus(m, &lore, s)));
+            }
+            if is_reward {
+                items.push((*i, name, crate::economy::api_id(stack), stack.count(), lore));
+            }
+        }
+        if self.reward_ready {
+            let profit = reward(m, &items, s);
+            self.single = Some((profit.label(), profit.color()));
+        }
+        self.highlights = highlights(&values, m);
+        self.values.extend(values.into_iter().map(|(slot, profit)| {
+            (
+                slot,
+                mod_api::Text::literal(compact(profit.value)),
+                profit.color(),
+            )
+        }));
     }
 }
 fn compact(n: f64) -> String {

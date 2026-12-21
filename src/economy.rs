@@ -52,6 +52,10 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    pub fn item_list_enabled(&self) -> bool {
+        self.enabled && self.browser
+    }
+
     pub fn load(v: &Value) -> Self {
         let mut s = Self::default();
         let flag = |k: &str, d: bool| v.get(k).and_then(Value::as_bool).unwrap_or(d);
@@ -82,6 +86,11 @@ enum Source {
     Catalog,
     Recipes,
     Average,
+}
+fn source_needed(source: Source, settings: &Settings, clipboard: bool, previews: bool) -> bool {
+    (settings.enabled && (settings.browser || !matches!(source, Source::Catalog | Source::Recipes)))
+        || (clipboard && source == Source::Lowest)
+        || (previews && matches!(source, Source::Catalog | Source::Items))
 }
 impl Source {
     const ALL: [Self; 6] = [
@@ -170,6 +179,7 @@ pub struct Market {
     pub item_data: HashMap<String, Value>,
     pub entries: Vec<Entry>,
     pub recipes: Vec<Value>,
+    pub recipes_revision: u64,
     pub revision: u64,
     pub entries_revision: u64,
     status: [Status; 6],
@@ -188,6 +198,16 @@ pub fn number(v: &Value) -> Option<f64> {
 }
 
 impl Market {
+    pub(crate) fn price_stamp(&self) -> (u64, [bool; 3]) {
+        let now = now_ms();
+        (
+            self.revision,
+            [Source::Bazaar, Source::Lowest, Source::Average].map(|source| {
+                now.saturating_sub(self.status[source.index()].stamp) > source.stale_after()
+            }),
+        )
+    }
+
     pub fn fresh_lowest_bin(&self, id: &str) -> Option<f64> {
         let source = Source::Lowest;
         if now_ms().saturating_sub(self.status[source.index()].stamp) > source.stale_after() {
@@ -392,6 +412,7 @@ impl Market {
                     .filter(|a| !a.is_empty())
                     .ok_or("Missing recipes")?
                     .clone();
+                self.recipes_revision += 1;
                 self.revision += 1;
             }
         }
@@ -445,8 +466,15 @@ impl Default for Economy {
     }
 }
 impl Economy {
-    pub fn tick(&mut self, host: &dyn ClientHost, active: bool, settings: &Settings) {
-        if !active || !settings.enabled {
+    pub fn tick(
+        &mut self,
+        host: &dyn ClientHost,
+        active: bool,
+        settings: &Settings,
+        clipboard: bool,
+        previews: bool,
+    ) {
+        if !active || (!settings.enabled && !clipboard && !previews) {
             return;
         }
         if !self.loaded {
@@ -539,7 +567,7 @@ impl Economy {
             }
         }
         for source in Source::ALL {
-            if !settings.browser && matches!(source, Source::Catalog | Source::Recipes) {
+            if !source_needed(source, settings, clipboard, previews) {
                 continue;
             }
             let status = &mut self.market.status[source.index()];
@@ -624,16 +652,14 @@ pub fn entry_from_json(v: &Value) -> Option<Entry> {
         tags,
     })
 }
+pub(crate) fn custom_tag(stack: &ItemStack) -> Option<&Tag> {
+    static KEY: std::sync::OnceLock<mod_api::Compound> = std::sync::OnceLock::new();
+    let key = KEY.get_or_init(|| [("minecraft:custom_data".into(), Tag::End)].into());
+    stack.components()?.as_nbt().get(key.first_key_value()?.0)
+}
+
 pub fn custom_data(stack: &ItemStack) -> Value {
-    stack
-        .components()
-        .and_then(|c| {
-            c.as_nbt()
-                .iter()
-                .find(|(k, _)| k.to_string_lossy() == "minecraft:custom_data")
-        })
-        .map(|(_, v)| tag_json(v))
-        .unwrap_or(Value::Null)
+    custom_tag(stack).map(tag_json).unwrap_or(Value::Null)
 }
 pub fn tag_json(t: &Tag) -> Value {
     match t {
@@ -757,6 +783,33 @@ fn json_tag(v: &Value) -> Tag {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn item_list_respects_the_master_switch_independently_of_chest_profit() {
+        for enabled in [false, true] {
+            for item_list in [false, true] {
+                for chest_profit in [false, true] {
+                    let settings = Settings::load(&json!({
+                        "enabled": enabled,
+                        "item_list": item_list,
+                        "chest_profit": chest_profit,
+                    }));
+                    assert_eq!(settings.item_list_enabled(), enabled && item_list);
+                    assert_eq!(settings.profit, chest_profit);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn clipboard_and_storage_metadata_do_not_depend_on_item_list_or_economy_switch() {
+        let mut settings = Settings::default();
+        settings.enabled = false;
+        settings.browser = false;
+        assert!(source_needed(Source::Lowest, &settings, true, false));
+        assert!(!source_needed(Source::Bazaar, &settings, true, false));
+        assert!(source_needed(Source::Catalog, &settings, false, true));
+        assert!(!source_needed(Source::Recipes, &settings, false, true));
+    }
     #[test]
     fn clipboard_requires_fresh_lowest_bins_not_bazaar_or_old_cached_prices() {
         let mut m = Market::default();

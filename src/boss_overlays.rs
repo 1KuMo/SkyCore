@@ -1,5 +1,6 @@
 //! Passive dungeon boss entity overlays.
 use super::*;
+use std::fmt::Write as _;
 
 #[derive(Clone, Debug)]
 pub(super) struct Settings {
@@ -8,6 +9,7 @@ pub(super) struct Settings {
     pub titles: bool,
     pub health: bool,
     pub tracers: bool,
+    pub hud: boss_hud::Settings,
 }
 
 impl Default for Settings {
@@ -18,6 +20,7 @@ impl Default for Settings {
             titles: true,
             health: true,
             tracers: false,
+            hud: boss_hud::Settings::default(),
         }
     }
 }
@@ -39,12 +42,12 @@ impl Settings {
         settings.titles = boolean("titles", settings.titles);
         settings.health = boolean("health", settings.health);
         settings.tracers = boolean("tracers", settings.tracers);
+        settings.hud = boss_hud::Settings::load(value);
         settings
     }
 }
 
 fn boss_info(name: &str) -> Option<(&'static str, u32)> {
-    let name = name.to_ascii_lowercase();
     [
         ("the professor", "Professor", 0xffaa55ff),
         ("professor", "Professor", 0xffaa55ff),
@@ -56,27 +59,54 @@ fn boss_info(name: &str) -> Option<(&'static str, u32)> {
         ("wither king", "Wither King", 0xff55ffff),
     ]
     .into_iter()
-    .find_map(|(needle, label, color)| name.contains(needle).then_some((label, color)))
+    .find_map(|(needle, label, color)| {
+        name.as_bytes()
+            .windows(needle.len())
+            .any(|candidate| candidate.eq_ignore_ascii_case(needle.as_bytes()))
+            .then_some((label, color))
+    })
+}
+
+#[derive(Default)]
+pub(super) struct Candidates {
+    level: Option<mod_api::LevelRef>,
+    ids: Vec<u32>,
+}
+
+impl Candidates {
+    pub(super) fn refresh(&mut self, host: &dyn ClientHost, level: Option<mod_api::LevelRef>) {
+        self.level = level;
+        self.ids.clear();
+        let Some(entities) = level.and_then(|level| {
+            level.entities_in(host, [-500.0, 0.0, -500.0], [500.0, 256.0, 500.0])
+        }) else {
+            return;
+        };
+        self.ids.extend(entities.into_iter().filter_map(|entity| {
+            let name = entity.name(host)?;
+            boss_info(&clean_zone_text(&name)).map(|_| entity.id())
+        }));
+    }
 }
 
 pub(super) fn render(
     host: &dyn ClientHost,
     level: mod_api::LevelRef,
     floor: u8,
+    candidates: &Candidates,
     player: [f64; 3],
     settings: &Settings,
     lines: &mut Vec<WorldLine>,
     quads: &mut Vec<WorldQuad>,
     draw: &mut dyn mod_api::WorldDrawContext,
 ) {
-    if !settings.enabled || floor == 0 {
+    if !settings.enabled || floor == 0 || candidates.level != Some(level) {
         return;
     }
-    let Some(entities) = level.entities_in(host, [-500.0, 0.0, -500.0], [500.0, 256.0, 500.0])
-    else {
-        return;
-    };
-    for entity in entities {
+    for entity in candidates.ids.iter().filter_map(|id| host.entity(*id)) {
+        if entity.level(host) != Some(level) {
+            continue;
+        }
         let Some(raw_name) = entity.name(host) else {
             continue;
         };
@@ -114,7 +144,7 @@ pub(super) fn render(
                 && let (Some(health), Some(max_health)) =
                     (living.health(host), living.max_health(host))
             {
-                title.push_str(&format!(" {health:.0}/{max_health:.0}"));
+                let _ = write!(title, " {health:.0}/{max_health:.0}");
             }
             let _ = draw.text(&WorldText::new(
                 [position[0], max[1] + 0.35, position[2]],

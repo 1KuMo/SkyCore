@@ -1,5 +1,6 @@
 //! Passive M7 Wither Dragon tracking, matching Odin's enabled dragon overlay.
 use super::*;
+use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Debug)]
@@ -96,7 +97,6 @@ impl Tracker {
         else {
             return;
         };
-        let mut seen = HashSet::new();
         for entity in entities {
             let Some(kind) = entity.kind(host).map(|kind| kind.id(host)) else {
                 continue;
@@ -113,43 +113,36 @@ impl Tracker {
             };
             let id = entity.id();
             let color = dragon_color(&name);
-            seen.insert(id);
+            let living = host.living(entity);
+            let health = living.and_then(|living| living.health(host));
+            let max_health = living.and_then(|living| living.max_health(host));
             if let Some(dragon) = self.dragons.iter_mut().find(|dragon| dragon.id == id) {
                 dragon.position = position;
                 dragon.color = color;
-                dragon.health = host.living(entity).and_then(|living| living.health(host));
-                dragon.max_health = host
-                    .living(entity)
-                    .and_then(|living| living.max_health(host));
+                dragon.health = health;
+                dragon.max_health = max_health;
                 dragon.last_seen = now;
             } else {
                 self.dragons.push(Dragon {
                     id,
                     position,
                     color,
-                    health: host.living(entity).and_then(|living| living.health(host)),
-                    max_health: host
-                        .living(entity)
-                        .and_then(|living| living.max_health(host)),
+                    health,
+                    max_health,
                     spawned: now,
                     last_seen: now,
                 });
             }
         }
         self.dragons.retain(|dragon| {
-            seen.contains(&dragon.id)
-                || now.saturating_duration_since(dragon.last_seen) < Duration::from_secs(2)
+            now.saturating_duration_since(dragon.last_seen) < Duration::from_secs(2)
         });
     }
 
-    pub(super) fn active(&self, now: Instant) -> Vec<Dragon> {
-        self.dragons
-            .iter()
-            .filter(|dragon| {
-                now.saturating_duration_since(dragon.last_seen) < Duration::from_secs(2)
-            })
-            .cloned()
-            .collect()
+    fn active(&self, now: Instant) -> impl Iterator<Item = &Dragon> {
+        self.dragons.iter().filter(move |dragon| {
+            now.saturating_duration_since(dragon.last_seen) < Duration::from_secs(2)
+        })
     }
 }
 
@@ -182,11 +175,7 @@ pub(super) fn render(
     if !settings.enabled {
         return;
     }
-    let dragons = tracker.active(now);
-    if dragons.is_empty() {
-        return;
-    }
-    for dragon in &dragons {
+    for dragon in tracker.active(now) {
         let [x, y, z] = dragon.position;
         if settings.boxes {
             add_box(
@@ -211,14 +200,15 @@ pub(super) fn render(
             let mut label = String::from("Dragon");
             if settings.health {
                 if let (Some(health), Some(max)) = (dragon.health, dragon.max_health) {
-                    label.push_str(&format!(" {health:.0}/{max:.0}"));
+                    let _ = write!(label, " {health:.0}/{max:.0}");
                 }
             }
             if settings.timer {
-                label.push_str(&format!(
+                let _ = write!(
+                    label,
                     " {:.2}s",
                     now.saturating_duration_since(dragon.spawned).as_secs_f32()
-                ));
+                );
             }
             let _ = draw.text(&WorldText::new(
                 [x, y + 3.3, z],
@@ -239,8 +229,8 @@ pub(super) fn hud(
     if !settings.enabled || !settings.hud {
         return;
     }
-    let dragons = tracker.active(now);
-    if dragons.is_empty() {
+    let count = tracker.active(now).count();
+    if count == 0 {
         return;
     }
     let _ = draw.gui_paint(&[
@@ -249,7 +239,7 @@ pub(super) fn hud(
             mod_api::client::hud_layout::PoseOp::Scale(settings.hud_scale, settings.hud_scale),
         ]),
         mod_api::GuiDraw::Text {
-            text: Text::literal(format!("Dragons: {}", dragons.len())),
+            text: Text::literal(format!("Dragons: {count}")),
             x: 0,
             y: 0,
             color: 0xffff5555,

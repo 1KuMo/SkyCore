@@ -44,27 +44,55 @@ pub fn format_prefix(format: TimestampFormat, hour: u32, minute: u32, second: u3
     }
 }
 
+#[cfg(any(unix, windows))]
 pub fn now_prefix(format: TimestampFormat) -> Option<String> {
-    // SAFETY: localtime_r writes into the valid, zero-initialised `tm` and
-    // `time` writes into a valid `time_t`; the returned pointer is only
-    // checked and never retained.
-    let (hour, minute, second) = unsafe {
-        let mut time: libc::time_t = 0;
-        if libc::time(&mut time) == -1 {
-            return None;
-        }
-        let mut tm: libc::tm = std::mem::zeroed();
-        if libc::localtime_r(&time, &mut tm).is_null() {
-            return None;
-        }
-        (tm.tm_hour as u32, tm.tm_min as u32, tm.tm_sec as u32)
-    };
-    Some(format_prefix(format, hour, minute, second))
+    // SAFETY: a null output pointer asks the C runtime to return the time only.
+    let time = unsafe { libc::time(std::ptr::null_mut()) };
+    if time == -1 {
+        return None;
+    }
+    let tm = local_time(time)?;
+    Some(format_prefix(
+        format,
+        tm.tm_hour as u32,
+        tm.tm_min as u32,
+        tm.tm_sec as u32,
+    ))
+}
+
+#[cfg(any(unix, windows))]
+fn local_time(time: libc::time_t) -> Option<libc::tm> {
+    let mut tm = std::mem::MaybeUninit::uninit();
+    // SAFETY: both calls take valid pointers and initialize the caller-owned
+    // result on success. Never read it on failure.
+    unsafe {
+        #[cfg(unix)]
+        let success = !libc::localtime_r(&time, tm.as_mut_ptr()).is_null();
+        #[cfg(windows)]
+        let success = libc::localtime_s(tm.as_mut_ptr(), &time) == 0;
+        success.then(|| tm.assume_init())
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+pub fn now_prefix(_: TimestampFormat) -> Option<String> {
+    None
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn converts_a_fixed_timestamp_to_local_clock_fields() {
+        // Use a positive timestamp accepted by both runtimes. Only test
+        // timezone-independent bounds: the builder can have any timezone.
+        let tm = local_time(1_700_000_000).unwrap();
+        assert!((0..24).contains(&tm.tm_hour));
+        assert!((0..60).contains(&tm.tm_min));
+        assert!((0..=60).contains(&tm.tm_sec));
+    }
 
     #[test]
     fn formats_match_skysoft_chat_timestamp_formats() {

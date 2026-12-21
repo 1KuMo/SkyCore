@@ -1,7 +1,9 @@
 //! Existing SkyblockCore options, presented by Stella's category/subcategory UI.
+use std::collections::HashMap;
 #[derive(Clone, Copy)]
 pub enum Kind {
     Toggle,
+    TextToggle { on: &'static str, off: &'static str },
     HudEditor(&'static str),
     InventoryButtonsEditor,
     Number { min: f32, max: f32, step: f32 },
@@ -19,6 +21,22 @@ pub struct Group {
 pub struct Panel {
     pub label: &'static str,
     pub groups: Vec<Group>,
+}
+pub(super) fn search_index(panels: &[Panel]) -> HashMap<(&'static str, &'static str), String> {
+    let mut index = HashMap::new();
+    for group in panels.iter().flat_map(|panel| &panel.groups) {
+        index.insert(
+            (group.label, ""),
+            format!("{} ", group.label).to_lowercase(),
+        );
+        for item in &group.items {
+            index.insert(
+                (item.label, item.path),
+                format!("{} {}", item.label, item.path).to_lowercase(),
+            );
+        }
+    }
+    index
 }
 fn toggle(label: &'static str, path: &'static str) -> Item {
     Item {
@@ -76,6 +94,22 @@ pub fn panels() -> Vec<Panel> {
                         toggle("Rubix Left Only", "/terminals/rubix_left_only"),
                         toggle("Client Prediction", "/terminals/client_prediction"),
                         slider("Normal Scale", "/terminals/normal_term_size", 1.0, 6.0, 1.0),
+                        Item {
+                            label: "Custom Terminal Interface",
+                            path: "/terminals/render_type",
+                            kind: Kind::TextToggle {
+                                on: "CUSTOM_GUI",
+                                off: "ODIN",
+                            },
+                        },
+                        toggle("Maximize Custom Terminals", "/terminals/maximize"),
+                        slider(
+                            "Terminal Zoom Factor",
+                            "/terminals/maximize_factor",
+                            1.0,
+                            3.0,
+                            0.1,
+                        ),
                     ],
                 ),
                 group(
@@ -175,6 +209,16 @@ pub fn panels() -> Vec<Panel> {
                         toggle("Health", "/boss_overlays/health"),
                         toggle("Tracers", "/boss_overlays/tracers"),
                     ],
+                ),
+                group(
+                    "Thorn Mob Counter",
+                    Some("/boss_overlays/thorn_counter"),
+                    vec![toggle("Include F4", "/boss_overlays/thorn_include_f4")],
+                ),
+                group(
+                    "Terracotta Timer",
+                    Some("/boss_overlays/terracotta_timer"),
+                    vec![],
                 ),
                 group(
                     "M7 Dragons",

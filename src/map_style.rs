@@ -62,6 +62,46 @@ impl Calibration {
     }
 }
 
+fn room_label_position(room: &RoomProjection, size: i32, is_l: bool) -> [i32; 2] {
+    let tiles = &room.tiles;
+    let south = matches!(room.rotation, 2 | 3);
+    let mut positions = tiles.iter().copied();
+    let (first_x, first_z) = positions.next().expect("room with a label has tiles");
+    if tiles.len() == 1 {
+        return [
+            dungeon_origin(first_x) + size - 2 - if size == 18 { 2 } else { 0 },
+            (f64::from(dungeon_origin(first_z) + size) - 9.0 / 2.0 + 1.0) as i32 - 4,
+        ];
+    }
+    if is_l {
+        let [(ax, az), (bx, bz)] = std::array::from_fn(|_| positions.next().unwrap());
+        let mut xs = [first_x, ax, bx].map(dungeon_origin);
+        let mut zs = [first_z, az, bz].map(dungeon_origin);
+        xs.sort_unstable();
+        zs.sort_unstable();
+        return [
+            if south {
+                xs[1] - 2
+            } else {
+                xs[2] - size / 4 + 2
+            },
+            zs[1] + size - 2 - 4,
+        ];
+    }
+    let [min_x, max_x, min_z, max_z] = positions
+        .fold(
+            [first_x, first_x, first_z, first_z],
+            |[min_x, max_x, min_z, max_z], (x, z)| {
+                [min_x.min(x), max_x.max(x), min_z.min(z), max_z.max(z)]
+            },
+        )
+        .map(dungeon_origin);
+    [
+        (min_x + max_x + size) / 2 + if south { size / 2 } else { size / 4 + 1 },
+        (min_z + max_z + size) / 2 + size / 3 + 2 - 4,
+    ]
+}
+
 fn pixel(pixels: &[u8], x: i32, y: i32) -> Option<u8> {
     if !(0..128).contains(&x) || !(0..128).contains(&y) {
         return None;
@@ -86,7 +126,7 @@ fn hide_checkmark(source: &[u8], display: &mut [u8], start: [i32; 2], room_color
     }
 }
 
-fn entrance_on_map(pixels: &[u8]) -> Option<([i32; 2], i32)> {
+pub(super) fn entrance_on_map(pixels: &[u8]) -> Option<([i32; 2], i32)> {
     // PLANT/HIGH = 30. A green checkmark is the same color but cannot
     // supply a complete 16/18-pixel entrance-room top edge.
     for y in 0..128 {
@@ -179,7 +219,7 @@ impl MapHudContext {
             .filter(|m| m.sprite != "map/decorations/frame")
             .count();
         let complete = other_count == self.players.iter().skip(1).filter(|p| p.alive).count();
-        let calibration = self.calibration(&image.pixels);
+        let calibration = self.calibration(image.entrance);
         let mut next = 1;
         let mut result = Vec::new();
         for marker in &image.markers {
@@ -257,12 +297,8 @@ impl MapHudContext {
         let Some(tab) = host.client_session().client_tab_list() else {
             return;
         };
-        let skins = CLIENT_MAPS
-            .get()
-            .map(|maps| maps.lock().unwrap().skins.clone())
-            .unwrap_or_default();
         let local = host.local_player().map(|player| player.entity());
-        let mut next = Vec::new();
+        let mut next = Vec::with_capacity(5);
         // DungeonPlayerManager.getPlayerFromTab: indices 1,5,9,13,17.
         for entry in tab.entries.iter().skip(1).step_by(4).take(5) {
             let Some((name, mut color, alive)) =
@@ -276,30 +312,48 @@ impl MapHudContext {
             {
                 color = previous.color;
             }
-            let entity = entities
-                .iter()
-                .copied()
-                .chain(local)
-                .find(|entity| {
-                    entity
-                        .kind(host)
-                        .is_some_and(|kind| kind.id(host) == "minecraft:player")
-                        && entity
-                            .name(host)
-                            .is_some_and(|entity_name| entity_name == name)
-                })
-                .map(|entity| entity.id())
-                .or_else(|| previous.and_then(|player| player.entity));
-            let skin = entity
-                .and_then(|id| skins.get(&id).cloned())
-                .or_else(|| previous.and_then(|player| player.skin.clone()));
             next.push(MapPlayer {
                 name,
                 color,
                 alive,
-                entity,
-                skin,
+                entity: None,
+                skin: None,
             });
+        }
+        if !next.is_empty() {
+            for entity in entities.iter().copied().chain(local) {
+                if entity
+                    .kind(host)
+                    .is_none_or(|kind| kind.id(host) != "minecraft:player")
+                {
+                    continue;
+                }
+                if let Some(name) = entity.name(host) {
+                    for player in next
+                        .iter_mut()
+                        .filter(|player| player.entity.is_none() && player.name == name)
+                    {
+                        player.entity = Some(entity.id());
+                    }
+                }
+            }
+        }
+        let maps = CLIENT_MAPS.get().map(|maps| maps.lock().unwrap());
+        for player in &mut next {
+            let previous = self.players.iter().find(|old| old.name == player.name);
+            player.entity = player
+                .entity
+                .or_else(|| previous.and_then(|old| old.entity));
+            player.skin = player
+                .entity
+                .and_then(|id| {
+                    maps.as_ref()
+                        .filter(|maps| maps.level == level)?
+                        .skins
+                        .get(&id)
+                        .cloned()
+                })
+                .or_else(|| previous.and_then(|old| old.skin.clone()));
         }
         self.players = next;
     }
@@ -341,8 +395,8 @@ impl MapHudContext {
         }
     }
 
-    fn calibration(&self, pixels: &[u8]) -> Option<Calibration> {
-        let (map, size) = entrance_on_map(pixels)?;
+    fn calibration(&self, entrance: Option<([i32; 2], i32)>) -> Option<Calibration> {
+        let (map, size) = entrance?;
         Some(Calibration {
             physical: self.entrance?,
             map,
@@ -354,6 +408,7 @@ impl MapHudContext {
         &self,
         host: &dyn ClientHost,
         pixels: &[u8],
+        entrance: Option<([i32; 2], i32)>,
         style: &DungeonMapStyle,
     ) -> (Vec<u8>, Vec<RoomLabel>) {
         let mut display = pixels.to_vec();
@@ -361,7 +416,7 @@ impl MapHudContext {
         if !style.show_room_labels {
             return (display, labels);
         }
-        let Some(calibration) = self.calibration(pixels) else {
+        let Some(calibration) = self.calibration(entrance) else {
             return (display, labels);
         };
         let metadata: &serde_json::Value = ROOM_SECRETS.get_or_init(|| {
@@ -374,43 +429,10 @@ impl MapHudContext {
             if room.tiles.is_empty() || matches!(room.room.as_str(), "Blood" | "Fairy") {
                 continue;
             }
-            let mut xs = room
-                .tiles
-                .iter()
-                .map(|&(x, _)| dungeon_origin(x))
-                .collect::<Vec<_>>();
-            let mut zs = room
-                .tiles
-                .iter()
-                .map(|&(_, z)| dungeon_origin(z))
-                .collect::<Vec<_>>();
-            xs.sort_unstable();
-            zs.sort_unstable();
-            let is_l = room.tiles.len() == 3 && room.width > 1 && room.height > 1;
             let size = calibration.size;
-            let south = matches!(room.rotation, 2 | 3);
+            let is_l = room.tiles.len() == 3 && room.width > 1 && room.height > 1;
             // DungeonMapLabels.getPosForLabel, including its integer truncation.
-            let [x, z] = if room.tiles.len() == 1 {
-                [
-                    xs[0] + size - 2 - if size == 18 { 2 } else { 0 },
-                    (f64::from(zs[0] + size) - 9.0 / 2.0 + 1.0) as i32 - 4,
-                ]
-            } else if is_l {
-                [
-                    if south {
-                        xs[1] - 2
-                    } else {
-                        xs[2] - size / 4 + 2
-                    },
-                    zs[1] + size - 2 - 4,
-                ]
-            } else {
-                [
-                    (xs[0] + xs[xs.len() - 1] + size) / 2
-                        + if south { size / 2 } else { size / 4 + 1 },
-                    (zs[0] + zs[zs.len() - 1] + size) / 2 + size / 3 + 2 - 4,
-                ]
-            };
+            let [x, z] = room_label_position(room, size, is_l);
             let mut check = None;
             let mut room_color = None;
             for &tile in &room.tiles {
@@ -526,7 +548,7 @@ impl MapHudContext {
         if !style.fancy {
             return draws;
         }
-        let calibration = self.calibration(&image.pixels);
+        let calibration = self.calibration(image.entrance);
         let mut other = 1;
         for marker in &image.markers {
             let own = marker.sprite == "map/decorations/frame";
@@ -603,6 +625,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn room_label_positions_preserve_integer_offsets_and_l_rotation() {
+        let mut room = RoomProjection {
+            room: "Test".into(),
+            origin_x: -200,
+            origin_z: -200,
+            rotation: 0,
+            width: 2,
+            height: 2,
+            pivot_x: 0,
+            pivot_z: 0,
+            terracotta: [0; 3],
+            terracotta_found: false,
+            pivot_from_chests: false,
+            tiles: HashSet::from([(0, 0)]),
+        };
+        assert_eq!(room_label_position(&room, 18, false), [-186, -189]);
+        room.tiles.extend([(0, 1), (1, 1)]);
+        assert_eq!(room_label_position(&room, 18, true), [-170, -156]);
+        room.rotation = 2;
+        assert_eq!(room_label_position(&room, 18, true), [-202, -156]);
+        room.rotation = 0;
+        room.tiles.insert((1, 0));
+        assert_eq!(room_label_position(&room, 18, false), [-170, -171]);
+    }
+
+    #[test]
     fn skyblocker_party_line_preserves_name_class_and_ghost_state() {
         assert_eq!(
             party_line("[263] [MVP] Toad_123 (Mage XXV)"),
@@ -672,7 +720,7 @@ mod tests {
         pixels[129] = 18;
         let image = DungeonMapImage {
             runs: dungeon_map_runs(&pixels),
-            pixels,
+            entrance: entrance_on_map(&pixels),
             labels: Vec::new(),
             markers: vec![ClientMapMarker {
                 sprite: "map/decorations/frame".to_owned(),

@@ -7,11 +7,26 @@ pub fn suggestion(lowest: f64) -> Option<u64> {
 }
 
 pub fn button(title: &str, name: &str) -> bool {
-    title == "Create BIN Auction"
-        && matches!(
-            name.to_ascii_lowercase().as_str(),
-            "item price" | "set item price" | "create bin auction"
-        )
+    let name = name.trim().to_ascii_lowercase();
+    title.trim() == "Create BIN Auction"
+        && name.starts_with("item price:")
+        && name.ends_with("click to edit!")
+}
+
+pub fn format_coins(value: u64) -> String {
+    let digits = value.to_string();
+    let first = digits.len() % 3;
+    let mut result = String::with_capacity(digits.len() + digits.len() / 3);
+    if first != 0 {
+        result.push_str(&digits[..first]);
+    }
+    for (index, chunk) in digits[first..].as_bytes().chunks(3).enumerate() {
+        if first != 0 || index != 0 {
+            result.push('.');
+        }
+        result.push_str(std::str::from_utf8(chunk).expect("coin digits are ASCII"));
+    }
+    result
 }
 
 #[cfg(test)]
@@ -28,11 +43,26 @@ mod tests {
     }
 
     #[test]
-    fn only_bin_creation_price_or_create_buttons_trigger_copy() {
-        assert!(button("Create BIN Auction", "Item price"));
-        assert!(button("Create BIN Auction", "Create BIN Auction"));
+    fn only_item_price_edit_button_triggers_copy() {
+        assert!(button(
+            "Create BIN Auction",
+            "Item price: 7,850,000 coins Click to edit!"
+        ));
+        assert!(!button("Create BIN Auction", "Item price"));
+        assert!(!button("Create BIN Auction", "Create BIN Auction"));
+        assert!(!button(
+            "Create Auction",
+            "Item price: 7,850,000 coins Click to edit!"
+        ));
         assert!(!button("Create Auction", "Starting bid"));
         assert!(!button("Auction House", "Create BIN Auction"));
         assert!(!button("Create BIN Auction", "Duration"));
+    }
+
+    #[test]
+    fn display_format_is_grouped_but_clipboard_value_stays_plain() {
+        assert_eq!(format_coins(7_850_000), "7.850.000");
+        assert_eq!(format_coins(1_184_567), "1.184.567");
+        assert_eq!(format_coins(12), "12");
     }
 }

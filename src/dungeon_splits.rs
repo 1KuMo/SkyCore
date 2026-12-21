@@ -1,7 +1,7 @@
 //! Port of Skyblocker 6.12 DungeonSplitsWidget, TableElement and
 //! ElementBasedWidget. Passive chat/scoreboard reads; no gameplay actions.
 use super::*;
-use mod_api::{GuiDraw, client::hud_layout::PoseOp};
+use mod_api::{DrawContext, GuiDraw, client::hud_layout::PoseOp};
 
 const COLORS: [u32; 10] = [
     16603224, 16624472, 16645464, 11271512, 5832024, 5832107, 5811197, 5789949, 11229437, 16603389,
@@ -242,6 +242,34 @@ fn defeated(line: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || matches!(byte, b'h' | b'm' | b's' | b' '))
 }
 
+fn run_start(line: &str) -> bool {
+    matches!(
+        line,
+        "[NPC] Mort: Here, I found this map when I first entered the dungeon."
+            | "[NPC] Mort: Right-click the Orb for spells, and Left-click (or Drop) to use your Ultimate!"
+    )
+}
+
+fn boss_phase_signal(line: &str, now: Instant) -> Option<boss_hud::Phase> {
+    use boss_hud::Phase;
+    if run_start(line) {
+        Some(Phase::Waiting)
+    } else if Step::Entry(4).matches(line, false) {
+        Some(Phase::Thorn)
+    } else if Step::Entry(6).matches(line, false) {
+        Some(Phase::Terracottas(Some(now)))
+    } else if Step::Terracottas.matches(line, false)
+        || Step::SadanGiants.matches(line, false)
+        || line == "[BOSS] Sadan: My giants! Unleashed!"
+        || defeated(line)
+        || line.trim().trim_matches(['>', '<', ' ']) == "EXTRA STATS"
+    {
+        Some(Phase::Ended)
+    } else {
+        None
+    }
+}
+
 fn steps(floor: &str) -> Vec<Step> {
     use Step::*;
     let number = floor
@@ -295,6 +323,7 @@ pub(super) struct Splits {
     loaded: bool,
     dirty: bool,
     retry_after: Option<Instant>,
+    boss_hud: boss_hud::Tracker,
 }
 
 impl Splits {
@@ -315,6 +344,9 @@ impl Splits {
     fn set_floor(&mut self, floor: &str) {
         if self.floor == floor {
             return;
+        }
+        if !self.floor.is_empty() {
+            self.boss_hud.observe(boss_hud::Phase::Waiting);
         }
         self.floor = floor.to_owned();
         self.splits = steps(floor)
@@ -342,6 +374,7 @@ impl Splits {
         self.success = false;
         self.floor.clear();
         self.splits.clear();
+        self.boss_hud.observe(boss_hud::Phase::Waiting);
     }
 
     pub(super) fn started_in(&self, level: mod_api::LevelRef) -> bool {
@@ -368,6 +401,7 @@ impl Splits {
         in_dungeon: bool,
         tab: &str,
         now: Instant,
+        boss_settings: &boss_hud::Settings,
     ) {
         if !self.loaded {
             self.loaded = true;
@@ -396,6 +430,8 @@ impl Splits {
                 self.set_floor(&floor);
             }
         }
+        self.boss_hud
+            .tick(host, level, &self.floor, boss_settings, now);
         // A small local save only after a milestone, bounded and rate limited.
         // No diagnostics/world scan dumps here, and no server interaction.
         if self.dirty && self.retry_after.is_none_or(|retry| now >= retry) {
@@ -424,16 +460,34 @@ impl Splits {
         }
     }
 
-    pub(super) fn chat(&mut self, line: &str, overlay: bool, in_dungeon: bool, now: Instant) {
+    pub(super) fn draw_boss_hud(&self, host: &dyn ClientHost, draw: &mut dyn DrawContext) {
+        self.boss_hud.draw(host, self.active_level, draw);
+    }
+
+    pub(super) fn observe_chat(
+        &mut self,
+        line: &str,
+        system: bool,
+        overlay: bool,
+        in_dungeon: bool,
+        now: Instant,
+    ) {
+        if system
+            && !overlay
+            && in_dungeon
+            && self.active_level.is_some()
+            && let Some(phase) = boss_phase_signal(line, now)
+        {
+            self.boss_hud.observe(phase);
+        }
+        self.chat(line, overlay, in_dungeon, now);
+    }
+
+    fn chat(&mut self, line: &str, overlay: bool, in_dungeon: bool, now: Instant) {
         if overlay || !in_dungeon {
             return;
         }
-        let start = matches!(
-            line,
-            "[NPC] Mort: Here, I found this map when I first entered the dungeon."
-                | "[NPC] Mort: Right-click the Orb for spells, and Left-click (or Drop) to use your Ultimate!"
-        );
-        if !self.running && start {
+        if !self.running && run_start(line) {
             self.started = Some(now);
             self.elapsed = 0;
             self.running = true;
@@ -631,6 +685,7 @@ fn layout(
     // padding to column 0 and 2px to other columns, 11/13px row height.
     let floor = format!("Floor: {floor}");
     let title = "§6§lSplits";
+    let title_width = width(title);
     let columns: [i32; 3] = std::array::from_fn(|column| {
         rows.iter()
             .map(|row| width(&row.cells[column]) + 2 + if column == 0 { 4 } else { 2 })
@@ -647,7 +702,7 @@ fn layout(
     let w = (table_width.max(width(&floor) + 2).max(width(timer) + 2)
         + 10
         + if style.border { 0 } else { -6 })
-    .max(17 + width(title) + if style.border { 0 } else { -6 });
+    .max(17 + title_width + if style.border { 0 } else { -6 });
     let h = widget_height(rows, style);
     let mut draws = vec![GuiDraw::Push(vec![
         PoseOp::Translate(style.x, style.y),
@@ -673,7 +728,7 @@ fn layout(
             if style.border {
                 8
             } else {
-                (w - width(title)) / 2
+                (w - title_width) / 2
             },
             2,
             0xffff9000,
@@ -682,7 +737,7 @@ fn layout(
     if !style.minimal && style.border {
         let half = if style.title { 4 } else { 0 };
         if style.title {
-            let area = width(title) + 4;
+            let area = title_width + 4;
             fill(&mut draws, 2, 1 + half, 4, 1, 0xffff9000);
             fill(&mut draws, 6 + area, 1 + half, w - 8 - area, 1, 0xffff9000);
         } else {
@@ -730,6 +785,48 @@ fn layout(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn boss_hud_uses_the_same_entry_and_transition_messages_as_splits() {
+        let now = Instant::now();
+        let sadan =
+            "[BOSS] Sadan: So you made it all the way here... Now you wish to defy me? Sadan?!";
+        assert_eq!(
+            boss_phase_signal(sadan, now),
+            Some(boss_hud::Phase::Terracottas(Some(now)))
+        );
+        assert_eq!(
+            boss_phase_signal("[BOSS] Sadan: ENOUGH!", now),
+            Some(boss_hud::Phase::Ended)
+        );
+        assert_eq!(
+            boss_phase_signal(
+                "[BOSS] Thorn: Welcome Adventurers! I am Thorn, the Spirit! And host of the Vegan Trials!",
+                now
+            ),
+            Some(boss_hud::Phase::Thorn)
+        );
+        assert_eq!(
+            boss_phase_signal("☠ Defeated Thorn in 2m 10s", now),
+            Some(boss_hud::Phase::Ended)
+        );
+        assert_eq!(
+            boss_phase_signal(
+                "[NPC] Mort: Here, I found this map when I first entered the dungeon.",
+                now
+            ),
+            Some(boss_hud::Phase::Waiting)
+        );
+        assert_eq!(
+            boss_phase_signal("Party > Test: [BOSS] Sadan: ENOUGH!", now),
+            None
+        );
+        assert_eq!(boss_phase_signal("Party > Test: EXTRA STATS", now), None);
+        assert_eq!(
+            boss_phase_signal("  > EXTRA STATS <  ", now),
+            Some(boss_hud::Phase::Ended)
+        );
+    }
 
     #[test]
     fn f7_splits_use_exact_messages_and_segment_and_cumulative_times() {

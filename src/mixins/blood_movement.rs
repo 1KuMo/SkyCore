@@ -16,10 +16,11 @@ fn observe(game: &Game<'_>, id: i32, path: &Option<Path>) {
     let new = path.end();
     let Some(old) = remote.entities.get(&id).map(|t| t.position) else { return; };
     let watcher_near = game.mobs.iter().any(|mob| {
-        if &*mob.kind.id != "minecraft:zombie" || head_kind(&mob.extra.equipment) != 1 { return false; }
+        if &*mob.kind.id != "minecraft:zombie" { return false; }
         let at = remote.entities.get(&(mob.id as i32)).map(|t| t.position)
             .unwrap_or([mob.position.x, mob.position.y, mob.position.z]);
         at.iter().zip(old).map(|(a,b)|(a-b).powi(2)).sum::<f64>() <= 400.0
+            && head_kind(&mob.extra.equipment) == 1
     });
     if watcher_near {
         skyblock_core::observe_blood_movement(level, id as u32, old, new);

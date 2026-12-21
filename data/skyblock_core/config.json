@@ -1,11 +1,7 @@
 {
-  "visuals": {
-    "lava_to_water": false
-  },
+  "visuals": {"lava_to_water": false},
   "zoom": {"enabled": true, "factor": 4.0},
-  "performance": {
-    "uncapped_menus": true
-  },
+  "performance": {"uncapped_menus": true},
   "party_helper": {
     "enabled": true,
     "party_commands": true,
@@ -23,7 +19,15 @@
     "enabled": true,
     "stats_display": true,
     "send_kick_line": true,
-    "auto_kick": false
+    "auto_kick": false,
+    "master_mode": true,
+    "floor": 7,
+    "minimum_pb_seconds": 400,
+    "minimum_secrets_thousands": 0,
+    "magical_power": 1300,
+    "api_off_kick": false,
+    "inform_kicked": false,
+    "kick_cache": true
   },
   "inventory_buttons": {
     "enabled": true
@@ -44,199 +48,7 @@
     "stop_bobbing": true
   },
   "skysoft_pet": {
-    "enabled": false
-  },
-  "terminals": {
-    "rubix_left_only": false,
-    "melody": true,
-    "render_type": "ODIN",
-    "normal_term_size": 3,
-    "scale": 2.0,
-    "melody_scale": 1.5,
-    "slot_gap": 2,
-    "roundness": 5.0,
-    "client_prediction": true,
-    "first_click_ms": 500,
-    "resolve_timeout_ms": 600
-  },
-  "devices": {
-    "block_completed_arrow": true,
-    "simon_says": true,
-    "arrow_align": true,
-    "arrows_device": true,
-    "completion_alert": true
-  },
-  "economy": {
-    "enabled": true,
-    "item_list": true,
-    "chest_profit": true,
-    "croesus_profit": true,
-    "include_essence": true,
-    "include_kismet": false,
-    "columns": 9,
-    "rows": 0,
-    "npc_sell_price": true,
-    "bazaar_sell_price": true,
-    "bazaar_buy_price": true
-  },
-  "spirit_leap": {
-    "enabled": true,
-    "show_map": true,
-    "keybinds": true,
-    "scale": 1.2
-  },
-  "inventory_features": {
-    "croesus_runs": true,
-    "tooltip_scroll": true,
-    "enchant_colors": true,
-    "storage_previews": true,
-    "auction_clipboard": true,
-    "item_protection": true,
-    "slot_bindings": true
-  },
-  "core_aliases": {},
-  "dungeon_splits": {
-    "x": 200,
-    "y": 4,
-    "scale": 1.0,
-    "minimal": true,
-    "draw_border": true,
-    "draw_title": true,
-    "rounded_corners": true,
-    "background_opacity": 0.8
-  },
-  "dungeon_map": {
-    "enabled": true,
-    "background_blur": false,
-    "x": 2,
-    "y": 2,
-    "scale": 1.4,
-    "fancy": true,
-    "show_self_head": true,
-    "show_room_labels": true,
-    "hide_checkmarks": true,
-    "show_outline": true
-  },
-  "health_mana": {
-    "enabled": true,
-    "show_stats": true,
-    "x": 0,
-    "y": 0,
-    "scale": 1
-  },
-  "dungeon_hud": {
-    "enabled": true,
-    "x": 190,
-    "y": 8,
-    "scale": 1.0,
-    "score": true,
-    "crypts": true
-  },
-  "boss_overlays": {
-    "enabled": true,
-    "boxes": true,
-    "titles": true,
-    "health": true,
-    "tracers": false
-  },
-  "hud": {
-    "speed_hud": true,
-    "held_item_hud": true,
-    "armor_hud": true,
-    "equipment_hud": false
-  },
-  "dungeon_features": {
-    "m7_dragons": {
-      "enabled": true,
-      "timer": true,
-      "boxes": true,
-      "tracer": true,
-      "title": true,
-      "health": true,
-      "hud": false,
-      "hud_x": 10,
-      "hud_y": 10,
-      "hud_scale": 2.0
-    },
-    "fairy_entrance": {
-      "enabled": true,
-      "color": "0xffff1493"
-    },
-    "room_analysis": true,
-    "starred_mobs": true,
-    "secrets": true,
-    "terminal_solvers": true,
-    "alerts": true,
-    "run_timers": true,
-    "minimap": true,
-    "highlight_secret_bats": true,
-    "highlight_hidden_mobs": true,
-    "professor_timers": true,
-    "professor_health": true,
-    "livid_colors": true,
-    "goldor_waypoints": true,
-    "dragon_timer": true,
-    "dragon_boxes": true,
-    "dragon_tracer": true,
-    "dragon_health": true,
-    "room_prediction": true,
-    "teammate_missing_alert": true
-  },
-  "puzzle_solvers": {
-    "blaze": true,
-    "three_weirdos": true,
-    "tic_tac_toe": true,
-    "boulder": true,
-    "creeper_beams": true,
-    "quiz": true,
-    "ice_fill": true,
-    "ice_path": false,
-    "water_board": true,
-    "teleport_maze": true
-  },
-  "render_filters": {
-    "explosion_particles": true,
-    "lightning": true,
-    "falling_blocks": true,
-    "xp_orbs": true,
-    "fire_overlay": true,
-    "dead_mobs": true,
-    "block_break_particles": true,
-    "crop_drop_particles": true,
-    "block_drop_particles": true
-  },
-  "entity_glow": {
-    "dungeon_star_mobs": true,
-    "strict_dungeon_stars": true,
-    "slayer_bosses": true,
-    "player_class_glow": true,
-    "colors": {
-      "tank": "0xFF0000FF",
-      "damage_decoder": "0xFF8800FF",
-      "berserk": "0xFF00FFFF",
-      "healer": "0x00FF00FF",
-      "mage": "0x8800FFFF"
-    }
-  },
-  "waypoints": {
-    "enabled": true,
-    "toggle_key": "key.keyboard.u",
-    "mode": "secrets",
-    "auto_hide_found": true,
-    "filter_categories": [
-      "CHEST",
-      "ITEM",
-      "ESSENCE",
-      "BAT",
-      "CRYPT",
-      "PRINCE",
-      "REDSTONE_KEY",
-      "ETHERWARP"
-    ],
-    "render_radius": 128.0,
-    "test_waypoint_at_spawn": false,
-    "only_in_valid_zones": true,
-    "through_walls": true
+    "enabled": true
   },
   "blood_camp": {
     "enabled": true,
@@ -266,5 +78,180 @@
     "enabled": true,
     "keep_custom": [],
     "replacements": {}
+  },
+  "terminals": {
+    "render_type": "ODIN",
+    "maximize": false,
+    "maximize_factor": 1.5,
+    "normal_term_size": 3,
+    "scale": 2.0,
+    "melody_scale": 1.5,
+    "slot_gap": 2,
+    "roundness": 5.0,
+    "client_prediction": true,
+    "first_click_ms": 500,
+    "resolve_timeout_ms": 600,
+    "rubix_left_only": false,
+    "melody": true
+  },
+  "devices": {
+    "block_completed_arrow": true,
+    "completion_alert": true,
+    "simon_says": true,
+    "arrow_align": true,
+    "arrows_device": true
+  },
+  "economy": {
+    "enabled": true,
+    "item_list": true,
+    "chest_profit": true,
+    "croesus_profit": true,
+    "include_essence": true,
+    "include_kismet": false,
+    "columns": 9,
+    "rows": 0,
+    "npc_sell_price": true,
+    "bazaar_sell_price": true,
+    "bazaar_buy_price": true
+  },
+  "spirit_leap": {
+    "enabled": true,
+    "show_map": true,
+    "keybinds": true,
+    "scale": 1.2
+  },
+  "inventory_features": {
+    "croesus_runs": true,
+    "tooltip_scroll": true,
+    "enchant_colors": true,
+    "storage_previews": true,
+    "storage_overlay": {
+      "enabled": true,
+      "backgroundType": "TRANSPARENT",
+      "maxPagePerRow": 3,
+      "pageWidth": 9,
+      "cardSpacing": 3,
+      "slotSize": 18,
+      "showEmptySlotCount": true,
+      "overlayScrollSpeed": 18
+    },
+    "auction_clipboard": true,
+    "item_protection": true,
+    "slot_bindings": true
+  },
+  "core_aliases": {},
+  "dungeon_splits": {
+    "x": 200,
+    "y": 4,
+    "scale": 1.0,
+    "minimal": true,
+    "draw_border": true,
+    "draw_title": true,
+    "rounded_corners": true,
+    "background_opacity": 0.8
+  },
+  "dungeon_map": {
+    "enabled": true,
+    "x": 2,
+    "y": 2,
+    "scale": 1.4,
+    "fancy": true,
+    "background_blur": false,
+    "show_self_head": true,
+    "show_room_labels": true,
+    "hide_checkmarks": true,
+    "show_outline": true
+  },
+  "dungeon_hud": {
+    "enabled": true,
+    "x": 190,
+    "y": 8,
+    "scale": 1.0,
+    "score": true,
+    "crypts": true
+  },
+  "boss_overlays": {
+    "enabled": true,
+    "thorn_counter": false,
+    "thorn_include_f4": false,
+    "terracotta_timer": false,
+    "boxes": true,
+    "titles": true,
+    "health": true,
+    "tracers": false
+  },
+  "dungeon_features": {
+    "room_analysis": true,
+    "starred_mobs": true,
+    "secrets": true,
+    "terminal_solvers": true,
+    "alerts": true,
+    "run_timers": true,
+    "minimap": true,
+    "highlight_secret_bats": true,
+    "highlight_hidden_mobs": true,
+    "m7_dragons": {
+      "enabled": true,
+      "timer": true,
+      "boxes": true,
+      "tracer": true,
+      "title": true,
+      "health": true,
+      "hud": false,
+      "hud_x": 10,
+      "hud_y": 10,
+      "hud_scale": 2.0
+    },
+    "fairy_entrance": {
+      "enabled": true,
+      "color": "0xffff1493"
+    }
+  },
+  "puzzle_solvers": {
+    "blaze": true,
+    "three_weirdos": true,
+    "tic_tac_toe": true,
+    "boulder": true,
+    "creeper_beams": true,
+    "quiz": true,
+    "ice_fill": true,
+    "ice_path": false,
+    "water_board": true,
+    "teleport_maze": true
+  },
+  "render_filters": {
+    "block_break_particles": true,
+    "crop_drop_particles": true,
+    "block_drop_particles": true,
+    "explosion_particles": true,
+    "lightning": true,
+    "falling_blocks": true,
+    "xp_orbs": true,
+    "fire_overlay": true,
+    "dead_mobs": true
+  },
+  "entity_glow": {
+    "dungeon_star_mobs": true,
+    "strict_dungeon_stars": true,
+    "slayer_bosses": true,
+    "player_class_glow": true,
+    "colors": {
+      "tank": "0xFF0000FF",
+      "damage_decoder": "0xFF8800FF",
+      "berserk": "0xFF00FFFF",
+      "healer": "0x00FF00FF",
+      "mage": "0x8800FFFF"
+    }
+  },
+  "waypoints": {
+    "enabled": true,
+    "toggle_key": "key.keyboard.u",
+    "mode": "secrets",
+    "auto_hide_found": true,
+    "filter_categories": ["CHEST", "ITEM", "ESSENCE", "BAT", "CRYPT", "PRINCE", "REDSTONE_KEY", "ETHERWARP"],
+    "render_radius": 128.0,
+    "test_waypoint_at_spawn": false,
+    "only_in_valid_zones": true,
+    "through_walls": true
   }
 }

@@ -3,7 +3,7 @@ fn hearts(
     inputs: &mod_api::client::hud_layout::HealthInputs,
     wi: i32,
     hi: i32,
-    draws: &mut Option<Vec<mod_api::client::hud_layout::GuiDraw>>,
+    draws: &mut Option<Vec<horizon_client::hud_layout::GuiDraw>>,
 ) {
     let Some(level) = game.native_client_level() else {
         return;

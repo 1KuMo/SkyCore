@@ -78,7 +78,7 @@ bindings = [
     { name = "inputs", ty = "&mod_api::client::hud_layout::HealthInputs", value = "inputs" },
     { name = "wi", ty = "i32", value = "wi" },
     { name = "hi", ty = "i32", value = "hi" },
-    { name = "draws", ty = "&mut Option<Vec<mod_api::client::hud_layout::GuiDraw>>", value = "&mut *draws" },
+    { name = "draws", ty = "&mut Option<Vec<horizon_client::hud_layout::GuiDraw>>", value = "&mut *draws" },
 ]
 
 # Best-effort market snapshots only: fsync must not run on the game thread.
@@ -154,6 +154,20 @@ bindings = [
     { name = "owner", ty = "Option<&OwnerState>", value = "owner" },
     { name = "seed", ty = "i32", value = "seed" },
     { name = "hand", ty = "CitHand", value = "hand" },
+]
+
+# Keep unchanged API stacks decoded only at the GUI drawing boundary.
+[[native.mixin]]
+id = "memoize_gui_stack_conversion"
+target = "horizon_client::game::host::draw::<GameDrawContext as DrawContext>::item_stack"
+kind = "WRAP_OPERATION"
+selector = "crate::game::api_values::stack_value"
+require = 1
+ordinal = 0
+helper = "src/mixins/gui_stack_cache.rs"
+bindings = [
+    { name = "stack", ty = "&mod_api::ItemStack", value = "$arg0" },
+    { name = "operation", ty = "impl FnOnce(&mod_api::ItemStack) -> Result<horizon_client::items::ItemStack, mod_api::StackWriteError>", value = "$operation" },
 ]
 
 # Preserve full crash reports without reformatting unchanged item NBT per draw.

@@ -9,6 +9,15 @@ pub struct Pan {
     high: [f32; 2],
 }
 
+pub fn translated_box(origin: [f32; 2], size: [f32; 2], offset: [f32; 2]) -> [f32; 4] {
+    [
+        origin[0] + offset[0].round(),
+        origin[1] + offset[1].round(),
+        size[0],
+        size[1],
+    ]
+}
+
 impl Pan {
     pub fn observe(&mut self, key: u64, origin: [f32; 2], size: [f32; 2], screen: [f32; 2]) {
         let fresh = self.key != Some(key);
@@ -66,6 +75,18 @@ impl Pan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn movement_translates_the_whole_block_without_reclamping_it() {
+        assert_eq!(
+            translated_box([20.0, -103.0], [100.0, 300.0], [0.0, 107.0]),
+            [20.0, 4.0, 100.0, 300.0]
+        );
+        assert_eq!(
+            translated_box([20.0, -103.0], [100.0, 300.0], [0.0, 57.0]),
+            [20.0, -46.0, 100.0, 300.0]
+        );
+    }
 
     #[test]
     fn tall_tooltips_start_at_top_and_scroll_to_bottom_with_bounds() {

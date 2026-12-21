@@ -1,7 +1,7 @@
 fn observe(game: &Game<'_>) {
     if let Some(level) = game.native_client_level() {
         if let Some(remote) = &game.remote {
-            skyblock_core::observe_client_identity(level, remote.profile_name.clone());
+            skyblock_core::observe_client_identity(level, &remote.profile_name);
         }
         let mut lines = Vec::new();
         if let Some(objective) = game.sidebar_objective() {

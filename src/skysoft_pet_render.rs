@@ -405,8 +405,7 @@ impl Renderer {
                 .unwrap_or_default()
                 .as_millis() as u64
                 / 50;
-            let ticks: Vec<_> = self.frames.iter().map(|(_, ticks)| *ticks).collect();
-            let index = frame_index(&ticks, elapsed);
+            let index = frame_index(self.frames.iter().map(|(_, ticks)| *ticks), elapsed);
             let head_at = [icon_at[0] + padding, icon_at[1] + padding];
             draw.item_stack(&self.frames[index].0, screen(head_at), icon_size * scale);
             if enabled(&visual["petItem"], "enabled")
@@ -464,18 +463,19 @@ impl Renderer {
         }
     }
 }
-fn frame_index(ticks: &[u32], elapsed: u64) -> usize {
+fn frame_index(ticks: impl Iterator<Item = u32> + Clone, elapsed: u64) -> usize {
     let total = ticks
-        .iter()
-        .map(|n| u64::from((*n).max(1)))
+        .clone()
+        .map(|n| u64::from(n.max(1)))
         .sum::<u64>()
         .max(1);
     let mut cursor = elapsed % total;
-    for (i, ticks) in ticks.iter().enumerate() {
-        if cursor < u64::from((*ticks).max(1)) {
+    for (i, ticks) in ticks.enumerate() {
+        let ticks = u64::from(ticks.max(1));
+        if cursor < ticks {
             return i;
         }
-        cursor -= u64::from((*ticks).max(1));
+        cursor -= ticks;
     }
     0
 }
@@ -509,7 +509,7 @@ mod tests {
     fn animation_uses_per_frame_ticks_and_repeats_at_the_full_cycle() {
         assert_eq!(
             (0..8)
-                .map(|t| frame_index(&[2, 1, 3], t))
+                .map(|t| frame_index([2, 1, 3].into_iter(), t))
                 .collect::<Vec<_>>(),
             vec![0, 0, 1, 2, 2, 2, 0, 0]
         );

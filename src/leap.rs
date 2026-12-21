@@ -203,19 +203,13 @@ impl Party {
             let Some(role) = member.role else {
                 continue;
             };
-            let lore = stack
-                .lore(host)
-                .iter()
-                .map(|t| t.plain())
-                .collect::<Vec<_>>()
-                .join(" ")
-                .to_ascii_lowercase();
-            let status = if !member.alive || lore.contains("dead") {
-                Some("dead")
-            } else if !member.online || lore.contains("offline") {
-                Some("offline")
+            let status = if member.alive {
+                lore_status(
+                    member.online,
+                    stack.lore(host).into_iter().map(|line| line.plain()),
+                )
             } else {
-                None
+                Some("dead")
             };
             targets.push(Target {
                 name,
@@ -226,6 +220,28 @@ impl Party {
         }
         targets
     }
+}
+
+fn lore_status(
+    online: bool,
+    lore: impl IntoIterator<Item = impl AsRef<str>>,
+) -> Option<&'static str> {
+    let mut status = (!online).then_some("offline");
+    for line in lore {
+        let has = |needle: &[u8]| {
+            line.as_ref()
+                .as_bytes()
+                .windows(needle.len())
+                .any(|part| part.eq_ignore_ascii_case(needle))
+        };
+        if has(b"dead") {
+            return Some("dead");
+        }
+        if status.is_none() && has(b"offline") {
+            status = Some("offline");
+        }
+    }
+    status
 }
 
 pub struct Target {
@@ -248,6 +264,19 @@ pub fn hit([x, y, w, h]: [f32; 4], [mx, my]: [f32; 2]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lore_status_is_line_local_and_dead_takes_precedence() {
+        assert_eq!(lore_status(true, ["DE", "AD", "Off", "line"]), None);
+        assert_eq!(lore_status(false, ["Mage"]), Some("offline"));
+        assert_eq!(lore_status(true, ["Status: oFFLiNe"]), Some("offline"));
+        let lore = ["Offline", "Status: DeAd"]
+            .into_iter()
+            .chain(std::iter::from_fn(|| -> Option<&str> {
+                panic!("read past a definitive status")
+            }));
+        assert_eq!(lore_status(true, lore), Some("dead"));
+    }
     #[test]
     fn outlines_require_an_online_living_party_member_with_a_known_role() {
         let mut party = Party::default();

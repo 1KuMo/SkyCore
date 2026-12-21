@@ -3,7 +3,7 @@
 //! and SkyHanni enchant tiers. No stack, menu or server state is changed.
 use mod_api::{ClientHost, DrawContext, GuiDraw, Text};
 use std::hash::{Hash, Hasher};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 struct Pending {
     lines: Vec<Text>,
@@ -19,6 +19,11 @@ pub struct Tooltips {
     observed: Option<Instant>,
     hover: Option<[f32; 4]>,
     frame: Option<Instant>,
+    measured: Vec<Text>,
+    plain_hash: u64,
+    width: f32,
+    measured_at: Option<Instant>,
+    rows: Vec<GuiDraw>,
 }
 
 impl Tooltips {
@@ -33,10 +38,26 @@ impl Tooltips {
                 .flatten()
                 .find(|r| crate::leap::hit(*r, at))
         });
-        let mut hash = std::collections::hash_map::DefaultHasher::new();
-        for line in &lines {
-            crate::clean_zone_text(&line.plain()).hash(&mut hash);
+        if self.measured != lines
+            || self
+                .measured_at
+                .is_none_or(|at| at.elapsed().as_secs() >= 1)
+        {
+            let mut hash = std::collections::hash_map::DefaultHasher::new();
+            for line in &lines {
+                crate::clean_zone_text(&line.plain()).hash(&mut hash);
+            }
+            self.plain_hash = hash.finish();
+            self.width = lines
+                .iter()
+                .filter_map(|line| host.text_width(line).ok())
+                .max()
+                .unwrap_or(0) as f32;
+            self.measured.clone_from(&lines);
+            self.measured_at = Some(Instant::now());
         }
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        self.plain_hash.hash(&mut hash);
         // The hovered slot, not animated component RGB, identifies a tooltip.
         if let Some(rect) = rect {
             for value in rect {
@@ -52,18 +73,16 @@ impl Tooltips {
     }
 
     pub fn scroll(&mut self, mouse: [f32; 2], scroll: [f32; 2], horizontal: bool) -> bool {
-        if self
-            .observed
-            .is_none_or(|t| t.elapsed() > Duration::from_millis(250))
-            || !self.hover.is_some_and(|r| crate::leap::hit(r, mouse))
-        {
+        // The wheel event may arrive before the next tooltip render pass.
+        // A wall-clock timeout made ordinary scrolling unreliable.
+        if !self.hover.is_some_and(|r| crate::leap::hit(r, mouse)) {
             return false;
         }
         self.pan.scroll(scroll, horizontal);
         true
     }
 
-    pub fn render(&mut self, host: &dyn ClientHost, draw: &mut dyn DrawContext, scroll: bool) {
+    pub fn render(&mut self, draw: &mut dyn DrawContext, scroll: bool) {
         let Some(pending) = self.pending.take() else {
             self.hover = None;
             return;
@@ -74,12 +93,7 @@ impl Tooltips {
             .replace(now)
             .map_or(0.0, |t| now.duration_since(t).as_secs_f32());
         let screen = draw.size();
-        let width = pending
-            .lines
-            .iter()
-            .filter_map(|line| host.text_width(line).ok())
-            .max()
-            .unwrap_or(0) as f32;
+        let width = self.width;
         let height = if pending.lines.len() == 1 {
             8.0
         } else {
@@ -103,18 +117,33 @@ impl Tooltips {
         self.hover = pending.rect;
         self.observed = Some(now);
         let clipped = draw.push_clip([0.0, 0.0, screen[0], screen[1]]).is_ok();
-        let pushed = draw
-            .gui_paint(&[GuiDraw::Push(vec![
-                mod_api::client::hud_layout::PoseOp::Translate(
-                    offset[0].round(),
-                    offset[1].round(),
-                ),
-            ])])
-            .is_ok();
-        let _ = draw.gui_tooltip(&pending.lines, pending.at);
-        if pushed {
-            let _ = draw.gui_paint(&[GuiDraw::Pop]);
+        // GUI poses live inside one gui_paint call. A Push in an earlier
+        // call cannot translate gui_tooltip (which also clamps placement again).
+        // Place the complete box once, then move BOTH pack background and text.
+        let [x, y, _, _] = crate::tooltip_pan::translated_box(origin, [width, height], offset);
+        let rect = [x - 12.0, y - 12.0, width + 24.0, height + 24.0];
+        for sprite in [
+            "gui/sprites/tooltip/background",
+            "gui/sprites/tooltip/frame",
+        ] {
+            draw.gui_nine_slice(sprite, rect, u32::MAX);
         }
+        let mut y = y;
+        self.rows.clear();
+        self.rows
+            .extend(pending.lines.into_iter().enumerate().map(|(i, text)| {
+                let row = GuiDraw::Text {
+                    text,
+                    x: x.round() as i32,
+                    y: y.round() as i32,
+                    color: u32::MAX,
+                    shadow: true,
+                };
+                y += if i == 0 { 12.0 } else { 10.0 };
+                row
+            }));
+        let _ = draw.gui_paint(&self.rows);
+        self.rows.clear();
         if clipped {
             let _ = draw.pop_clip();
         }
@@ -128,11 +157,17 @@ pub fn color_enchants(
     lines: &mut [Text],
 ) {
     use crate::enchant_palette::{self as palette, Tier};
-    let data = crate::economy::custom_data(stack);
-    let Some(enchantments) = data["enchantments"].as_object() else {
+    use mod_api::Tag;
+    let Some(data) = crate::economy::custom_tag(stack) else {
         return;
     };
-    let id = data["id"].as_str().unwrap_or("");
+    let Some(enchantments @ Tag::Compound(_)) = data.get("enchantments") else {
+        return;
+    };
+    let id = match data.get("id") {
+        Some(Tag::String(id)) => id.to_string_lossy(),
+        _ => String::new(),
+    };
     let mining = lines.iter().any(|line| {
         let plain = crate::clean_zone_text(&line.plain());
         ["PICKAXE", "DRILL", "GAUNTLET"]
@@ -148,10 +183,14 @@ pub fn color_enchants(
             continue;
         };
         if !segments.iter().all(|s| {
-            enchantments
-                .get(s.enchant.id)
-                .and_then(serde_json::Value::as_u64)
-                == Some(u64::from(s.level))
+            let level = match enchantments.get(s.enchant.id) {
+                Some(Tag::Byte(n)) => i64::from(*n),
+                Some(Tag::Short(n)) => i64::from(*n),
+                Some(Tag::Int(n)) => i64::from(*n),
+                Some(Tag::Long(n)) => *n,
+                _ => -1,
+            };
+            level == i64::from(s.level)
         }) {
             continue;
         }
@@ -163,14 +202,16 @@ pub fn color_enchants(
                 result.children.push(Text::literal(","));
                 x += draw.text_width(",");
             }
-            let tier = palette::tier(segment.enchant, segment.level, id, mining);
+            let tier = palette::tier(segment.enchant, segment.level, &id, mining);
             if tier == Tier::Perfect {
                 for ch in segment.text.chars() {
-                    let mut text = Text::literal(ch.to_string());
-                    let rgb = palette::chroma((x + row as f32 * 10.0) / size - time * 0.6);
+                    let mut buffer = [0; 4];
+                    let glyph: &str = ch.encode_utf8(&mut buffer);
+                    let mut text = Text::literal(glyph);
+                    let rgb = palette::chroma((x + row as f32 * 10.0) / size - time * 0.3);
                     text.style.color = Some(format!("#{rgb:06x}"));
                     text.style.bold = Some(false);
-                    x += draw.text_width(&ch.to_string());
+                    x += draw.text_width(glyph);
                     result.children.push(text);
                 }
             } else {

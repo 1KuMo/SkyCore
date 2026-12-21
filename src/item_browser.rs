@@ -5,7 +5,33 @@ use crate::{
 };
 use mod_api::{ClientHost, DrawContext, ScreenView, Text};
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Range,
+};
+
+#[derive(Clone, Copy, PartialEq)]
+struct LayoutKey {
+    size: [f32; 2],
+    container: [f32; 4],
+    columns: usize,
+    rows: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PriceKey {
+    index: usize,
+    market: (u64, [bool; 3]),
+    options: [bool; 3],
+}
+
+struct VisibleCell {
+    key: usize,
+    rect: [f32; 4],
+    background: u32,
+    favorite: bool,
+    icon: Option<mod_api::ItemStack>,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Layout {
@@ -66,6 +92,10 @@ impl Layout {
     fn page_size(self) -> usize {
         self.columns * self.rows
     }
+    fn visible(self, page: usize, total: usize) -> Range<usize> {
+        let start = page.saturating_mul(self.page_size()).min(total);
+        start..start.saturating_add(self.page_size()).min(total)
+    }
 }
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum Tab {
@@ -80,18 +110,35 @@ pub struct Browser {
     pub settings: Settings,
     loaded: bool,
     keys: HashMap<String, mod_api::ItemKey>,
-    icons: HashMap<String, mod_api::ItemStack>,
+    icons: HashMap<String, Option<mod_api::ItemStack>>,
     pub focused: bool,
     hidden: bool,
     pub query: String,
     cursor: usize,
     select_all: bool,
     page: usize,
+    page_label: ((usize, usize), String),
     revision: u64,
+    search_index: Vec<SearchEntry>,
+    entries_by_id: HashMap<String, usize>,
+    recipes: RecipeIndex,
+    loading_skyblock: bool,
+    favorites_changed: bool,
     search_revision: String,
+    normalized_query: String,
     results: Vec<usize>,
     pub layout: Option<Layout>,
+    layout_key: Option<LayoutKey>,
+    visible_key: Option<(usize, LayoutKey)>,
+    visible_cells: Vec<VisibleCell>,
     hovered: Option<usize>,
+    tooltip_entry: Option<PriceKey>,
+    tooltip_lines: Vec<Text>,
+    price_key: Option<PriceKey>,
+    price_lines: Vec<String>,
+    info_id: String,
+    highlight_menu: Option<mod_api::MenuRef>,
+    highlight_slots: crate::inventory_perf::Slots<String>,
     selected: Option<usize>,
     selected_id: Option<String>,
     tab: Tab,
@@ -119,11 +166,28 @@ impl Default for Browser {
             cursor: 0,
             select_all: false,
             page: 0,
+            page_label: ((0, 0), String::new()),
             revision: u64::MAX,
+            search_index: Vec::new(),
+            entries_by_id: HashMap::new(),
+            recipes: RecipeIndex::default(),
+            loading_skyblock: true,
+            favorites_changed: false,
             search_revision: String::new(),
+            normalized_query: String::new(),
             results: vec![],
             layout: None,
+            layout_key: None,
+            visible_key: None,
+            visible_cells: Vec::new(),
             hovered: None,
+            tooltip_entry: None,
+            tooltip_lines: Vec::new(),
+            price_key: None,
+            price_lines: Vec::new(),
+            info_id: String::new(),
+            highlight_menu: None,
+            highlight_slots: Default::default(),
             selected: None,
             selected_id: None,
             tab: Tab::Info,
@@ -140,20 +204,40 @@ impl Default for Browser {
         }
     }
 }
-pub fn search(entries: &[Entry], query: &str, favorites: &HashSet<String>) -> Vec<usize> {
-    let tokens = query
-        .to_lowercase()
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
+struct SearchEntry {
+    name: String,
+    text: String,
+    rarity: u32,
+}
+
+impl From<&Entry> for SearchEntry {
+    fn from(entry: &Entry) -> Self {
+        Self {
+            name: entry.name.to_lowercase(),
+            text: entry.searchable(),
+            rarity: rarity_color(entry),
+        }
+    }
+}
+
+fn search(
+    entries: &[Entry],
+    index: &[SearchEntry],
+    query: &str,
+    favorites: &HashSet<String>,
+) -> Vec<usize> {
+    let tokens = query.split_whitespace().collect::<Vec<_>>();
     let plain = tokens
         .iter()
+        .copied()
         .filter(|t| !t.starts_with(['@', '#']))
+        .map(|token| (token, format!(" {token}")))
         .collect::<Vec<_>>();
     let mut ranked = entries
         .iter()
+        .zip(index)
         .enumerate()
-        .filter_map(|(i, e)| {
+        .filter_map(|(i, (e, indexed))| {
             if !tokens.iter().all(|t| {
                 if let Some(t) = t.strip_prefix('@') {
                     (if e.vanilla {
@@ -165,19 +249,19 @@ pub fn search(entries: &[Entry], query: &str, favorites: &HashSet<String>) -> Ve
                 } else if let Some(t) = t.strip_prefix('#') {
                     e.tags.contains(t)
                 } else {
-                    e.searchable().contains(t)
+                    indexed.text.contains(t)
                 }
             }) {
                 return None;
             }
-            let name = e.name.to_lowercase();
+            let name = indexed.name.as_str();
             let rank = if plain.is_empty() {
                 2
-            } else if plain.iter().all(|t| name == ***t) {
+            } else if plain.iter().all(|(token, _)| name == *token) {
                 0
             } else if plain
                 .iter()
-                .all(|t| name.starts_with(t.as_str()) || name.contains(&format!(" {t}")))
+                .all(|(token, prefixed)| name.starts_with(token) || name.contains(prefixed))
             {
                 1
             } else {
@@ -201,6 +285,7 @@ impl Browser {
             .into_iter()
             .filter_map(|key| Some((mod_api::__private::item_key_id(key)?.to_owned(), key)))
             .collect();
+        self.icons.clear();
         if let Some(doc) = mod_api::ConfigPath::new("skyblock_core/item_list.json")
             .ok()
             .and_then(|p| host.data_files().read(&p).ok())
@@ -245,13 +330,26 @@ impl Browser {
     pub fn close(&mut self) {
         self.focused = false;
         self.selected = None;
+        self.tab = Tab::Info;
         self.hovered = None;
         self.layout = None;
+        self.layout_key = None;
+        self.visible_key = None;
+        self.visible_cells.clear();
+        self.highlight_menu = None;
+        self.highlight_slots.clear();
         self.links.clear();
         self.consumed_buttons.clear();
     }
     pub fn viewer(&self) -> bool {
         self.selected.is_some() || self.tab == Tab::Settings
+    }
+    pub fn apply_visibility(&mut self, settings: &Settings) {
+        self.settings.enabled = settings.enabled;
+        self.settings.browser = settings.browser;
+        if !settings.item_list_enabled() {
+            self.close();
+        }
     }
     pub fn suppress_tooltip(&self, mouse: [f32; 2]) -> bool {
         self.viewer()
@@ -260,34 +358,43 @@ impl Browser {
             })
     }
     fn update(&mut self, m: &Market) {
-        if self.revision != m.entries_revision || self.search_revision != self.query {
-            if self.revision != m.entries_revision {
+        let catalogue_changed = self.revision != m.entries_revision;
+        if catalogue_changed || self.search_revision != self.query || self.favorites_changed {
+            self.visible_key = None;
+            if catalogue_changed {
+                self.search_index = m.entries.iter().map(SearchEntry::from).collect();
+                self.entries_by_id = m
+                    .entries
+                    .iter()
+                    .enumerate()
+                    .map(|(index, entry)| (entry.id.clone(), index))
+                    .collect();
+                self.loading_skyblock = m.entries.iter().all(|e| e.vanilla);
+                self.icons.clear();
+                self.tooltip_entry = None;
+                self.price_key = None;
                 if self.selected.is_some() {
                     self.selected = self
                         .selected_id
                         .as_ref()
-                        .and_then(|id| m.entries.iter().position(|e| &e.id == id));
+                        .and_then(|id| self.entries_by_id.get(id).copied());
                 }
                 self.hovered = None;
             }
             if self.search_revision != self.query {
                 self.page = 0;
+                self.normalized_query = self.query.to_lowercase();
             }
-            self.results = search(&m.entries, &self.query, &self.favorites);
+            self.results = search(
+                &m.entries,
+                &self.search_index,
+                &self.normalized_query,
+                &self.favorites,
+            );
             self.revision = m.entries_revision;
             self.search_revision = self.query.clone();
+            self.favorites_changed = false;
         }
-    }
-    fn selected_entry<'a>(&self, m: &'a Market) -> Option<&'a Entry> {
-        m.entries.get(self.selected?)
-    }
-    fn icon(&mut self, e: &Entry) -> Option<mod_api::ItemStack> {
-        if !self.icons.contains_key(&e.id) {
-            if let Some(icon) = economy::icon(e, &self.keys) {
-                self.icons.insert(e.id.clone(), icon);
-            }
-        }
-        self.icons.get(&e.id).cloned()
     }
     pub fn render(
         &mut self,
@@ -304,38 +411,44 @@ impl Browser {
         }
         if self.hidden || !self.settings.browser {
             self.layout = None;
+            self.layout_key = None;
             return;
         }
-        let Some(l) = Layout::create(self.size, screen.rect, &self.settings) else {
-            self.layout = None;
+        let Some(l) = self.layout_for(self.size, screen.rect) else {
             return;
         };
-        self.layout = Some(l);
         let pages = self.results.len().div_ceil(l.page_size()).max(1);
         self.page = self.page.min(pages - 1);
-        self.hovered = None;
-        let indices = self
-            .results
-            .iter()
-            .skip(self.page * l.page_size())
-            .take(l.page_size())
-            .copied()
-            .collect::<Vec<_>>();
-        for (index, key) in indices.into_iter().enumerate() {
-            let e = &m.entries[key];
-            let rect = l.slot(index);
-            let [x, y, _, _] = rect;
-            let color = rarity_color(e);
-            draw.fill(rect, (color & 0xffffff) | 0x50000000);
-            if let Some(icon) = self.icon(e) {
-                draw.item_stack(&icon, [x + 1.0, y + 1.0], 16.0);
+        let page_key = self.layout_key.map(|layout| (self.page, layout));
+        if self.visible_key != page_key {
+            self.visible_key = page_key;
+            self.visible_cells.clear();
+            for (index, offset) in l.visible(self.page, self.results.len()).enumerate() {
+                let key = self.results[offset];
+                let entry = &m.entries[key];
+                self.visible_cells.push(VisibleCell {
+                    key,
+                    rect: l.slot(index),
+                    background: (self.search_index[key].rarity & 0xffffff) | 0x50000000,
+                    favorite: self.favorites.contains(&entry.id),
+                    icon: cached_icon(&mut self.icons, &self.keys, entry).cloned(),
+                });
             }
-            if self.favorites.contains(&e.id) {
+        }
+        self.hovered = None;
+        for cell in &self.visible_cells {
+            let rect = cell.rect;
+            let [x, y, _, _] = rect;
+            draw.fill(rect, cell.background);
+            if let Some(icon) = &cell.icon {
+                draw.item_stack(icon, [x + 1.0, y + 1.0], 16.0);
+            }
+            if cell.favorite {
                 draw.text("★", [x + 10.0, y], 0xffffff55, true);
             }
             if hit(rect, screen.mouse) {
                 draw.fill(rect, 0x55ffffff);
-                self.hovered = Some(key);
+                self.hovered = Some(cell.key);
             }
         }
         let _ = draw.widget_button(
@@ -350,10 +463,13 @@ impl Browser {
             self.page + 1 < pages,
             hit(l.next, screen.mouse),
         );
-        let label = format!("{}/{}", self.page + 1, pages);
-        let width = draw.text_width(&label);
+        if self.page_label.0 != (self.page, pages) {
+            self.page_label = ((self.page, pages), format!("{}/{}", self.page + 1, pages));
+        }
+        let label = &self.page_label.1;
+        let width = draw.text_width(label);
         draw.text(
-            &label,
+            label,
             [l.panel[0] + (l.panel[2] - width) / 2.0, l.previous[1] + 4.0],
             0xffffffff,
             true,
@@ -396,38 +512,18 @@ impl Browser {
             true,
             hit(l.config, screen.mouse),
         );
-        if m.entries.iter().all(|e| e.vanilla) {
+        if self.loading_skyblock {
             draw.text("Loading SkyBlock...", [l.panel[0], 4.0], 0xffaaaaaa, true);
         }
         if let Some(key) = self.hovered {
-            let e = &m.entries[key];
-            let mut lines = vec![e.name.clone()];
-            lines.extend(e.lore.clone());
-            lines.extend(m.price_lines(&e.id, 1, &self.settings));
-            if !e.vanilla && !m.bazaar.contains_key(&e.id) {
-                let estimate =
-                    crate::valuation::estimate(m, &e.components["minecraft:custom_data"], 1);
-                if estimate.total > 0.0 {
-                    lines.push(format!(
-                        "§6Est. Item Value: §e{} Coins{}",
-                        economy::coins(estimate.total),
-                        if estimate.missing.is_empty() {
-                            ""
-                        } else {
-                            " (partial)"
-                        }
-                    ));
-                }
-            }
-            lines.push("§8Click: Info · I: Info · A: Favorite".into());
-            let lines = lines
-                .iter()
-                .map(|s| Text::literal(s.clone()))
-                .collect::<Vec<_>>();
-            let _ = draw.gui_tooltip(&lines, screen.mouse);
+            let _ = draw.gui_tooltip(self.prepare_tooltip(key, m), screen.mouse);
         }
         if self.highlight_inventory && !self.query.is_empty() {
             if let Some(menu) = host.screen_menu() {
+                if self.highlight_menu != Some(menu) {
+                    self.highlight_menu = Some(menu);
+                    self.highlight_slots.clear();
+                }
                 for (i, rect) in menu
                     .slot_boxes(host)
                     .unwrap_or_default()
@@ -435,18 +531,75 @@ impl Browser {
                     .enumerate()
                 {
                     if let Some(rect) = rect {
-                        if menu.slot(host, i).flatten().is_some_and(|s| {
-                            s.display_name_plain(host)
-                                .unwrap_or_default()
-                                .to_lowercase()
-                                .contains(&self.query.to_lowercase())
-                        }) {
+                        if self
+                            .highlight_slots
+                            .observe(i, menu.slot(host, i).flatten(), |stack| {
+                                stack
+                                    .display_name_plain(host)
+                                    .unwrap_or_default()
+                                    .to_lowercase()
+                            })
+                            .is_some_and(|name| name.contains(&self.normalized_query))
+                        {
                             draw.fill(rect, 0x6055ff55);
                         }
                     }
                 }
             }
         }
+    }
+    fn layout_for(&mut self, size: [f32; 2], container: [f32; 4]) -> Option<Layout> {
+        let key = LayoutKey {
+            size,
+            container,
+            columns: self.settings.columns,
+            rows: self.settings.rows,
+        };
+        if self.layout_key != Some(key) {
+            self.layout_key = Some(key);
+            self.layout = Layout::create(size, container, &self.settings);
+        }
+        self.layout
+    }
+
+    fn prepare_prices(&mut self, index: usize, market: &Market) -> PriceKey {
+        let key = PriceKey {
+            index,
+            market: market.price_stamp(),
+            options: [
+                self.settings.npc,
+                self.settings.bazaar_sell,
+                self.settings.bazaar_buy,
+            ],
+        };
+        if self.price_key != Some(key) {
+            let entry = &market.entries[index];
+            self.price_lines.clear();
+            self.price_lines
+                .extend(entry_prices(market, entry, &self.settings));
+            self.info_id.clear();
+            self.info_id.push_str("§8");
+            self.info_id.push_str(&entry.id);
+            self.price_key = Some(key);
+        }
+        key
+    }
+
+    fn prepare_tooltip(&mut self, index: usize, market: &Market) -> &[Text] {
+        let key = self.prepare_prices(index, market);
+        if self.tooltip_entry != Some(key) {
+            let entry = &market.entries[index];
+            self.tooltip_lines.clear();
+            self.tooltip_lines.push(Text::literal(entry.name.clone()));
+            self.tooltip_lines
+                .extend(entry.lore.iter().cloned().map(Text::literal));
+            self.tooltip_lines
+                .extend(self.price_lines.iter().cloned().map(Text::literal));
+            self.tooltip_lines
+                .push(Text::literal("§8Click: Info · I: Info · A: Favorite"));
+            self.tooltip_entry = Some(key);
+        }
+        &self.tooltip_lines
     }
     fn open(&mut self, index: usize, m: &Market) {
         if self.selected.is_some() {
@@ -614,10 +767,10 @@ impl Browser {
         true
     }
     pub fn key(&mut self, host: &dyn ClientHost, key: &str, modifiers: u32, m: &Market) -> bool {
-        self.update(m);
-        if !self.settings.enabled || !self.settings.browser {
+        if !self.settings.item_list_enabled() {
             return false;
         }
+        self.update(m);
         if self.viewer() {
             if crate::vanilla_key_matches(host, "key.inventory", key) {
                 self.selected = None;
@@ -631,7 +784,7 @@ impl Browser {
                 }
                 "key.keyboard.backspace" => {
                     if let Some(id) = self.history.pop() {
-                        self.selected = m.entries.iter().position(|e| e.id == id);
+                        self.selected = self.entries_by_id.get(&id).copied();
                         self.selected_id = Some(id);
                         self.detail_page = 0;
                     } else {
@@ -740,7 +893,7 @@ impl Browser {
                 if !self.favorites.remove(id) {
                     self.favorites.insert(id.clone());
                 }
-                self.revision = u64::MAX;
+                self.favorites_changed = true;
                 self.save(host);
                 true
             }
@@ -813,17 +966,18 @@ impl Browser {
             }
             return;
         }
-        let Some(entry) = self.selected_entry(m).cloned() else {
+        let Some(index) = self.selected.filter(|&index| index < m.entries.len()) else {
             self.selected = None;
             return;
         };
-        if let Some(icon) = self.icon(&entry) {
-            draw.item_stack(&icon, [x + 6.0, y + 5.0], 20.0);
+        let entry = &m.entries[index];
+        if let Some(icon) = cached_icon(&mut self.icons, &self.keys, entry) {
+            draw.item_stack(icon, [x + 6.0, y + 5.0], 20.0);
         }
         draw.text(
             &entry.name,
             [x + 30.0, y + 10.0],
-            rarity_color(&entry),
+            self.search_index[index].rarity,
             true,
         );
         for (i, (label, tab)) in [
@@ -843,46 +997,23 @@ impl Browser {
         }
         let _ = draw.push_clip([x + 6.0, y + 54.0, w - 12.0, h - 82.0]);
         if self.tab == Tab::Info {
-            let mut lines = vec![format!("§8{}", entry.id)];
-            lines.extend(m.price_lines(&entry.id, 1, &self.settings));
-            if !entry.vanilla && !m.bazaar.contains_key(&entry.id) {
-                let estimate =
-                    crate::valuation::estimate(m, &entry.components["minecraft:custom_data"], 1);
-                if estimate.total > 0.0 {
-                    lines.push(format!(
-                        "§6Est. Item Value: §e{} Coins{}",
-                        economy::coins(estimate.total),
-                        if estimate.missing.is_empty() {
-                            ""
-                        } else {
-                            " (partial)"
-                        }
-                    ));
+            self.prepare_prices(index, m);
+            let total = 2 + self.price_lines.len() + entry.lore.len();
+            self.scroll = self.scroll.min(total.saturating_sub(3));
+            let lines = std::iter::once(self.info_id.as_str())
+                .chain(self.price_lines.iter().map(String::as_str))
+                .chain(std::iter::once(""))
+                .chain(entry.lore.iter().map(String::as_str));
+            for (i, line) in lines.skip(self.scroll).enumerate() {
+                let top = y + 58.0 + i as f32 * 12.0;
+                if top >= y + h - 28.0 {
+                    break;
                 }
-            }
-            lines.push(String::new());
-            lines.extend(entry.lore.iter().cloned());
-            self.scroll = self.scroll.min(lines.len().saturating_sub(3));
-            for (i, line) in lines.iter().skip(self.scroll).enumerate() {
-                draw.text(
-                    line,
-                    [x + 10.0, y + 58.0 + i as f32 * 12.0],
-                    0xffffffff,
-                    true,
-                );
+                draw.text(line, [x + 10.0, top], 0xffffffff, true);
             }
         } else {
-            let recipes = m
-                .recipes
-                .iter()
-                .filter(|r| {
-                    if self.tab == Tab::Recipes {
-                        recipe_output(r).is_some_and(|(id, _)| id == entry.id)
-                    } else {
-                        recipe_ingredients(r).iter().any(|(id, _)| id == &entry.id)
-                    }
-                })
-                .collect::<Vec<_>>();
+            self.recipes.update(m);
+            let recipes = self.recipes.for_item(&entry.id, self.tab);
             if recipes.is_empty() {
                 draw.text(
                     "No recipe / use in the catalogue",
@@ -892,11 +1023,11 @@ impl Browser {
                 );
             } else {
                 self.detail_page = self.detail_page.min(recipes.len() - 1);
-                let recipe = recipes[self.detail_page];
+                let recipe = &self.recipes.recipes[recipes[self.detail_page]];
                 draw.text(
                     &format!(
                         "{} · {}/{}",
-                        recipe["type"].as_str().unwrap_or("Recipe"),
+                        recipe.kind,
                         self.detail_page + 1,
                         recipes.len()
                     ),
@@ -904,24 +1035,20 @@ impl Browser {
                     0xffaaaaaa,
                     true,
                 );
-                let ingredients = recipe_ingredients(recipe);
-                let mut lines = ingredients;
-                if let Some(result) = recipe_output(recipe) {
-                    lines.push(result);
-                }
+                let lines = &recipe.lines;
                 self.scroll = self.scroll.min(lines.len().saturating_sub(1));
                 for (i, (id, count)) in lines.iter().skip(self.scroll).enumerate() {
                     let rect = [x + 10.0, y + 76.0 + i as f32 * 23.0, w - 20.0, 21.0];
                     if rect[1] + rect[3] > y + h - 40.0 {
                         break;
                     }
-                    if let Some(index) = m.entries.iter().position(|e| e.id == *id) {
+                    if let Some(&index) = self.entries_by_id.get(id) {
                         let e = &m.entries[index];
                         if hit(rect, mouse) {
                             draw.fill(rect, 0x40ffffff);
                         }
-                        if let Some(icon) = self.icon(e) {
-                            draw.item_stack(&icon, [rect[0] + 1.0, rect[1] + 1.0], 18.0);
+                        if let Some(icon) = cached_icon(&mut self.icons, &self.keys, e) {
+                            draw.item_stack(icon, [rect[0] + 1.0, rect[1] + 1.0], 18.0);
                         }
                         draw.text(
                             &format!("{} ×{}", e.name, count),
@@ -947,8 +1074,8 @@ impl Browser {
                 );
                 let costs = format!(
                     "Coins: {} · Time: {}s",
-                    economy::coins(recipe["coins"].as_f64().unwrap_or(0.0)),
-                    recipe["time"].as_u64().unwrap_or(0)
+                    economy::coins(recipe.coins),
+                    recipe.time
                 );
                 draw.text(&costs, [x + 40.0, y + h - 40.0], 0xffffff55, true);
             }
@@ -968,6 +1095,67 @@ impl Browser {
         );
     }
 }
+fn cached_icon<'a>(
+    icons: &'a mut HashMap<String, Option<mod_api::ItemStack>>,
+    keys: &HashMap<String, mod_api::ItemKey>,
+    entry: &Entry,
+) -> Option<&'a mod_api::ItemStack> {
+    if !icons.contains_key(&entry.id) {
+        icons.insert(entry.id.clone(), economy::icon(entry, keys));
+    }
+    icons.get(&entry.id).and_then(Option::as_ref)
+}
+#[derive(Default)]
+struct RecipeIndex {
+    revision: Option<u64>,
+    recipes: Vec<Recipe>,
+    outputs: HashMap<String, Vec<usize>>,
+    uses: HashMap<String, Vec<usize>>,
+}
+
+struct Recipe {
+    kind: String,
+    lines: Vec<(String, u32)>,
+    coins: f64,
+    time: u64,
+}
+
+impl RecipeIndex {
+    fn update(&mut self, market: &Market) {
+        if self.revision == Some(market.recipes_revision) {
+            return;
+        }
+        self.recipes.clear();
+        self.outputs.clear();
+        self.uses.clear();
+        for (index, recipe) in market.recipes.iter().enumerate() {
+            let mut lines = recipe_ingredients(recipe);
+            for (id, _) in &lines {
+                self.uses.entry(id.clone()).or_default().push(index);
+            }
+            if let Some((id, count)) = recipe_output(recipe) {
+                self.outputs.entry(id.clone()).or_default().push(index);
+                lines.push((id, count));
+            }
+            self.recipes.push(Recipe {
+                kind: recipe["type"].as_str().unwrap_or("Recipe").to_owned(),
+                lines,
+                coins: recipe["coins"].as_f64().unwrap_or(0.0),
+                time: recipe["time"].as_u64().unwrap_or(0),
+            });
+        }
+        self.revision = Some(market.recipes_revision);
+    }
+
+    fn for_item(&self, id: &str, tab: Tab) -> &[usize] {
+        let index = if tab == Tab::Recipes {
+            &self.outputs
+        } else {
+            &self.uses
+        };
+        index.get(id).map_or(&[], Vec::as_slice)
+    }
+}
 fn rarity_color(e: &Entry) -> u32 {
     let all = e.lore.join(" ");
     for (name, color) in [
@@ -982,6 +1170,33 @@ fn rarity_color(e: &Entry) -> u32 {
         }
     }
     0xffffffff
+}
+fn entry_prices(
+    market: &Market,
+    entry: &Entry,
+    settings: &Settings,
+) -> impl Iterator<Item = String> {
+    let estimate = if !entry.vanilla && !market.bazaar.contains_key(&entry.id) {
+        let estimate =
+            crate::valuation::estimate(market, &entry.components["minecraft:custom_data"], 1);
+        (estimate.total > 0.0).then(|| {
+            let suffix = if estimate.missing.is_empty() {
+                ""
+            } else {
+                " (partial)"
+            };
+            format!(
+                "§6Est. Item Value: §e{} Coins{suffix}",
+                economy::coins(estimate.total)
+            )
+        })
+    } else {
+        None
+    };
+    market
+        .price_lines(&entry.id, 1, settings)
+        .into_iter()
+        .chain(estimate)
 }
 pub fn recipe_ingredients(recipe: &Value) -> Vec<(String, u32)> {
     let mut counts = HashMap::<String, u32>::new();
@@ -1049,6 +1264,137 @@ fn recipe_output(recipe: &Value) -> Option<(String, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browser_layout_follows_resize_and_reopens_after_either_toggle() {
+        let mut browser = Browser::default();
+        let container = [50.0, 40.0, 176.0, 160.0];
+        let wide = browser.layout_for([640.0, 420.0], container).unwrap();
+        let narrow = browser.layout_for([300.0, 210.0], container).unwrap();
+        assert!(wide.columns > narrow.columns);
+        assert!(wide.rows > narrow.rows);
+        assert_eq!(
+            browser.layout_for([300.0, 210.0], container).unwrap().panel,
+            narrow.panel
+        );
+        for (enabled, browser_enabled) in [(false, true), (true, false)] {
+            browser.apply_visibility(&Settings {
+                enabled,
+                browser: browser_enabled,
+                ..Settings::default()
+            });
+            assert!(browser.layout.is_none());
+            assert!(browser.layout_key.is_none());
+            browser.apply_visibility(&Settings::default());
+            assert_eq!(
+                browser.layout_for([640.0, 420.0], container).unwrap().panel,
+                wide.panel
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "manual CPU microbenchmark; run in release with --nocapture"]
+    fn measure_hover_price_cpu() {
+        use std::{hint::black_box, time::Instant};
+        const FRAMES: u32 = 50_000;
+        let mut market = Market::default();
+        let id = "HYPERION";
+        market.entries.push(Entry {
+            id: id.into(),
+            name: "Hyperion".into(),
+            material: "minecraft:iron_sword".into(),
+            lore: (0..15).map(|i| format!("Fixture lore line {i}")).collect(),
+            components: json!({"minecraft:custom_data":{"id":id,"upgrade_level":10,"rarity_upgrades":1}}),
+            vanilla: false,
+            tags: String::new(),
+        });
+        market.lowest.insert(id.into(), 1_234_567_890.0);
+        let mut browser = Browser::default();
+        let mut lines = browser.prepare_tooltip(0, &market)[..16].to_vec();
+        let baseline = Instant::now();
+        for _ in 0..FRAMES {
+            lines.extend(
+                entry_prices(black_box(&market), &market.entries[0], &browser.settings)
+                    .map(Text::literal),
+            );
+            lines.push(Text::literal("§8Click: Info · I: Info · A: Favorite"));
+            black_box(&lines);
+            lines.truncate(16);
+        }
+        let baseline = baseline.elapsed();
+        let cached = Instant::now();
+        for _ in 0..FRAMES {
+            black_box(browser.prepare_tooltip(0, black_box(&market)));
+        }
+        let cached = cached.elapsed();
+        let us = |d: std::time::Duration| d.as_secs_f64() * 1_000_000.0 / f64::from(FRAMES);
+        eprintln!(
+            "Item List, single stable hover CPU: {:.3} -> {:.3} µs/frame",
+            us(baseline),
+            us(cached)
+        );
+    }
+
+    #[test]
+    fn disabling_item_list_closes_its_settings_viewer_and_clears_input_state() {
+        let mut browser = Browser {
+            tab: Tab::Settings,
+            focused: true,
+            consumed_buttons: HashSet::from([0]),
+            ..Browser::default()
+        };
+        let settings = Settings::load(&json!({"item_list": false, "chest_profit": true}));
+
+        assert!(browser.viewer());
+        browser.apply_visibility(&settings);
+        assert!(!browser.viewer());
+        assert!(!browser.suppress_tooltip([0.0, 0.0]));
+        assert!(!browser.char_typed('a'));
+        assert!(!browser.release(0));
+    }
+
+    #[test]
+    fn item_list_toggle_closes_an_open_item_and_prices_stay_live_under_cached_lore() {
+        let mut market = Market::default();
+        market.entries.push(Entry {
+            id: "TEST_ITEM".into(),
+            name: "Test Item".into(),
+            material: "minecraft:stone".into(),
+            lore: vec!["Static lore".into()],
+            components: Value::Null,
+            vanilla: false,
+            tags: String::new(),
+        });
+        let mut browser = Browser::default();
+        let enabled = Settings::load(&json!({"item_list": true, "chest_profit": false}));
+        assert!(enabled.item_list_enabled());
+        browser.apply_visibility(&enabled);
+        browser.update(&market);
+        browser.open(0, &market);
+        market.lowest.insert("TEST_ITEM".into(), 1234.0);
+        let lines = browser.prepare_tooltip(0, &market);
+        assert_eq!(lines[1].plain(), "Static lore");
+        assert!(lines[2].plain().contains("1,234"));
+
+        market.lowest.insert("TEST_ITEM".into(), 2345.0);
+        market.revision += 1;
+        browser.update(&market);
+        assert!(
+            browser.prepare_tooltip(0, &market)[2]
+                .plain()
+                .contains("2,345")
+        );
+
+        let disabled = Settings::load(&json!({"item_list": false, "chest_profit": true}));
+        assert!(!disabled.item_list_enabled());
+        assert!(disabled.profit);
+        assert!(browser.viewer());
+        browser.apply_visibility(&disabled);
+        assert!(!browser.viewer());
+        browser.apply_visibility(&enabled);
+        assert!(!browser.viewer());
+    }
     #[test]
     fn kat_pet_recipes_keep_their_tier_and_extra_items() {
         let r = json!({"type":"kat","input":{"type":"pet","pet":"SPIRIT","tier":"EPIC","count":1},
@@ -1101,12 +1447,56 @@ mod tests {
             entry("HYPERION", "Hyperion", "legendary sword"),
             entry("STAR", "Hyperion Star", "rare"),
         ];
-        assert_eq!(
-            search(&entries, "HYPERION @skyblock #legendary", &HashSet::new()),
-            vec![0]
+        let index = entries.iter().map(SearchEntry::from).collect::<Vec<_>>();
+        let find = |query: &str| search(&entries, &index, &query.to_lowercase(), &HashSet::new());
+        assert_eq!(find("HYPERION @skyblock #legendary"), vec![0]);
+        assert!(find("@vanilla").is_empty());
+        assert_eq!(find("hyperion"), vec![0, 1]);
+
+        let mut market = Market::default();
+        market.entries.extend(entries);
+        let mut browser = Browser::default();
+        browser.update(&market);
+        browser.icons.insert("HYPERION".into(), None);
+        let cached_index = browser.search_index.as_ptr();
+        browser.query = "hyperion".into();
+        browser.update(&market);
+        let cached_results = browser.results.as_ptr();
+        browser.update(&market);
+        assert_eq!(browser.results.as_ptr(), cached_results);
+        browser.favorites.insert("STAR".into());
+        browser.favorites_changed = true;
+        browser.update(&market);
+        assert_eq!(browser.results, [1, 0]);
+        assert_eq!(browser.search_index.as_ptr(), cached_index);
+        assert!(browser.icons.contains_key("HYPERION"));
+        browser.prepare_tooltip(0, &market);
+        market.lowest.insert("HYPERION".into(), 1234.0);
+        market.revision += 1;
+        assert!(
+            browser.prepare_tooltip(0, &market)[2]
+                .plain()
+                .contains("1,234")
         );
-        assert!(search(&entries, "@vanilla", &HashSet::new()).is_empty());
-        assert_eq!(search(&entries, "hyperion", &HashSet::new()), vec![0, 1]);
+        market.entries[0].name = "Renamed".into();
+        market.entries_revision += 1;
+        browser.update(&market);
+        assert_eq!(browser.search_index[0].name, "renamed");
+        assert!(browser.icons.is_empty());
+    }
+    #[test]
+    fn visible_page_visits_only_existing_slots() {
+        let mut layout = Layout::create(
+            [426.0, 240.0],
+            [125.0, 37.0, 176.0, 166.0],
+            &Settings::default(),
+        )
+        .unwrap();
+        layout.columns = 3;
+        layout.rows = 2;
+        assert_eq!(layout.visible(0, 100), 0..6);
+        assert_eq!(layout.visible(16, 100), 96..100);
+        assert!(layout.visible(0, 0).is_empty());
     }
     #[test]
     fn recipes_count_every_pattern_occurrence_not_every_key_once() {
@@ -1116,5 +1506,28 @@ mod tests {
             recipe_ingredients(&recipe),
             vec![("GEM".into(), 1), ("IRON".into(), 4)]
         );
+    }
+
+    #[test]
+    fn recipe_index_preserves_order_and_invalidates_only_for_recipes() {
+        let mut market = Market::default();
+        market.recipes = vec![
+            json!({"output":{"id":"RESULT","count":1},"ingredients":[{"id":"GEM","count":2}]}),
+            json!({"output":{"id":"RESULT","count":2},"input":{"id":"GEM","count":3}}),
+        ];
+        let mut index = RecipeIndex::default();
+        index.update(&market);
+        assert_eq!(index.for_item("RESULT", Tab::Recipes), [0, 1]);
+        assert_eq!(index.for_item("GEM", Tab::Uses), [0, 1]);
+        assert!(index.for_item("RESULT", Tab::Uses).is_empty());
+        assert_eq!(index.recipes[1].lines[0], ("GEM".into(), 3));
+        market.revision += 1;
+        index.update(&market);
+        assert_eq!(index.revision, Some(0));
+        market.recipes.remove(0);
+        market.recipes_revision += 1;
+        index.update(&market);
+        assert_eq!(index.for_item("RESULT", Tab::Recipes), [0]);
+        assert_eq!(index.recipes[0].lines[1], ("RESULT".into(), 2));
     }
 }

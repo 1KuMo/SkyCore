@@ -44,14 +44,11 @@ fn snapshot(game: &Game<'_>, p: &horizon_protocol::packets::play::MapItemData) {
                 })
                 .collect()
         };
-        let mut skins = game.mobs.iter().filter_map(|mob| {
-            mob.skin.as_ref().map(|skin| (mob.id, skin.clone()))
-        }).collect::<Vec<_>>();
-        if let (Some(player), Some(model)) = (game.local_player(), game.player_model.as_ref())
-            && let Some(skin) = &model.skin
-        {
-            skins.push((player.entity().id(), skin.clone()));
-        }
+        let local_skin = game.local_player().zip(game.player_model.as_ref())
+            .and_then(|(player, model)| Some((player.entity().id(), model.skin.as_deref()?)));
+        let skins = game.mobs.iter()
+            .filter_map(|mob| Some((mob.id, mob.skin.as_deref()?)))
+            .chain(local_skin);
         skyblock_core::observe_client_map(
             level,
             p.map_id,

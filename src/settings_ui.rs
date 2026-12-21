@@ -139,6 +139,8 @@ pub(super) struct Screen {
     hits: Vec<Hit>,
     drag: Option<Drag>,
     search: String,
+    normalized_search: String,
+    search_index: HashMap<(&'static str, &'static str), String>,
     search_focus: bool,
     search_cursor: usize,
     select_all: bool,
@@ -160,6 +162,7 @@ pub(super) struct Screen {
 impl Default for Screen {
     fn default() -> Self {
         let panels = settings_schema::panels();
+        let search_index = settings_schema::search_index(&panels);
         let count = panels.len();
         Self {
             panels,
@@ -172,6 +175,8 @@ impl Default for Screen {
             hits: Vec::new(),
             drag: None,
             search: String::new(),
+            normalized_search: String::new(),
+            search_index,
             search_focus: false,
             search_cursor: 0,
             select_all: false,
@@ -261,6 +266,7 @@ impl Screen {
         self.editor_filter = None;
         self.inventory_editor = false;
         self.search.clear();
+        self.normalized_search.clear();
         self.search_cursor = 0;
         self.search_focus = false;
         self.hits.clear();
@@ -347,11 +353,24 @@ impl Screen {
             .and_then(Value::as_bool)
             .unwrap_or(false)
     }
-    fn matches(&self, label: &str, path: &str) -> bool {
-        self.search.is_empty()
-            || format!("{label} {path}")
-                .to_lowercase()
-                .contains(&self.search.to_lowercase())
+    fn toggle_on(&self, path: &str, kind: Kind) -> bool {
+        match kind {
+            Kind::TextToggle { on, .. } => {
+                self.value.pointer(path).and_then(Value::as_str) == Some(on)
+            }
+            _ => self.boolean(path),
+        }
+    }
+    fn sync_search(&mut self) {
+        self.normalized_search = self.search.to_lowercase();
+        self.scroll.fill(0.0);
+    }
+    fn matches(&self, label: &'static str, path: &'static str) -> bool {
+        self.normalized_search.is_empty()
+            || self
+                .search_index
+                .get(&(label, path))
+                .is_some_and(|text| text.contains(&self.normalized_search))
     }
     fn item(&self, p: usize, g: usize, i: usize) -> &settings_schema::Item {
         &self.panels[p].groups[g].items[i]
@@ -433,9 +452,16 @@ impl Screen {
                         self.drag = None;
                         self.hits.clear();
                     }
-                    Kind::Toggle => {
+                    kind @ (Kind::Toggle | Kind::TextToggle { .. }) => {
                         let path = item.path;
-                        self.commit(host, &[(path.into(), Value::Bool(!self.boolean(path)))]);
+                        let enable = !self.toggle_on(path, kind);
+                        let value = match kind {
+                            Kind::TextToggle { on, off } => {
+                                Value::from(if enable { on } else { off })
+                            }
+                            _ => Value::Bool(enable),
+                        };
+                        self.commit(host, &[(path.into(), value)]);
                     }
                     Kind::Number { min, max, step } => {
                         let rect = self
@@ -716,7 +742,7 @@ impl Screen {
             return false;
         }
         if self.search_focus {
-            let before = self.search.clone();
+            let before_len = self.search.len();
             match key {
                 "key.keyboard.backspace" if self.select_all => {
                     self.search.clear();
@@ -776,8 +802,8 @@ impl Screen {
                 }
                 _ => {}
             }
-            if self.search != before {
-                self.scroll.fill(0.0);
+            if self.search.len() != before_len {
+                self.sync_search();
             }
         }
         true
@@ -808,7 +834,7 @@ impl Screen {
             }
             self.search.insert(self.search_cursor, c);
             self.search_cursor += c.len_utf8();
-            self.scroll.fill(0.0);
+            self.sync_search();
         }
     }
     fn group_visible(&self, p: usize, g: usize) -> bool {
@@ -990,8 +1016,8 @@ impl Screen {
                             paint.border(rect, 4.0, false);
                             self.hit(rect, paint.clip, Target::Item(p, g, i));
                         }
-                        Kind::Toggle => {
-                            let on = self.boolean(path);
+                        Kind::Toggle | Kind::TextToggle { .. } => {
+                            let on = self.toggle_on(path, kind);
                             let track = Rect(x + WIDTH - 60.0, y + 14.0, 42.0, 22.0);
                             paint.rect(track, 11.0, if on { PURPLE } else { CRUST });
                             paint.rect(
@@ -1173,6 +1199,7 @@ mod tests {
     fn search_filters_rows_and_clipped_rows_cannot_receive_clicks() {
         let mut s = screen();
         s.search = "Melody".into();
+        s.sync_search();
         s.open.insert((0, 3), true);
         frame(&mut s);
         assert_eq!(s.hovered([210.0, 205.0]), Some(Target::Item(0, 3, 0)));
@@ -1184,6 +1211,34 @@ mod tests {
     }
     fn w_search_center() -> f32 {
         960.0
+    }
+
+    #[test]
+    fn indexed_search_matches_label_and_path_with_the_same_normalization() {
+        let mut s = screen();
+        let (label, path) = s
+            .panels
+            .iter()
+            .flat_map(|panel| &panel.groups)
+            .flat_map(|group| &group.items)
+            .find(|item| item.path != "" && item.label != item.path)
+            .map(|item| (item.label, item.path))
+            .unwrap();
+        for query in [
+            label.to_uppercase(),
+            path.to_uppercase(),
+            format!("{label} {path}"),
+        ] {
+            s.search = query.clone();
+            s.sync_search();
+            assert!(s.matches(label, path));
+            assert_eq!(s.search, query);
+        }
+        s.search = "zz_no_matching_option_zz".into();
+        s.sync_search();
+        assert!(!s.matches(label, path));
+        s.reset();
+        assert!(s.matches(label, path));
     }
     #[test]
     fn config_edits_merge_defaults_preserve_unknown_fields_and_reject_bad_sections() {

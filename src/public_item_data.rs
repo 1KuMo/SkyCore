@@ -91,6 +91,36 @@ pub struct Item {
     pub name: String,
     pub lore: Vec<String>,
 }
+/// Skysoft StoragePreviews' bounded gzip-NBT `i` container payload.
+/// Keep raw public/server item fields for renderer-only icon reconstruction.
+pub fn container_items(compressed: &[u8]) -> Option<Vec<Value>> {
+    if compressed.len() > 1_000_000 {
+        return None;
+    }
+    let mut raw = Vec::new();
+    flate2::read::GzDecoder::new(compressed)
+        .take(1_000_001)
+        .read_to_end(&mut raw)
+        .ok()?;
+    if raw.len() > 1_000_000 {
+        return None;
+    }
+    let mut reader = Reader {
+        bytes: &raw,
+        at: 0,
+        nodes: 0,
+    };
+    if reader.byte()? != 10 {
+        return None;
+    }
+    reader.string()?;
+    let root = reader.tag(10, 0)?;
+    if reader.at != raw.len() {
+        return None;
+    }
+    let items = root["i"].as_array()?;
+    (items.len() <= 54 && items.iter().all(Value::is_object)).then(|| items.clone())
+}
 pub fn decode(contents: &Value) -> Option<Vec<Option<Item>>> {
     let data = contents["data"].as_str()?;
     if data.is_empty() {
