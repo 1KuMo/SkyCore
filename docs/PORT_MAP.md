@@ -1151,7 +1151,7 @@ suivants ont été confirmés en jeu :
 | Fonctionnalité | Source de référence | Équivalent Rust | Écart Horizon assumé |
 |---|---|---|---|
 | Blaze | Odin `BlazeSolver.getBlaze` / `onRenderWorld` | `blaze_stands`, `blaze_max_health`, `sort_blazes`, rendu dans `render_level_stage` | Le libellé ArmorStand est validé contre la forme Odin `^\[Lv+\d+] \ue07c Blaze [\d,]+/([\d,]+)❤$` sans dépendance regex. La valeur de tri est le HP maximal après `/`, tri décroissant pour `Lower Blaze` et croissant pour `Higher Blaze`. Le scan d'entités n'est fait qu'une fois par image et le rendu n'est plus soumis à `projection_complete` ; il exige seulement la salle `Lower/Higher Blaze` et des tuiles projetées. Validé en jeu sur `native-7ec3f5b-cb6a7332bf10`. |
-| Three Weirdos | Odin `WeirdosSolver` et `PuzzleSolvers` | `parse_npc_message`, `classify_weirdo_message`, `weirdo_chest_position`, `record_weirdo_clue`, `handle_weirdo_npc_message`, `invalidate_weirdos_scope` | Les deux listes Odin `solutions`/`wrong` sont reproduites avec la même sémantique de période finale `.?`. Le message `[NPC] nom: texte` est nettoyé des codes couleur. L'ArmorStand porte le nom exact du PNJ ; son unicité et un bloc coffre lisible à la position calculée sont exigés. La position du coffre reproduit `getRelativeCoords(...).offset(1,0,0)` puis `getRealCoords(...)` via la rotation de `RoomProjection`. |
+| Three Weirdos | Odin `WeirdosSolver` et `PuzzleSolvers` | `parse_npc_message`, `classify_weirdo_message`, `weirdo_chest_position`, `record_weirdo_clue`, `resolve_weirdo_clues`, `invalidate_weirdos_scope` | Les répliques `[NPC]` reconnues sont conservées dans la tuile. Le solveur réessaie jusqu'à identifier un bloc coffre unique associé aux ArmorStands du même nom. Plusieurs stands qui mènent au même bloc sont dédupliqués. La position reprend l'offset Odin et la rotation de la salle ; sans rotation confirmée, une seule position valide parmi les quatre orientations est acceptée. |
 | Rendu et état Three Weirdos | Odin `WeirdosSolver.onRenderWorld` | `WeirdosState` / `SolverStatus` et boîtes dans `render_level_stage` | Distinction explicite `Unknown` / `InsufficientEvidence` / `Suggested` ; une contradiction rend l'état `InsufficientEvidence` de façon persistante jusqu'au changement de salle/zone. L'état est invalidé sur changement de salle/zone, sortie des Catacombes ou désactivation de `room_analysis`. Le rendu vert (coffre correct) / rouge (coffres erronés) est indépendant du retour anticipé sur `projection.is_none()` et n'est affiché que si la salle `Three Weirdos` est confirmée. Aucune interaction, automatisation ou résolution serveur n'est ajoutée. Validé en jeu sur `native-7ec3f5b-cb6a7332bf10`. |
 
 ### Deuxième fournée — validée partiellement
@@ -1170,7 +1170,7 @@ reçoit ses observations client via le mixin natif passif décrit plus haut.
 | Boulder | Odin `BoulderSolver` (`onRoomEnter`, `onRenderWorld`, `playerInteract`) | `boulder_grid_key`, `boulder_steps_for_grid`, `scan_boulder_state`, `consume_boulder_click`, `boulder_render_step`, rendu dans `render_level_stage`, `data/skyblock_core/boulder_solutions.json` | La grille 6×6 est lue aux coordonnées relatives `x=24→6`, `z=24→9` pas -3 à `y=66` ; `air`/`cave_air`/`void_air` → `0`, tout autre bloc → `1`, toute lecture manquante → `InsufficientEvidence`. La clé doit exister dans le JSON Odin embarqué ; les étapes `[renderX,renderZ,clickX,clickZ]` sont converties par `project_room_coords` (rotation de salle, `terracotta_found` exigé) en conservant leur ordre. Seule la première étape restante est rendue (AABB 1×1×1 à `y=65`, vert `0xff55ff55`, `ThroughWalls`). Le clic est seulement observé dans `use_item_on_block` (`UsePhase::Block`, `event.click.pos`), avec `Flow::Continue` ; il retire la première étape dont `click` correspond. Horizon n'a pas de `RoomEnterEvent` ni de `BlockChangedEvent` client exploitable : scan immédiat à l'entrée dans la portée de salle, puis nouvelle tentative toutes les 500 ms uniquement tant que l'état n'est pas `Suggested` ; jamais de nouveau scan sur un état `Suggested` avant changement de salle/portée. Reset sur changement de salle/portée, sortie des Catacombs, changement de zone, `room_analysis`/option désactivés ou perte de projection. |
 | Creeper Beams | Odin `BeamsSolver` (`recalculateLanternPairs`, `onRenderWorld`, `onBlockChange`) | `beam_pairs`, `beam_color`, `scan_beams_state`, `beams_render_pairs`, rendu dans `render_level_stage`, `data/skyblock_core/creeper_beams_solutions.json` | Les 13 paires Odin sont projetées par `project_room_coords` (rotation de salle, `terracotta_found` exigé). Les deux extrémités doivent être `minecraft:sea_lantern` ; une lecture de bloc indisponible pour l'une des extrémités rend l'état `InsufficientEvidence` sans suggestion partielle, aucune paire valide → `InsufficientEvidence`, au moins une paire → `Suggested`. Les couleurs cycliques Odin (or, vert, violet clair, cyan foncé, jaune, rouge foncé, blanc, violet foncé) suivent l'index d'origine de la paire ; une paire dupliquée par première position écrase la précédente et sa couleur comme dans la `ConcurrentHashMap` Odin. Rendu des deux boîtes 1×1×1 et d'un traceur `WorldLine` entre les centres, en `ThroughWalls`, avec alpha plein. Le coffre de fin est lu à la position relative `(15,69,15)` ; `chest_found` supprime le rendu des suggestions (équivalent de la complétion Odin, sans `BlockChangedEvent` client). Horizon n'exposant pas de changement de bloc client, un polling est fait toutes les 300 ms dans la salle confirmée, en plus du scan immédiat à l'entrée, avec reset sur changement de salle/portée, sortie des Catacombs/zone, option ou projection perdue. |
 | Tic-Tac-Toe | Skyblocker `TicTacToe` / `TicTacToeUtils`, NoammAddons `TicTacToeSolver` | `puzzle_tic_tac_toe.rs`, `tic_tac_toe_state_from_maps`, mixin `tic_tac_toe.rs` | Le mixin observe le pixel 8256 (114 = X, 33 = O) des cartes reçues. Sans lecture fiable des cases jouées, le solveur reste `InsufficientEvidence`. |
-| Ice Fill | Skyblocker `IceFill.BOARD_ORIGINS` / `updateBoard` / `solve`, Odin `IceFillSolver` | `scan_ice_fill_state`, `ice_fill_path_between`, rendu `WorldLine` | Les trois grilles fixes Skyblocker (3×3 à `(16,70,9)`, 5×5 à `(17,71,16)`, 7×7 à `(18,72,25)`) remplacent le balayage de la salle et ses checkpoints non alignés. Exactement 83 cases potentielles, chaque case requiert un support lisible non-air ; les cases libres sont de l'air, les obstacles des blocs non-air. Départ `(col=n/2,row=n-1)` et arrivée `(col=n/2,row=0)` ; recherche bornée à 250 000 nœuds par palier, aucune solution partielle si un palier échoue. Le rendu ne relie pas deux paliers distincts et reste au niveau du plancher. Odin utilise des identifiants de patterns préenregistrés plutôt qu'un scan global. Validation en jeu encore requise. |
+| Ice Fill | Skyblocker `IceFill.BOARD_ORIGINS` / `updateBoard` / `solve`, Odin `IceFillSolver` | `scan_ice_fill_state`, `ice_fill_path_between`, rendu `WorldLine` | Trois grilles fixes (3×3, 5×5, 7×7), support lisible non-air, départ et arrivée au milieu de deux bords opposés. Recherche bornée à 250 000 nœuds par palier, en essayant d'abord les cases les plus contraintes. Chaque solution porte sur un palier complet, indépendamment de la disponibilité des deux autres. Le rendu ne relie pas deux paliers. Validation sur Hypixel encore requise. |
 | Ice Path | Odin/Skyblocker board traversal | `ice_path_solution` | Désactivé par défaut (`puzzle_solvers.ice_path=false`) à la demande ; aucune logique active de rendu ou d'interaction. |
 | Quiz | NoammAddons `QuizSolver`, Odin `QuizSolver` | `scan_quiz_state`, `quiz_choice_positions`, `quiz_solution_answers` | Réponse déduite dès le chat. Les trois boîtes utilisent les positions fixes **coin-relatives** Odin `(20,70,6)`, `(15,70,9)`, `(10,70,6)`, vérifiées par deux séries de positions d'ArmorStands mesurées à rotations différentes ; pas d'attente de l'animation des choix. |
 | Water Board | Skyblocker `WaterboardOneFlow`, `Waterboard.LeverType` et NoammAddons `WaterBoardSolver` / `waterSolutions.json` | `water_room_local`, `scan_water_board_state`, `observe_water_click` | Les offsets NoammAddons sont relatifs au **centre**, contrairement au coin Skyblocker employé par `project_room_block` : `(x,z) += (15,15)`. Ainsi `gate(0,56,4)→(15,56,19)`, `pattern(-1,77,12)→(14,77,27)`, et les sept leviers coïncident avec les `leverPos` Skyblocker (`quartz=(20,61,20)`, `water=(15,60,5)`). Scan à hauteur exacte y56/77/78, les sept blocs levier doivent être réellement lisibles ; pas de fallback inventé. Séquence JSON conservée, clics et début d'eau conservés entre rescans du même pattern/gates, texte « CLICK/attendre » à partir de l'heure client indicative ; **pas d'horloge serveur exposée**, donc timing à valider en jeu. Aucun clic automatique. |
@@ -1561,6 +1561,9 @@ l'instance `skyblock`. Le déclenchement réel des touches attend un essai en je
   de **Catacombs Gate**. Les groupes qui en ont besoin sont marqués en vert,
   après les avertissements d'inéligibilité, de carry et de groupe permanent/VC.
   Le tooltip distingue la classe sélectionnée des autres classes manquantes.
+  `party_finder_classes.colored_class_level` reprend **Colored Class Level**
+  de SkyHanni 9.8.0 : pseudo aqua, classe jaune et niveau coloré par tranches
+  de cinq niveaux, avec rouge gras à partir de 50.
   Aucune action du Party Finder n'est déclenchée par le port.
 - **Hide Lightning** dans `Visuals → Render Filters` filtre le rendu des
   éclairs et le flash du ciel, en plus des particules.
@@ -1587,7 +1590,59 @@ et les performances sous Windows restent à mesurer.
   Slayer et Essence et aperçu du skin en 3D. Les données publiques viennent
   de SkyProgression, sans clé personnelle. Le lien SkyCrypt reste disponible.
   Le portrait n'affiche pas l'armure du joueur distant et les pages dépourvues
-  de données publiques (dont Museum) restent vides.
+  de données publiques (dont Museum) restent vides. Le résumé utilise la
+  banque personnelle et coop, le Cookie Buff, la date de création, la moyenne
+  des compétences et le K/D lorsqu'ils sont publics. La valeur marquée `~`
+  couvre seulement les objets publics dont le prix est connu et les pièces
+  visibles ; elle n'est pas le net worth complet de SkyBlockPv.
+  Les pages de l'Ender Chest public sont découpées par 45 slots, comme dans
+  `InventoryData` de SkyBlockPv ; la hotbar est sous l'inventaire principal.
+  Les icônes connues réutilisent les modèles du catalogue Detexturify ;
+  les têtes publiques utilisent leurs textures Minecraft et les infobulles
+  conservent la mise en forme d'origine. Le Rift a son propre inventaire.
+  Wardrobe et Equipment Sets lisent les ensembles de `loadout`, y compris
+  l'équipement porté dans la colonne sélectionnée. Les catégories Combat
+  donnent accès aux donjons, au bestiaire, à Crimson Isle et aux kills/morts.
+  **Pets** reprend la grille NEU défilante et la fiche du pet sélectionné :
+  XP, niveaux, progression, bonbons, objet tenu, skins et stats de
+  l'infobulle suivent les données utilisées par SkyBlockPv 1.10.1.
+  Les aperçus d'objets appliquent leur teinte d'armure NBT et la texture des
+  objets Dye lorsqu'elle est connue.
+  Collections affiche les catégories et la progression à partir des seuils
+  publics Hypixel, pour l'ensemble de la coop, ainsi que les rangs de minions
+  craftés. Catacombs réutilise la table XP de la référence et le tooltip
+  Net Worth détaille les sources chiffrées, notamment les pets et les sacks.
+  Le nouveau lot aligne les panneaux du Général sur la capture NEU, affiche
+  la grille des meilleurs temps et scores des donjons, les catégories de
+  Bestiary, les templates de Loadout et les grilles HotM/HotF par préréglage.
+  Fishing sépare les prises par rareté et les objectifs Trophy Frog ; Chocolate
+  Factory affiche les employés, les améliorations et les lapins de factions.
+  Le Rift présente ses Timecharms et leur date de découverte quand elle est
+  publique. Les pages dépendant d'un endpoint Garden, Museum ou Status
+  absent du service public restent incomplètes. L'onglet Général affiche le
+  meilleur Magical Power public. Combat affiche les compteurs d'étage, même
+  lorsque le JSON les encode comme des décimaux entiers. Mining comporte
+  l'équipement public par catégorie et les compteurs Glacite. Les infobulles
+  de `/pv` et de l'inventaire local partagent les tiers d'enchantements sans
+  italique.
+- **Ice Fill et Three Weirdos** : chaque grille lisible d'Ice Fill est résolue
+  indépendamment ; une grille bloquée ou non chargée ne masque plus les autres.
+  Sans repère d'orientation, deux paliers d'ice concordants sont nécessaires
+  pour accepter un seul angle. Three Weirdos conserve les répliques par PNJ
+  et réessaie l'association avec un coffre chargé dans la même salle ; les
+  entités dupliquées qui désignent le même bloc ne bloquent plus l'indice.
+- **Chat et party** : Ctrl+F réutilise la recherche native Horizon et restaure
+  le brouillon. La capacité de session par défaut est 10 000. Le panneau de
+  party se base sur le roster confirmé par le serveur ; les commandes de
+  gestion partent uniquement après clic dans le chat, avec confirmation pour
+  Kick et Disband. Chat, panneau de party, `/pv`, stockage et éléments SkySoft
+  ont leurs réglages dans F8.
+- **Stockage** : le placement de l'inventaire inférieur et de la barre rapide
+  suit celui de `LiveSlotPlacer` d'Enhanced Storage 2.0.0. Les clics manuels
+  ciblent les slots du menu serveur courant, jamais une page mise en cache.
+  La souris passe directement par le hook conteneur mutable. Le rendu
+  partage un instantané des slots, décode les cartes visibles à la demande
+  et diffère la sauvegarde jusqu'à la sortie du stockage.
 - **SkySoft Server Info / Local Clock** reprend l'affichage FPS, ping, TPS
   et heure locale à côté de la hotbar. F8 expose les interrupteurs et les
   positions. Le ping est un aller-retour de diagnostic, plafonné à une

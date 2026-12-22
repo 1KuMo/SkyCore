@@ -15,6 +15,9 @@ Native adaptations and references:
 - `features/dungeon/DungeonFinderFeatures`, commit
   `00b611ad2c998881efd95a9ded8de203e29ef209`: selected-class detection,
   listing highlights and missing-class tooltips in `src/party_finder_classes.rs`.
+- `features/dungeon/DungeonFinderFeatures::toolTipHandler` and
+  `DungeonApi::getLevelComponent` at tag `9.8.0`: Party Finder member-line
+  styling, class-level colors and bold threshold in `src/party_finder_classes.rs`.
 
 These files retain explicit MPL identifiers. They are source adaptations, not
 bundled class files, shaders, game assets or a Java runtime dependency.

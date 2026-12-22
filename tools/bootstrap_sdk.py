@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare the exact Horizon source SDK for offline Cargo tests (not a game build)."""
 import argparse
+import os
 import pathlib
 import subprocess
 import sys
@@ -15,26 +16,41 @@ def run(*args, cwd=None, capture=False):
                           stdout=subprocess.PIPE if capture else None).stdout
 
 
+def link_directory(link, target):
+    """Create a directory link without Windows Developer Mode privileges."""
+    if os.name == "nt":
+        env = dict(os.environ, SKYCORE_LINK=str(link), SKYCORE_TARGET=str(target.resolve()))
+        subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+             "$ErrorActionPreference = 'Stop'; "
+             "New-Item -ItemType Junction -Path $env:SKYCORE_LINK "
+             "-Target $env:SKYCORE_TARGET | Out-Null"],
+            env=env, check=True,
+        )
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=pathlib.Path,
                         help="Use an existing, trusted pinned source workspace instead of downloading")
     args = parser.parse_args()
-    revision = tomllib.loads((ROOT / "horizon-mod.toml").read_text())["native"]["horizon"]
+    revision = tomllib.loads((ROOT / "horizon-mod.toml").read_text(encoding="utf-8"))["native"]["horizon"]
     sdk = ROOT / ".horizon/sdk/api"
     if args.source:
         source = args.source.resolve()
         if not (source / "crates/horizon-mod-api/Cargo.toml").is_file():
             parser.error("--source must be the Horizon workspace root, not its API crate")
-        if sdk.exists() or sdk.is_symlink():
+        if os.path.lexists(sdk):
             if sdk.resolve() != source:
                 parser.error(f"{sdk} already exists; refusing to replace it")
         else:
             sdk.parent.mkdir(parents=True, exist_ok=True)
-            sdk.symlink_to(source, target_is_directory=True)
+            link_directory(sdk, source)
         print("Using caller-supplied SDK. Caller must verify its revision:", revision)
         return
-    if sdk.is_symlink():
+    if sdk.is_symlink() or (os.name == "nt" and sdk.exists() and sdk.resolve() != sdk):
         parser.error("SDK is a local link; use --source explicitly or test from a fresh clone")
     if sdk.exists():
         actual = run("git", "rev-parse", "HEAD", cwd=sdk, capture=True).strip()

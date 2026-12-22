@@ -62,15 +62,25 @@ their scrolling is not claimed. WASD/chat tooltip scrolling is not ported.
 
 ## Ender Chest/backpack viewer
 
-The active legacy features were Skyblocker's backpack previews and Skysoft's
-storage previews, not their disabled combined Storage Overlay screens.
-The native adaptation follows Skyblocker's `BackpackPreview`:
+The storage cache follows Skyblocker's `BackpackPreview`. With the combined
+overlay enabled, SkyCore adapts Enhanced Storage 2.0.0's bottom inventory and
+live-slot layout:
 
 - Open pages manually once, then hover their icons in **Storage**.
 - Ender Chest pages 1–9 and backpack slots 1–18 are distinguished.
 - The navigation row and player inventory are never captured as storage.
-- The preview is read-only and labelled **last seen**; it is not live remote
-  access and never opens a page, sends a command, moves or clicks an item.
+- Clicking another card explicitly opens that page; cached slots cannot
+  receive clicks. A page switch waits for the server menu and cannot discard
+  a stack held on the cursor.
+- The open page and bottom inventory take manual pickup, shift-click, drag
+  and hotbar swaps using the slots of the same server menu. Mouse actions use
+  the mutable container hook instead of waiting for the next client tick.
+- Player and chest slots share one 50 ms snapshot for drawing. The overlay
+  decodes at most two visible cached cards per frame, skips clipped slots,
+  and keeps a cached page visible until the incoming menu's navigation row
+  confirms that its contents arrived. Known locked cards can't send opens.
+- The private cache is flushed after leaving storage, rather than rewriting
+  the file on every page transition.
 
 The private cache is `skyblock_core/storage_previews.json` in instance mod data.
 Persistent entries require an observed account identity and explicit `Profile:`

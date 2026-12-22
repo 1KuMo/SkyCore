@@ -332,7 +332,9 @@ fn now() -> u64 {
     START.get_or_init(Instant::now).elapsed().as_millis() as u64
 }
 pub fn configure(config: &Value) {
-    tabs().lock().unwrap().configure(Config::read(config));
+    let mut config = Config::read(config);
+    config.enabled = crate::skysoft_hud::chat_tools(crate::skysoft_hud::CHAT_TABS);
+    tabs().lock().unwrap().configure(config);
 }
 pub fn visible(id: ChatLineId, text: &str, client: bool) -> bool {
     tabs().lock().unwrap().visible(id, text, client, now())

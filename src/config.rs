@@ -85,6 +85,8 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
             .unwrap_or(true),
     );
     let mut config = Config::default();
+    config.profile_viewer = value["profile_viewer"]["enabled"].as_bool().unwrap_or(true);
+    skysoft_hud::configure_chat_tools(&value["chat_tools"]);
     config.croesus_runs = value["inventory_features"]["croesus_runs"]
         .as_bool()
         .unwrap_or(true);
@@ -102,7 +104,9 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
     config.auction_clipboard = value["inventory_features"]["auction_clipboard"]
         .as_bool()
         .unwrap_or(true);
-    config.skysoft_pet = value["skysoft_pet"]["enabled"].as_bool().unwrap_or(false);
+    config.skysoft_pet = value["skysoft_pet"]["enabled"]
+        .as_bool()
+        .unwrap_or_else(skysoft_hud::imported_pet_enabled);
     config.skysoft_information = skysoft_server_info::Settings::load(
         &value["skysoft_information"],
         skysoft_hud::information_config(),

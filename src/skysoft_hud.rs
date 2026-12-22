@@ -8,11 +8,70 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 static CONFIG: OnceLock<Value> = OnceLock::new();
-static CHAT_HISTORY_LIMIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(100);
+static CHAT_HISTORY_LIMIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(10_000);
+static CHAT_TOOLS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(u8::MAX);
+pub(super) const CHAT_TABS: u8 = 1 << 0;
+const CHAT_TIMESTAMPS: u8 = 1 << 1;
+const CHAT_COPY: u8 = 1 << 2;
+const CHAT_COMPACT: u8 = 1 << 3;
+pub(super) const CHAT_MOTION: u8 = 1 << 4;
+const CHAT_SEARCH: u8 = 1 << 5;
+
+pub(super) fn chat_tools(flag: u8) -> bool {
+    CHAT_TOOLS.load(std::sync::atomic::Ordering::Relaxed) & flag != 0
+}
+
+pub fn chat_search_enabled() -> bool {
+    chat_tools(CHAT_SEARCH)
+}
+pub fn chat_compaction_enabled() -> bool {
+    chat_tools(CHAT_COMPACT)
+}
+
+pub(super) fn chat_tool_defaults() -> Value {
+    let chat = &config_value()["chat"];
+    let enabled = |section: &str| chat[section]["enabled"].as_bool().unwrap_or(true);
+    serde_json::json!({
+        "tabs": enabled("tabs"), "timestamps": enabled("timestamps"), "copy": enabled("copyChat"),
+        "compact": enabled("compacting"), "animation": true, "search": true, "history_limit": 10_000,
+    })
+}
+
+pub(super) fn configure_chat_tools(config: &Value) {
+    let defaults = chat_tool_defaults();
+    let mut flags = 0;
+    for (name, flag) in [
+        ("tabs", CHAT_TABS),
+        ("timestamps", CHAT_TIMESTAMPS),
+        ("copy", CHAT_COPY),
+        ("compact", CHAT_COMPACT),
+        ("animation", CHAT_MOTION),
+        ("search", CHAT_SEARCH),
+    ] {
+        if config[name]
+            .as_bool()
+            .or_else(|| defaults[name].as_bool())
+            .unwrap_or(true)
+        {
+            flags |= flag;
+        }
+    }
+    let prior = CHAT_TOOLS.swap(flags, std::sync::atomic::Ordering::Relaxed);
+    if (prior ^ flags) & CHAT_COMPACT != 0 {
+        crate::chat_compaction::clear();
+    }
+    let limit = config["history_limit"]
+        .as_f64()
+        .filter(|n| n.is_finite())
+        .unwrap_or(10_000.0)
+        .clamp(100.0, 16_384.0) as u32;
+    CHAT_HISTORY_LIMIT.store(limit, std::sync::atomic::Ordering::Relaxed);
+}
 
 pub fn current_chat_history_limit() -> u32 {
     CHAT_HISTORY_LIMIT.load(std::sync::atomic::Ordering::Relaxed)
 }
+
 static CHAT_TIMESTAMP_FORMAT: OnceLock<Option<crate::chat_timestamp::TimestampFormat>> =
     OnceLock::new();
 static HUD: Mutex<Hud> = Mutex::new(Hud::new());
@@ -30,14 +89,17 @@ pub fn stable_heart_y(slot: i32, maximum: f32, absorption: i32, height: i32) -> 
 }
 pub fn replaces_server_stats() -> bool {
     let hud = HUD.lock().unwrap();
-    hud.active && hud.ready() && enabled(&config_value()["playerHud"]["customBars"], "enabled")
+    let bars = &config_value()["playerHud"]["customBars"];
+    hud.active
+        && hud.ready()
+        && enabled(bars, "enabled")
+        && ["health", "health_text", "mana"]
+            .iter()
+            .all(|key| crate::skysoft_layout::enabled(key, true))
 }
 
 fn timestamp_format(config: &Value) -> Option<crate::chat_timestamp::TimestampFormat> {
     let timestamps = &config["chat"]["timestamps"];
-    if !timestamps["enabled"].as_bool().unwrap_or(false) {
-        return None;
-    }
     crate::chat_timestamp::TimestampFormat::parse(
         timestamps["settings"]["format"]
             .as_str()
@@ -47,6 +109,9 @@ fn timestamp_format(config: &Value) -> Option<crate::chat_timestamp::TimestampFo
 
 /// Dark-grey local-time prefix for SkySoft `chat.timestamps`, if enabled.
 pub fn chat_timestamp_prefix() -> Option<String> {
+    if !chat_tools(CHAT_TIMESTAMPS) {
+        return None;
+    }
     let format = (*CHAT_TIMESTAMP_FORMAT.get()?)?;
     crate::chat_timestamp::now_prefix(format)
 }
@@ -133,6 +198,28 @@ pub(super) fn load_information_config(host: &dyn ClientHost) -> &'static Value {
 
 pub(super) fn information_config() -> &'static Value {
     &config_value()["information"]
+}
+
+pub(super) fn layout_toggle_defaults() -> Value {
+    let player = &config_value()["playerHud"];
+    let inventory = &player["inventoryHud"];
+    let bars = &player["customBars"];
+    let bar_default = enabled(bars, "enabled");
+    serde_json::json!({
+        "player": {"enabled": enabled(config_value(), "enabled")},
+        "hotbar": {"enabled": enabled(inventory, "enabled")},
+        "armor": {"enabled": enabled(inventory, "enabled") && enabled(&inventory["settings"], "armor")},
+        "selected_item": {"enabled": enabled(&player["selectedItemName"], "enabled")},
+        "health": {"enabled": bar_default},
+        "mana": {"enabled": bar_default},
+        "experience": {"enabled": bar_default},
+        "health_text": {"enabled": enabled(&bars["settings"]["numbers"], "health")},
+        "speed": {"enabled": bar_default && enabled(&bars["settings"]["displays"], "speed")},
+    })
+}
+
+pub(super) fn imported_pet_enabled() -> bool {
+    enabled(config_value(), "petEnabled")
 }
 
 /// Default editor bounds when the corresponding live resource/pet is absent.
@@ -224,25 +311,7 @@ pub fn layout_default(key: &str, screen: [f32; 2]) -> ([f32; 2], [f32; 2], f32) 
 
 pub fn chat_copy_matches(host: &dyn ClientHost, code: i32) -> bool {
     let copy = &config(host)["chat"]["copyChat"];
-    copy["enabled"].as_bool().unwrap_or(false)
-        && copy["settings"]["key"].as_i64().unwrap_or(340) == i64::from(code)
-}
-
-fn history_limit(config: &Value) -> u32 {
-    let history = &config["chat"]["history"];
-    if !history["isLongerHistoryEnabled"].as_bool().unwrap_or(false) {
-        return 100;
-    }
-    history["settings"]["messageLimit"]
-        .as_i64()
-        .unwrap_or(100)
-        .clamp(100, 1000) as u32
-}
-
-pub fn chat_history_limit(host: &dyn ClientHost) -> u32 {
-    let limit = history_limit(config(host));
-    CHAT_HISTORY_LIMIT.store(limit, std::sync::atomic::Ordering::Relaxed);
-    limit
+    chat_tools(CHAT_COPY) && copy["settings"]["key"].as_i64().unwrap_or(340) == i64::from(code)
 }
 
 pub fn tick(
@@ -254,11 +323,11 @@ pub fn tick(
     let c = config(host);
     crate::chat_motion::configure(c);
     crate::chat_tabs::configure(c);
-    CHAT_HISTORY_LIMIT.store(history_limit(c), std::sync::atomic::Ordering::Relaxed);
     CHAT_TIMESTAMP_FORMAT.get_or_init(|| timestamp_format(c));
     let level = host.local_player().and_then(|p| p.level(host));
+    let hud_enabled = crate::skysoft_layout::enabled("player", enabled(c, "enabled"));
     let pet_lines = if skyblock
-        && (enabled(c, "enabled") || enabled(c, "petEnabled") || pet_enabled)
+        && (hud_enabled || pet_enabled)
         && c["petDisplay"]["general"]["enabled"]
             .as_bool()
             .unwrap_or(false)
@@ -279,8 +348,8 @@ pub fn tick(
         *hud = Hud::new();
         hud.level = level;
     }
-    hud.active = skyblock && level.is_some() && c["enabled"].as_bool().unwrap_or(false);
-    hud.pet_active = skyblock && level.is_some() && (enabled(c, "petEnabled") || pet_enabled);
+    hud.active = skyblock && level.is_some() && hud_enabled;
+    hud.pet_active = skyblock && level.is_some() && pet_enabled;
     if hud.active || hud.pet_active {
         hud.pet
             .update(pet_lines.as_deref().unwrap_or(&[]), Instant::now());
@@ -729,6 +798,9 @@ fn bars(draw: &mut dyn DrawContext, c: &Value, inventory: bool, hud: &Hud, snaps
         ("mana", hud.mana, (row_width - 4) / 2, "\u{e003}"),
         ("experience", None, row_width - 4 - vitality_width, ""),
     ] {
+        if !crate::skysoft_layout::enabled(name, enabled(c, "enabled")) {
+            continue;
+        }
         let vanilla = c["settings"]["displays"][name] == "VANILLA";
         let position_key = if vanilla {
             format!(
@@ -829,7 +901,12 @@ fn bars(draw: &mut dyn DrawContext, c: &Value, inventory: bool, hud: &Hud, snaps
             }
             pop(draw);
         }
-        if enabled(&c["settings"]["numbers"], name) {
+        let show_number = enabled(&c["settings"]["numbers"], name);
+        if if name == "health" {
+            crate::skysoft_layout::enabled("health_text", show_number)
+        } else {
+            show_number
+        } {
             let text = if name == "experience" {
                 snapshot.level.to_string()
             } else {
@@ -864,7 +941,10 @@ fn bars(draw: &mut dyn DrawContext, c: &Value, inventory: bool, hud: &Hud, snaps
             pop(draw);
         }
     }
-    if enabled(&c["settings"]["displays"], "speed") {
+    if crate::skysoft_layout::enabled(
+        "speed",
+        enabled(c, "enabled") && enabled(&c["settings"]["displays"], "speed"),
+    ) {
         let (at, scale) = place(&c["speedPosition"], draw.size(), [44.0, 11.0]);
         let (at, scale) = crate::skysoft_layout::place(
             "speed",
@@ -932,19 +1012,23 @@ pub fn render(
     let draw: &mut dyn DrawContext = &mut transformed;
     let snapshot = &hud.snapshot.as_ref().unwrap().1;
     let inventory = &c["playerHud"]["inventoryHud"];
-    if enabled(inventory, "enabled")
-        && (host.screen_menu().is_none() || enabled(&inventory["settings"], "showInScreens"))
-    {
-        grid(
-            draw,
-            inventory,
-            &inventory["position"],
-            &snapshot.hotbar,
-            9,
-            Some(snapshot.selected),
-            "hotbar",
-        );
-        if enabled(&inventory["settings"], "armor") {
+    let hotbar = crate::skysoft_layout::enabled("hotbar", enabled(inventory, "enabled"));
+    if host.screen_menu().is_none() || enabled(&inventory["settings"], "showInScreens") {
+        if hotbar {
+            grid(
+                draw,
+                inventory,
+                &inventory["position"],
+                &snapshot.hotbar,
+                9,
+                Some(snapshot.selected),
+                "hotbar",
+            );
+        }
+        if crate::skysoft_layout::enabled(
+            "armor",
+            enabled(inventory, "enabled") && enabled(&inventory["settings"], "armor"),
+        ) {
             grid(
                 draw,
                 inventory,
@@ -957,11 +1041,9 @@ pub fn render(
         }
     }
     let b = &c["playerHud"]["customBars"];
-    if enabled(b, "enabled") {
-        bars(draw, b, enabled(inventory, "enabled"), &hud, snapshot);
-    }
+    bars(draw, b, hotbar, &hud, snapshot);
     let selected = &c["playerHud"]["selectedItemName"];
-    if enabled(selected, "enabled")
+    if crate::skysoft_layout::enabled("selected_item", enabled(selected, "enabled"))
         && let Some(Some(stack)) = snapshot.hotbar.get(snapshot.selected)
     {
         let alpha = if enabled(&selected["settings"], "alwaysVisible") {
@@ -1008,17 +1090,30 @@ pub fn layer_pre(host: &dyn ClientHost, layer: &str, draw: &mut dyn DrawContext)
         return false;
     }
     match layer {
-        "minecraft:hotbar" => enabled(&c["playerHud"]["inventoryHud"], "enabled"),
+        "minecraft:hotbar" => crate::skysoft_layout::enabled(
+            "hotbar",
+            enabled(&c["playerHud"]["inventoryHud"], "enabled"),
+        ),
         "minecraft:effects" => false,
-        "minecraft:selected_item_name" => enabled(&c["playerHud"]["selectedItemName"], "enabled"),
-        "minecraft:contextual_info_bar" | "minecraft:vehicle_health" => {
-            enabled(&c["playerHud"]["customBars"], "enabled")
-        }
+        "minecraft:selected_item_name" => crate::skysoft_layout::enabled(
+            "selected_item",
+            enabled(&c["playerHud"]["selectedItemName"], "enabled"),
+        ),
+        "minecraft:contextual_info_bar" => crate::skysoft_layout::enabled(
+            "experience",
+            enabled(&c["playerHud"]["customBars"], "enabled"),
+        ),
+        "minecraft:vehicle_health" => crate::skysoft_layout::enabled(
+            "health",
+            enabled(&c["playerHud"]["customBars"], "enabled"),
+        ),
         "minecraft:player_health"
-            if enabled(&c["playerHud"]["customBars"], "enabled")
-                && hud
-                    .hearts_at
-                    .is_some_and(|at| at.elapsed() < Duration::from_millis(100)) =>
+            if crate::skysoft_layout::enabled(
+                "health",
+                enabled(&c["playerHud"]["customBars"], "enabled"),
+            ) && hud
+                .hearts_at
+                .is_some_and(|at| at.elapsed() < Duration::from_millis(100)) =>
         {
             let mut transformed = crate::skysoft_hud_draw::HudDraw::new(draw);
             let draw: &mut dyn DrawContext = &mut transformed;
@@ -1071,18 +1166,6 @@ mod tests {
         assert_eq!(super::stable_heart_y(10, 20.0, 4, 334), 285);
         assert_eq!(super::stable_heart_y(9, 20.0, 4, 334), 295);
         assert_eq!(super::stable_heart_y(40, 100.0, 0, 334), 267);
-    }
-    #[test]
-    fn chat_history_uses_the_enabled_limit_and_repairs_out_of_range_values() {
-        let mut c = serde_json::json!({"chat":{"history":{
-            "isLongerHistoryEnabled":false,"settings":{"messageLimit":300}}}});
-        assert_eq!(super::history_limit(&c), 100);
-        c["chat"]["history"]["isLongerHistoryEnabled"] = serde_json::json!(true);
-        assert_eq!(super::history_limit(&c), 300);
-        c["chat"]["history"]["settings"]["messageLimit"] = serde_json::json!(8000);
-        assert_eq!(super::history_limit(&c), 1000);
-        c["chat"]["history"]["settings"]["messageLimit"] = serde_json::json!(-1);
-        assert_eq!(super::history_limit(&c), 100);
     }
     use super::*;
     #[derive(Default)]

@@ -16,6 +16,8 @@ records the current validation and native build.
 | HUD | `src/hud_parsing.rs` parses tab and chat for zone, keys and HUD. `src/dungeon_score.rs` caches parsed tab/sidebar inputs while continuing to evaluate live score and clock; `src/dungeon_splits.rs` tracks phase timings. `src/mask_hud.rs` and `src/skysoft_*.rs` handle additional overlays. |
 | Leap | `src/leap.rs` interprets roster and menu targets, `src/leap_slots.rs` assigns roles, and `src/leap_ui.rs` presents the control surface. Manual actions revalidate the current menu. |
 | Item List | `src/item_browser.rs` caches static catalogue, search and tooltip data; `src/economy.rs` owns market data and prices, `src/chest_profit.rs` the separate chest overlay. The Item List has its own toggle under the Economy master switch. |
+| Profile viewer and storage | `src/profile_viewer.rs` resolves public profiles off the render thread; `src/profile_viewer/` contains the specialized NEU panels. `src/storage_viewer.rs` separates live server slots from last-seen previews. Both reuse the enchantment renderer in `src/item_tooltips.rs`. |
+| Chat and party | `src/chat_tabs.rs` routes visible channels; `src/mixins/chat_search.rs` exposes Horizon's native search. `src/party_helper.rs` validates the server roster and rechecks permissions before dispatching manual HUD commands. |
 | Settings | `src/settings_schema.rs` defines the options and search index; `src/settings_ui.rs` owns F8 state and hit targets; `src/settings_paint.rs` emits drawing commands. |
 
 Tick caches are scoped to their input or world. Renderers keep using fresh

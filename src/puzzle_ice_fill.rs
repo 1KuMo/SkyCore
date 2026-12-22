@@ -103,14 +103,25 @@ pub(super) fn ice_fill_path_between(
     if target > 513 {
         return None;
     }
+    let adjacent: Vec<_> = (0..passable.len())
+        .map(|at| {
+            let (x, y) = (at % width, at / width);
+            [
+                x.checked_sub(1).map(|x| y * width + x),
+                (x + 1 < width).then(|| at + 1),
+                y.checked_sub(1).map(|y| y * width + x),
+                (y + 1 < height).then(|| at + width),
+            ]
+            .map(|next| next.filter(|&next| passable[next]))
+        })
+        .collect();
     let mut used = vec![false; passable.len()];
     let mut path = Vec::with_capacity(target);
     let mut nodes = 0usize;
     fn visit(
         at: usize,
         width: usize,
-        height: usize,
-        passable: &[bool],
+        adjacent: &[[Option<usize>; 4]],
         used: &mut [bool],
         path: &mut Vec<(usize, usize)>,
         target: usize,
@@ -123,29 +134,25 @@ pub(super) fn ice_fill_path_between(
         }
         used[at] = true;
         path.push((at % width, at / width));
-        if path.len() == target {
-            return at == end;
+        if path.len() == target && at == end {
+            return true;
         }
-        let x = at % width;
-        let y = at / width;
-        let candidates = [
-            (x.checked_sub(1), Some(y)),
-            (x.checked_add(1).filter(|&value| value < width), Some(y)),
-            (Some(x), y.checked_sub(1)),
-            (Some(x), y.checked_add(1).filter(|&value| value < height)),
-        ];
-        for (nx, ny) in candidates {
-            let (Some(nx), Some(ny)) = (nx, ny) else {
-                continue;
-            };
-            let next = ny * width + nx;
-            if (next != end || path.len() + 1 == target)
-                && passable[next]
-                && !used[next]
-                && visit(
-                    next, width, height, passable, used, path, target, end, nodes,
-                )
-            {
+        let mut candidates = adjacent[at].map(|next| {
+            next.filter(|&next| !used[next] && (next != end || path.len() + 1 == target))
+        });
+        // Consume low-degree squares first; leaving one behind is the most
+        // common reason a dense stage exhausts the bounded search.
+        candidates.sort_unstable_by_key(|next| {
+            next.map_or(5, |next| {
+                adjacent[next]
+                    .iter()
+                    .flatten()
+                    .filter(|&&neighbor| !used[neighbor])
+                    .count()
+            })
+        });
+        for next in candidates.into_iter().flatten() {
+            if visit(next, width, adjacent, used, path, target, end, nodes) {
                 return true;
             }
         }
@@ -159,7 +166,7 @@ pub(super) fn ice_fill_path_between(
         return None;
     }
     visit(
-        start, width, height, passable, &mut used, &mut path, target, end, &mut nodes,
+        start, width, &adjacent, &mut used, &mut path, target, end, &mut nodes,
     )
     .then_some(path)
 }
@@ -280,46 +287,85 @@ pub(super) fn scan_ice_fill_state(
     scope: (i32, i32),
     previous: &IceSolverState,
 ) -> IceSolverState {
+    let level = host.level("minecraft:overworld");
+    scan_ice_fill_blocks(projection, scope, previous, |position| {
+        level?
+            .block(host, position)
+            .and_then(mod_api::__private::block_key_id)
+    })
+}
+
+fn scan_ice_fill_blocks(
+    projection: &RoomProjection,
+    scope: (i32, i32),
+    previous: &IceSolverState,
+    block: impl Fn([i32; 3]) -> Option<&'static str>,
+) -> IceSolverState {
     let mut state = IceSolverState {
         scope: Some(scope),
         status: SolverStatus::InsufficientEvidence,
         ..IceSolverState::default()
     };
-    let Some(level) = host.level("minecraft:overworld") else {
-        return state;
-    };
     // Skyblocker IceFill.BOARD_ORIGINS: each board is a fixed square of
     // air cells above solid support. A room-wide scan includes unrelated ice
     // and cannot derive the three board boundaries from connectivity.
     const BOARDS: [([i32; 3], usize); 3] = [([16, 70, 9], 3), ([17, 71, 16], 5), ([18, 72, 25], 7)];
+    let mut verified = projection.clone();
+    if !verified.terracotta_found {
+        let mut rotations = (0..4).filter(|&rotation| {
+            let mut candidate = projection.clone();
+            candidate.terracotta_found = true;
+            candidate.rotation = rotation;
+            set_physical_corner(&mut candidate);
+            BOARDS
+                .iter()
+                .filter(|&&([x, y, z], size)| {
+                    [z, z - size as i32 + 1].into_iter().all(|z| {
+                        let floor = project_room_block(&candidate, [x - size as i32 / 2, y - 1, z]);
+                        matches!(block(floor), Some("minecraft:ice" | "minecraft:packed_ice"))
+                    })
+                })
+                .count()
+                >= 2
+        });
+        let Some(rotation) = rotations.next().filter(|_| rotations.next().is_none()) else {
+            state.diagnostic = "unverified_rotation".into();
+            return state;
+        };
+        verified.terracotta_found = true;
+        verified.rotation = rotation;
+        set_physical_corner(&mut verified);
+    }
+    let projection = &verified;
     let mut boards = Vec::new();
     let mut fingerprint = Vec::new();
-    for (origin, size) in BOARDS {
+    'board: for (origin, size) in BOARDS {
+        fingerprint.push((origin, false));
         let mut passable = Vec::with_capacity(size * size);
         for row in 0..size {
             for col in 0..size {
                 let local = [origin[0] - col as i32, origin[1], origin[2] - row as i32];
                 let world = project_room_block(projection, local);
-                let Some(floor) = level
-                    .block(host, [world[0], world[1] - 1, world[2]])
-                    .and_then(mod_api::__private::block_key_id)
-                else {
-                    state.diagnostic = format!("unreadable_support={world:?}");
-                    return state;
+                let Some(floor) = block([world[0], world[1] - 1, world[2]]) else {
+                    state
+                        .diagnostic
+                        .push_str(&format!(" unreadable_support={world:?}"));
+                    continue 'board;
                 };
-                let Some(block) = level
-                    .block(host, world)
-                    .and_then(mod_api::__private::block_key_id)
-                else {
-                    state.diagnostic = format!("unreadable_cell={world:?}");
-                    return state;
+                let Some(block) = block(world) else {
+                    state
+                        .diagnostic
+                        .push_str(&format!(" unreadable_cell={world:?}"));
+                    continue 'board;
                 };
                 if matches!(
                     floor,
                     "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
                 ) {
-                    state.diagnostic = format!("missing_support={world:?}");
-                    return state;
+                    state
+                        .diagnostic
+                        .push_str(&format!(" missing_support={world:?}"));
+                    continue 'board;
                 }
                 let open = matches!(
                     block,
@@ -330,6 +376,7 @@ pub(super) fn scan_ice_fill_state(
                 fingerprint.push((world, open));
             }
         }
+        fingerprint.push((origin, true));
         boards.push((origin, size, passable));
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -339,35 +386,63 @@ pub(super) fn scan_ice_fill_state(
         return previous.clone();
     }
     state.grid_key = Some(grid_key);
-    let mut paths = Vec::new();
-    for (stage, (origin, size, passable)) in boards.into_iter().enumerate() {
+    for (origin, size, passable) in boards {
         // Skyblocker: start=(last row, middle column), end=(first row,
         // middle column). The coordinates here are (column, row).
         let start = (size / 2, size - 1);
         let end = (size / 2, 0);
         let result = ice_fill_path_between(size, size, &passable, start, end);
         state.diagnostic.push_str(&format!(
-            " stage={} origin={origin:?} open={} path={}",
-            stage + 1,
+            " size={size} origin={origin:?} open={} path={}",
             passable.iter().filter(|&&open| open).count(),
             result.as_ref().map_or(0, Vec::len)
         ));
         let Some(path) = result else {
             state.diagnostic.push_str(" failure=path_search");
-            return state;
+            continue;
         };
-        paths.push(
-            path.into_iter()
-                .map(|(col, row)| {
-                    project_room_block(
-                        projection,
-                        [origin[0] - col as i32, origin[1], origin[2] - row as i32],
-                    )
-                })
-                .collect::<Vec<_>>(),
-        );
+        state.path.extend(path.into_iter().map(|(col, row)| {
+            project_room_block(
+                projection,
+                [origin[0] - col as i32, origin[1], origin[2] - row as i32],
+            )
+        }));
     }
-    state.path = paths.into_iter().flatten().collect();
-    state.status = SolverStatus::Suggested;
+    if !state.path.is_empty() {
+        state.status = SolverStatus::Suggested;
+    }
     state
+}
+
+#[cfg(test)]
+#[test]
+fn incomplete_stage_does_not_remove_other_ice_fill_routes() {
+    let projection = RoomProjection {
+        room: "Ice Fill".into(),
+        origin_x: 0,
+        origin_z: 0,
+        pivot_x: 0,
+        pivot_z: 0,
+        rotation: 0,
+        width: 32,
+        height: 32,
+        terracotta: [0; 3],
+        terracotta_found: true,
+        pivot_from_chests: false,
+        tiles: Default::default(),
+    };
+    let state = scan_ice_fill_blocks(
+        &projection,
+        (0, 0),
+        &IceSolverState::default(),
+        |[x, y, z]| match (y, z) {
+            (70, 7..=9) | (72, 19..=25) if x == 15 => Some("minecraft:air"),
+            (71, 12..=16) => None,
+            _ => Some("minecraft:stone"),
+        },
+    );
+    assert_eq!(state.status, SolverStatus::Suggested);
+    assert_eq!(state.path.iter().filter(|pos| pos[1] == 70).count(), 3);
+    assert_eq!(state.path.iter().filter(|pos| pos[1] == 72).count(), 7);
+    assert!(!state.path.iter().any(|pos| pos[1] == 71));
 }

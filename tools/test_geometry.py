@@ -5,6 +5,7 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+from bootstrap_sdk import link_directory
 
 
 REVISION = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"
@@ -36,21 +37,7 @@ def provision_sdk(crate):
     link = REPO / ".horizon" / "sdk" / "api"
     link.parent.mkdir(parents=True, exist_ok=True)
     if not os.path.lexists(link):
-        if os.name == "nt":
-            # Environment values are data, not interpolated into shell source.
-            env = dict(os.environ, SKYCORE_SDK_LINK=str(link), SKYCORE_SDK_ROOT=str(root))
-            subprocess.run(
-                [
-                    "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-                    "$ErrorActionPreference = 'Stop'; "
-                    "New-Item -ItemType Junction -Path $env:SKYCORE_SDK_LINK "
-                    "-Target $env:SKYCORE_SDK_ROOT | Out-Null",
-                ],
-                env=env,
-                check=True,
-            )
-        else:
-            link.symlink_to(root, target_is_directory=True)
+        link_directory(link, root)
     if not link.exists() or not link.samefile(root):
         raise ValueError(f"Existing SDK workspace differs: {link} (expected {root})")
 

@@ -30,9 +30,10 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Visual filtering | Configurable particles, lightning bolts and sky flashes, fire overlay, falling-block models and Detexturify item models |
 | F8 interface | Movable Stella-style category panels, live settings, HUD dragging, resizing and snapping |
 | Party Finder | Highlights listings missing the class selected at Catacombs Gate; missing classes in tooltips |
+| Party roster | Top-right member list; open chat for **List**, **Leave**, **Disband**, **Promote** and **Kick** |
 | Profile Viewer | `/pv [username]` opens the NEU-themed viewer with clickable profiles and tabs, without a personal API key |
 | SkySoft HUD | Hotbar, armor, resource bars, movable HP text, server metrics and local clock, steady hearts and experimental pet rendering |
-| Chat | Duplicate compaction, timestamps, copy, longer history, animations and All / DM / Party tabs |
+| Chat | Ctrl+F search, 10,000-message session history by default, duplicate compaction, timestamps, copy, animations and channel tabs |
 | Experimental, pending live validation | Absorption HUD mirror, live Skyblocker score, Leap overlay, uncapped menus, Slime pivot fix, completed-arrow guard, Odin mask HUD, inventory-button editor, Party Finder stats, selected Noamm party/requeue actions |
 
 These are ports/adaptations of selected behaviors, **not complete replacements for every feature of the original mods**. Terminal hints work on the real server slots; an optional Odin-style GUI and scale override are visual only, and a click is sent only for an explicit manual gesture. Sources and credits: [THIRD_PARTY.md](THIRD_PARTY.md).
@@ -126,6 +127,7 @@ Common default controls:
 | --- | --- |
 | Waypoints | `U` toggles visibility |
 | Settings | `F8` opens categories; drag category headers to move and save panels; `Shift` + mouse wheel scrolls unplaced categories horizontally |
+| Chat | `Ctrl+F` in open chat filters retained messages; `Ctrl+F` or `Enter` restores the draft |
 | Zoom | Hold Left Ctrl; factor and enable switch in F8 → HUD & Layout → Zoom |
 | HUD placement | Open an element's **Move / Resize**, drag to move, wheel to resize, `S` to toggle snapping |
 | Item List | `Tab` focuses search; right-click clears it |
@@ -144,6 +146,12 @@ viewer uses SkyProgression for public profile data and does not require a key.
 Choose profiles in the lower-left dropdown or with the arrow keys. Click the
 item icons to change tabs, or use the lower-right search box to look up another
 player. A SkyCrypt link is also posted in local chat.
+
+The **F8 → Chat & Profiles** panel controls `/pv`, chat search, session history
+(100–16,384 messages), and the chat enhancements. `/pv` shows public Magical
+Power, Catacombs completions by floor, and the same upright enchantment colors
+as your own SkyBlock tooltips. The roster is under **F8 → Party & Masks →
+Party Roster HUD**. Disband and Kick require a second click on the same action.
 
 Toggle or move the FPS, ping, TPS and local clock blocks under **F8 →
 HUD & Layout → SkySoft Server Info / SkySoft Local Clock**.

@@ -388,6 +388,15 @@ bindings = [
     { name = "message", ty = "&mut Message", value = "&mut message" },
 ]
 
+# Expose the pinned client's own Ctrl+F search through SkyCore's F8 settings.
+[[native.mixin]]
+id = "configurable_chat_search"
+target = "horizon_client::game::pvp::Game<'_>::pvp_chat"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/chat_search.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
+
 # Read the same received map storage as the held-map renderer. API map_data
 # incorrectly requires a logical server in the official pinned prebuild.
 [[native.mixin]]

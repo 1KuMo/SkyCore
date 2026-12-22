@@ -45,7 +45,10 @@ pub fn configure(config: &serde_json::Value) {
 }
 
 pub fn settings() -> Option<Settings> {
-    SETTINGS.get().copied()
+    SETTINGS
+        .get()
+        .copied()
+        .filter(|_| crate::skysoft_hud::chat_tools(crate::skysoft_hud::CHAT_MOTION))
 }
 
 pub fn arrived() {

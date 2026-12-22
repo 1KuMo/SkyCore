@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import tomllib
+from bootstrap_sdk import link_directory
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -20,7 +21,7 @@ def main():
     args = parser.parse_args()
     if not args.trust_native_code:
         parser.error("Review the code first, then explicitly pass --trust-native-code")
-    manifest = tomllib.loads((ROOT / "horizon-mod.toml").read_text())
+    manifest = tomllib.loads((ROOT / "horizon-mod.toml").read_text(encoding="utf-8"))
     print("Pinned Horizon:", manifest["native"]["horizon"], flush=True)
     print("Building and selecting a native version for instance:", args.instance, flush=True)
     # Horizon's flat native package deliberately accepts only Cargo/source,
@@ -35,7 +36,7 @@ def main():
             shutil.copytree(ROOT / name, package / name)
         sdk = ROOT / ".horizon"
         if sdk.is_dir():
-            (package / ".horizon").symlink_to(sdk, target_is_directory=True)
+            link_directory(package / ".horizon", sdk)
         subprocess.run([args.launcher, "native-build", str(package),
                         "--instance", args.instance, "--trust-native-code"], check=True)
     print("Build complete. Start the native version printed by the launcher, not the base Nightly.")

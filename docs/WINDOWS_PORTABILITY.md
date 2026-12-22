@@ -37,6 +37,15 @@ implementation status and runnable commands take precedence over that audit.
 - Geometry tests use one Python runner, with Bash and PowerShell entry points,
   platform-specific SDK links, and `cargo test --locked`. The runner refuses
   to replace an existing link or change `Cargo.lock`.
+- SDK bootstrap and native staging share the same directory-link helper:
+  Windows uses junctions without requiring Developer Mode; Linux uses symlinks.
+  The public-tree check detects Windows-reserved names and case collisions and
+  reads text with explicit UTF-8. GitHub CI runs the pinned source tests on
+  Windows and Linux; it does not validate the Windows native client.
+- `cargo check --locked --target x86_64-pc-windows-msvc --tests` passed
+  from Linux with Rust 1.99.1 and the official MSVC target standard library.
+  This checks the Windows Rust source and dependency selection, without
+  linking or running a Windows binary.
 - The resource-pack smoke test and the SkySoft HUD import test use the
   platform temp directory. The survival harness skips non-Linux platforms
   before creating a fixture.

@@ -10,6 +10,7 @@ struct Pending {
     at: [f32; 2],
     rect: Option<[f32; 4]>,
     key: u64,
+    preview: Option<crate::storage_viewer::Preview>,
 }
 
 #[derive(Default)]
@@ -31,7 +32,13 @@ impl Tooltips {
         *self = Self::default();
     }
 
-    pub fn capture(&mut self, host: &dyn ClientHost, lines: Vec<Text>, at: [f32; 2]) {
+    pub fn capture(
+        &mut self,
+        host: &dyn ClientHost,
+        lines: Vec<Text>,
+        at: [f32; 2],
+        preview: Option<crate::storage_viewer::Preview>,
+    ) {
         let rect = host.screen_menu().and_then(|menu| {
             menu.slot_boxes(host)?
                 .into_iter()
@@ -69,6 +76,7 @@ impl Tooltips {
             at,
             rect,
             key: hash.finish(),
+            preview,
         });
     }
 
@@ -93,12 +101,17 @@ impl Tooltips {
             .replace(now)
             .map_or(0.0, |t| now.duration_since(t).as_secs_f32());
         let screen = draw.size();
-        let width = self.width;
-        let height = if pending.lines.len() == 1 {
+        let [preview_w, preview_h] = pending
+            .preview
+            .as_ref()
+            .map_or([0.0; 2], |preview| preview.size());
+        let width = self.width.max(preview_w);
+        let text_height = if pending.lines.len() == 1 {
             8.0
         } else {
             pending.lines.len() as f32 * 10.0
         };
+        let height = text_height + preview_h;
         // Pinned Horizon ui::tooltip placement, before the GUI pose is applied.
         let mut origin = [pending.at[0] + 12.0, pending.at[1] - 12.0];
         if origin[0] + width > screen[0] {
@@ -144,6 +157,9 @@ impl Tooltips {
             }));
         let _ = draw.gui_paint(&self.rows);
         self.rows.clear();
+        if let Some(preview) = pending.preview {
+            preview.render(draw, [x, y.max(rect[1] + 12.0 + text_height)]);
+        }
         if clipped {
             let _ = draw.pop_clip();
         }
@@ -156,7 +172,6 @@ pub fn color_enchants(
     stack: &mod_api::ItemStack,
     lines: &mut [Text],
 ) {
-    use crate::enchant_palette::{self as palette, Tier};
     use mod_api::Tag;
     let Some(data) = crate::economy::custom_tag(stack) else {
         return;
@@ -168,6 +183,22 @@ pub fn color_enchants(
         Some(Tag::String(id)) => id.to_string_lossy(),
         _ => String::new(),
     };
+    color_enchant_lines(draw, &id, lines, |name| match enchantments.get(name) {
+        Some(Tag::Byte(n)) => Some(i64::from(*n)),
+        Some(Tag::Short(n)) => Some(i64::from(*n)),
+        Some(Tag::Int(n)) => Some(i64::from(*n)),
+        Some(Tag::Long(n)) => Some(*n),
+        _ => None,
+    });
+}
+
+pub(super) fn color_enchant_lines(
+    draw: &dyn DrawContext,
+    id: &str,
+    lines: &mut [Text],
+    enchantment_level: impl Fn(&str) -> Option<i64>,
+) {
+    use crate::enchant_palette::{self as palette, Tier};
     let mining = lines.iter().any(|line| {
         let plain = crate::clean_zone_text(&line.plain());
         ["PICKAXE", "DRILL", "GAUNTLET"]
@@ -182,27 +213,22 @@ pub fn color_enchants(
         let Some(segments) = palette::parse(&plain) else {
             continue;
         };
-        if !segments.iter().all(|s| {
-            let level = match enchantments.get(s.enchant.id) {
-                Some(Tag::Byte(n)) => i64::from(*n),
-                Some(Tag::Short(n)) => i64::from(*n),
-                Some(Tag::Int(n)) => i64::from(*n),
-                Some(Tag::Long(n)) => *n,
-                _ => -1,
-            };
-            level == i64::from(s.level)
-        }) {
+        if !segments
+            .iter()
+            .all(|s| enchantment_level(s.enchant.id) == Some(i64::from(s.level)))
+        {
             continue;
         }
         let mut result = Text::literal("");
         result.style = line.style.clone();
+        result.style.italic = Some(false);
         let mut x = 0.0;
         for (index, segment) in segments.iter().enumerate() {
             if index != 0 {
                 result.children.push(Text::literal(","));
                 x += draw.text_width(",");
             }
-            let tier = palette::tier(segment.enchant, segment.level, &id, mining);
+            let tier = palette::tier(segment.enchant, segment.level, id, mining);
             if tier == Tier::Perfect {
                 for ch in segment.text.chars() {
                     let mut buffer = [0; 4];
@@ -211,6 +237,7 @@ pub fn color_enchants(
                     let rgb = palette::chroma((x + row as f32 * 10.0) / size - time * 0.3);
                     text.style.color = Some(format!("#{rgb:06x}"));
                     text.style.bold = Some(false);
+                    text.style.italic = Some(false);
                     x += draw.text_width(glyph);
                     result.children.push(text);
                 }
@@ -226,6 +253,7 @@ pub fn color_enchants(
                     .into(),
                 );
                 text.style.bold = Some(tier == Tier::Ultimate);
+                text.style.italic = Some(false);
                 x += draw.text_width(segment.text);
                 result.children.push(text);
             }

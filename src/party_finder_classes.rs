@@ -7,8 +7,9 @@ use serde_json::Value;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
-static MEMBER: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^ .+: ([^()]+?) \(.*?\d+.*?\)$").unwrap());
+static MEMBER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^ (?P<player>.*): (?P<class>.*?) \(.*?(?P<level>[0-9]+).*?\)$").unwrap()
+});
 static PRICE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(?:[0-9]{2,3}K|[0-9]{1,3}M|[0-9]+\.[0-9]M|[0-9] ?MIL)").unwrap()
 });
@@ -19,6 +20,7 @@ static CARRY: LazyLock<Regex> = LazyLock::new(|| {
 #[derive(Clone, Debug)]
 pub(super) struct Settings {
     pub enabled: bool,
+    colored_class_level: bool,
     mark_missing: bool,
     show_missing: bool,
 }
@@ -33,6 +35,7 @@ impl Settings {
     pub(super) fn load(value: &Value) -> Self {
         Self {
             enabled: value["enabled"].as_bool().unwrap_or(true),
+            colored_class_level: value["colored_class_level"].as_bool().unwrap_or(true),
             mark_missing: value["mark_missing"].as_bool().unwrap_or(true),
             show_missing: value["show_missing"].as_bool().unwrap_or(true),
         }
@@ -43,7 +46,7 @@ fn roster(lore: &[String]) -> Option<Vec<Role>> {
     let mut roles = Vec::new();
     for line in lore {
         if let Some(fields) = MEMBER.captures(line) {
-            roles.push(Role::parse(&fields[1])?);
+            roles.push(Role::parse(&fields["class"])?);
         }
     }
     (!roles.is_empty()).then_some(roles)
@@ -207,6 +210,73 @@ impl Finder {
     }
 }
 
+pub(super) fn color_levels(
+    host: &dyn ClientHost,
+    stack: &ItemStack,
+    lines: &mut [(Text, u32)],
+    settings: &Settings,
+) {
+    if !settings.enabled
+        || !settings.colored_class_level
+        || !host
+            .screen_title()
+            .is_some_and(|title| clean_zone_text(&title) == "Party Finder")
+    {
+        return;
+    }
+    let Some(menu) = host.screen_menu() else {
+        return;
+    };
+    let Some(slot) = menu.hovered_slot(host) else {
+        return;
+    };
+    if menu
+        .slot_kinds(host)
+        .and_then(|kinds| kinds.get(slot).copied())
+        != Some(MenuSlotKind::Storage)
+        || menu.slot(host, slot).flatten().as_ref() != Some(stack)
+    {
+        return;
+    }
+    // The first line is the item name. Match the lore itself rather than
+    // assuming fixed positions relative to other tooltip components.
+    for (line, rgba) in lines.iter_mut().skip(1) {
+        if let Some(member) = member_line(&clean_zone_text(&line.plain())) {
+            *line = member;
+            *rgba = u32::MAX;
+        }
+    }
+}
+
+fn member_line(line: &str) -> Option<Text> {
+    let fields = MEMBER.captures(line)?;
+    let level = fields["level"].parse::<u32>().ok()?;
+    let color = match level {
+        0..=4 => "gray",
+        5..=9 => "white",
+        10..=14 => "yellow",
+        15..=19 => "green",
+        20..=24 => "dark_green",
+        25..=29 => "aqua",
+        30..=34 => "blue",
+        35..=39 => "dark_purple",
+        40..=44 => "gold",
+        _ => "red",
+    };
+    let mut level_text = colored(&level.to_string(), color);
+    if level >= 50 {
+        level_text.style.bold = Some(true);
+    }
+    let mut text = Text::literal("");
+    text.children = vec![
+        colored(&format!(" {}", &fields["player"]), "aqua"),
+        colored(": ", "white"),
+        colored(&format!("{} ", &fields["class"]), "yellow"),
+        level_text,
+    ];
+    Some(text)
+}
+
 fn colored(text: &str, color: &str) -> Text {
     let mut text = Text::literal(text);
     text.style.color = Some(color.into());
@@ -216,6 +286,30 @@ fn colored(text: &str, color: &str) -> Text {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finder_lore_matches_skyhanni_level_boundaries_and_format() {
+        for (level, color, bold) in [
+            (4, "gray", None),
+            (5, "white", None),
+            (10, "yellow", None),
+            (15, "green", None),
+            (20, "dark_green", None),
+            (25, "aqua", None),
+            (30, "blue", None),
+            (35, "dark_purple", None),
+            (40, "gold", None),
+            (45, "red", None),
+            (49, "red", None),
+            (50, "red", Some(true)),
+        ] {
+            let line = member_line(&format!(" Test: Berserk ({level})")).unwrap();
+            assert_eq!(line.plain(), format!(" Test: Berserk {level}"));
+            assert_eq!(line.children[3].style.color.as_deref(), Some(color));
+            assert_eq!(line.children[3].style.bold, bold);
+        }
+        assert!(member_line("Requires a Class at Level 25!").is_none());
+    }
 
     #[test]
     fn selected_class_controls_the_mark_and_priority_matches_skyhanni() {

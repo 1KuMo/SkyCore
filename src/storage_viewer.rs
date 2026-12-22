@@ -6,16 +6,14 @@ use crate::storage_pages::Page;
 use mod_api::{ClientHost, DrawContext, ItemStack, LevelRef, MenuSlotKind, Tag};
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeMap,
-    hash::{Hash, Hasher},
+    collections::{BTreeMap, BTreeSet},
     time::{Duration, Instant},
 };
 
 /// Skysoft StoragePreviews grid, appended to the ordinary item tooltip.
 #[derive(Clone)]
 pub struct Preview {
-    pub items: Vec<Option<ItemStack>>,
-    pub last_seen: bool,
+    items: Vec<Option<ItemStack>>,
 }
 
 impl Preview {
@@ -141,28 +139,139 @@ pub struct Viewer {
     level: Option<LevelRef>,
     namespace: Option<String>,
     pages: BTreeMap<Page, Vec<Option<ItemStack>>>,
+    cached_lengths: BTreeMap<Page, usize>,
+    locked_pages: BTreeSet<Page>,
+    tooltip: Option<(ItemStack, bool, Vec<mod_api::Text>)>,
     document: Value,
-    loaded: bool,
+    document_loaded: bool,
     dirty: bool,
-    next: Option<Instant>,
-    embedded: Option<(u64, Option<Preview>)>,
+    save_at: Option<Instant>,
+    identity_at: Option<Instant>,
+    capture_at: Option<Instant>,
+    live: Option<LiveMenu>,
+    embedded: Option<(ItemStack, u64, Option<Preview>)>,
     pending: Option<PendingAction>,
+    gesture: Option<StorageGesture>,
     navigating_to: Option<(Page, Instant)>,
     overlay_scroll: f32,
     settings: Settings,
-    live_page: Option<Page>,
-    live_slots: usize,
-    encoded_page: Option<Page>,
     screen_size: Option<[f32; 2]>,
+    displayed_page: Option<Page>,
+}
+
+struct LiveMenu {
+    menu: mod_api::MenuRef,
+    page: Option<Page>,
+    navigation: Vec<usize>,
+    storage: Vec<usize>,
+    player: Vec<(usize, u32)>,
+    items: Vec<Option<ItemStack>>,
+    inventory: Vec<Option<ItemStack>>,
+    refresh_at: Option<Instant>,
+    ready: bool,
+}
+
+impl LiveMenu {
+    fn new(host: &dyn ClientHost, menu: mod_api::MenuRef) -> Option<Self> {
+        let page = host
+            .screen_title()
+            .and_then(|title| Page::from_title(crate::clean_zone_text(&title).trim()));
+        let kinds = menu.slot_kinds(host)?;
+        let player = kinds
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, kind)| {
+                if let MenuSlotKind::Player(index @ 0..=35) = *kind {
+                    Some((slot, index))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let mut storage: Vec<_> = kinds
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, kind)| (*kind == MenuSlotKind::Storage).then_some(slot))
+            .collect();
+        let navigation =
+            if page.is_some() && (18..=54).contains(&storage.len()) && storage.len() % 9 == 0 {
+                storage.drain(..9).collect()
+            } else {
+                storage.clear();
+                Vec::new()
+            };
+        let ready = page.is_none();
+        Some(Self {
+            menu,
+            page,
+            navigation,
+            storage,
+            player,
+            items: Vec::new(),
+            inventory: Vec::new(),
+            refresh_at: None,
+            ready,
+        })
+    }
+
+    fn refresh(&mut self, host: &dyn ClientHost, overlay: bool) {
+        self.items.clear();
+        self.inventory.clear();
+        self.items.extend(
+            self.storage
+                .iter()
+                .map(|&slot| self.menu.slot(host, slot).flatten()),
+        );
+        if overlay {
+            self.inventory.extend(
+                self.player
+                    .iter()
+                    .map(|&(slot, _)| self.menu.slot(host, slot).flatten()),
+            );
+        }
+        self.ready |= self
+            .navigation
+            .iter()
+            .any(|&slot| self.menu.slot(host, slot).flatten().is_some());
+        self.refresh_at = Some(Instant::now() + Duration::from_millis(50));
+    }
 }
 enum PendingAction {
-    Open(Page),
-    Slot {
-        menu: mod_api::MenuRef,
-        slot: usize,
-        button: mod_api::MouseButton,
-        shift: bool,
-    },
+    Open(mod_api::MenuRef, Page),
+    Click(mod_api::MenuRef, mod_api::MenuClick),
+}
+
+struct StorageGesture {
+    menu: mod_api::MenuRef,
+    button: i32,
+    first: usize,
+    drag: Vec<usize>,
+}
+
+const INVENTORY_SLOT: f32 = 18.0;
+const HOTBAR_TOP: f32 = 3.0 * INVENTORY_SLOT + 4.0;
+
+fn inventory_origin(screen: [f32; 2]) -> [f32; 2] {
+    [((screen[0] - 162.0) / 2.0).max(4.0), screen[1] - 85.0]
+}
+
+fn player_slot_rect(screen: [f32; 2], slot: u32) -> Option<[f32; 4]> {
+    let [x, y] = inventory_origin(screen);
+    let (column, row) = match slot {
+        0..=8 => (slot, HOTBAR_TOP),
+        9..=35 => (slot % 9, ((slot - 9) / 9) as f32 * INVENTORY_SLOT),
+        _ => return None,
+    };
+    Some([
+        x + column as f32 * INVENTORY_SLOT,
+        y + row,
+        INVENTORY_SLOT,
+        INVENTORY_SLOT,
+    ])
+}
+
+fn contains([x, y, w, h]: [f32; 4], [mx, my]: [f32; 2]) -> bool {
+    (x..x + w).contains(&mx) && (y..y + h).contains(&my)
 }
 
 fn namespace(host: &dyn ClientHost) -> Option<String> {
@@ -190,10 +299,10 @@ impl Viewer {
     }
 
     fn card_height(&self, page: Page) -> f32 {
-        let slots = if self.live_page == Some(page) {
-            self.live_slots
+        let slots = if let Some(live) = self.live.as_ref().filter(|live| live.page == Some(page)) {
+            live.storage.len()
         } else {
-            self.pages.get(&page).map_or(0, Vec::len)
+            self.cached_lengths.get(&page).copied().unwrap_or(0)
         };
         if slots == 0 {
             return 50.0;
@@ -221,6 +330,49 @@ impl Viewer {
         self.settings.max_pages_per_row.min(fit)
     }
 
+    fn card_rects(&self, screen: [f32; 2], scroll: f32) -> [[f32; 4]; 27] {
+        let columns = self.columns(screen[0]);
+        let w = 6.0 + self.settings.page_width as f32 * self.settings.slot_size;
+        let gap = self.settings.card_spacing;
+        let left = ((screen[0] - columns as f32 * w - (columns - 1) as f32 * gap) / 2.0).max(4.0);
+        let mut y = 8.0 + scroll;
+        let mut row_height = 0.0_f32;
+        std::array::from_fn(|index| {
+            let column = index % columns;
+            let height = self.card_height(Self::page_for_index(index));
+            let rect = [left + column as f32 * (w + gap), y, w, height];
+            row_height = row_height.max(height);
+            if column + 1 == columns {
+                y += row_height + gap;
+                row_height = 0.0;
+            }
+            rect
+        })
+    }
+
+    fn lower_scroll_bound(&self, screen: [f32; 2]) -> f32 {
+        let columns = self.columns(screen[0]);
+        let content_height =
+            self.row_top(27usize.div_ceil(columns), columns) - self.settings.card_spacing;
+        ((screen[1] - 108.0).max(0.0) - content_height).min(0.0)
+    }
+
+    fn reveal_live_page(&mut self, screen: [f32; 2], page: Page) {
+        let columns = self.columns(screen[0]);
+        let index = match page {
+            Page::Ender(index) => usize::from(index),
+            Page::Backpack(index) => 9 + usize::from(index),
+        };
+        let top = self.row_top(index / columns, columns);
+        let height = self.card_height(page);
+        let viewport = (screen[1] - 108.0).max(0.0);
+        if top + self.overlay_scroll < 0.0 || height >= viewport {
+            self.overlay_scroll = -top;
+        } else if top + self.overlay_scroll + height > viewport {
+            self.overlay_scroll = viewport - top - height;
+        }
+    }
+
     pub fn configure(&mut self, settings: &Settings) {
         self.settings = settings.clone();
     }
@@ -234,6 +386,16 @@ impl Viewer {
     }
 
     pub fn close_overlay(&mut self) {
+        self.pending = None;
+        self.gesture = None;
+        self.live = None;
+        self.tooltip = None;
+        self.capture_at = None;
+        self.screen_size = None;
+        self.displayed_page = None;
+        if self.dirty {
+            self.save_at = Some(Instant::now() + Duration::from_millis(250));
+        }
         if self
             .navigating_to
             .is_some_and(|(_, at)| at.elapsed() < Duration::from_secs(3))
@@ -241,31 +403,36 @@ impl Viewer {
             return;
         }
         self.overlay_scroll = 0.0;
-        self.pending = None;
         self.navigating_to = None;
-        self.screen_size = None;
     }
 
     pub fn sync(&mut self, host: &dyn ClientHost) {
+        let now = Instant::now();
+        if self.identity_at.is_some_and(|at| now < at) {
+            return;
+        }
+        self.identity_at = Some(now + Duration::from_millis(500));
         let level = host.local_player().and_then(|p| p.level(host));
         let namespace = namespace(host);
         // Never mix accounts/profiles. Without a verified profile, keep only
         // the current world's in-memory observations and do not persist them.
-        if self.namespace != namespace || (namespace.is_none() && self.level != level) {
-            self.save(host);
+        let changed = self.namespace != namespace || (namespace.is_none() && self.level != level);
+        if changed {
             self.pages.clear();
-            self.encoded_page = None;
+            self.cached_lengths.clear();
+            self.locked_pages.clear();
             self.namespace = namespace;
-            self.next = None;
-            self.loaded = false;
+            self.capture_at = None;
         }
         self.level = level;
-        if self.loaded {
+        if !self.document_loaded && self.namespace.is_some() {
+            self.document =
+                crate::inventory::load_json(host, FILE, "skyblock_core:storage_previews.json");
+            self.document_loaded = true;
+        }
+        if !changed {
             return;
         }
-        self.loaded = true;
-        self.document =
-            crate::inventory::load_json(host, FILE, "skyblock_core:storage_previews.json");
         let Some(namespace) = &self.namespace else {
             return;
         };
@@ -276,7 +443,17 @@ impl Viewer {
             if items.is_empty() || items.len() > 45 || items.len() % 9 != 0 {
                 continue;
             }
-            let decoded: Option<Vec<_>> = items
+            self.cached_lengths.insert(page, items.len());
+        }
+    }
+
+    fn decode_cached_page(&mut self, host: &dyn ClientHost, page: Page) {
+        if self.pages.contains_key(&page) || !self.cached_lengths.contains_key(&page) {
+            return;
+        }
+        let decoded: Option<Vec<_>> = self.namespace.as_ref().and_then(|namespace| {
+            self.document["profiles"][namespace][page.key()]
+                .as_array()?
                 .iter()
                 .map(|value| {
                     if value.is_null() {
@@ -285,64 +462,62 @@ impl Viewer {
                         host.item_from_snbt(value.as_str()?).map(Some)
                     }
                 })
-                .collect();
-            if let Some(items) = decoded {
-                self.pages.insert(page, items);
-            }
+                .collect()
+        });
+        if let Some(items) = decoded {
+            self.pages.insert(page, items);
+        } else {
+            self.cached_lengths.remove(&page);
         }
     }
 
-    pub fn observe(&mut self, host: &dyn ClientHost, force: bool) {
+    pub fn observe(&mut self, host: &dyn ClientHost, force: bool, overlay: bool) {
+        let menu = host.screen_menu();
+        if menu != self.live.as_ref().map(|live| live.menu) {
+            self.live = menu.and_then(|menu| LiveMenu::new(host, menu));
+            self.capture_at = None;
+            self.identity_at = None;
+        }
         self.sync(host);
-        self.live_page = host
-            .screen_title()
-            .and_then(|title| Page::from_title(&crate::clean_zone_text(&title)));
-        self.live_slots = self
-            .live_page
-            .and_then(|_| host.screen_menu())
-            .and_then(|menu| {
-                let kinds = menu.slot_kinds(host)?;
-                Some(
-                    kinds
-                        .iter()
-                        .filter(|kind| !matches!(kind, MenuSlotKind::Player(_)))
-                        .count()
-                        .saturating_sub(9),
-                )
-            })
-            .unwrap_or(0);
-        if !force && self.next.is_some_and(|t| Instant::now() < t) {
+        let Some(live) = &mut self.live else { return };
+        let now = Instant::now();
+        if force
+            || (overlay && live.inventory.len() != live.player.len())
+            || live.refresh_at.is_none_or(|at| now >= at)
+        {
+            live.refresh(host, overlay);
+        }
+        if !force && self.capture_at.is_some_and(|at| now < at) {
             return;
         }
-        self.next = Some(Instant::now() + Duration::from_millis(250));
-        let Some(page) = host
-            .screen_title()
-            .and_then(|t| Page::from_title(&crate::clean_zone_text(&t)))
-        else {
+        self.capture_at = Some(now + Duration::from_millis(250));
+        let Some(page) = live.page else {
+            if host
+                .screen_title()
+                .is_some_and(|title| crate::clean_zone_text(&title).trim() == "Storage")
+            {
+                for (slot, page) in (9..18)
+                    .chain(27..45)
+                    .filter_map(|slot| Some((slot, Page::from_slot(slot)?)))
+                {
+                    if let Some(item) = live.menu.slot(host, slot).flatten() {
+                        if item.item().id(host) == "minecraft:red_stained_glass_pane" {
+                            self.locked_pages.insert(page);
+                        } else {
+                            self.locked_pages.remove(&page);
+                        }
+                    }
+                }
+            }
             return;
         };
-        let Some(menu) = host.screen_menu() else {
-            return;
-        };
-        let kinds = menu.slot_kinds(host).unwrap_or_default();
-        let slots: Vec<_> = kinds
-            .iter()
-            .enumerate()
-            .filter_map(|(i, k)| (!matches!(k, MenuSlotKind::Player(_))).then_some(i))
-            .collect();
-        if slots.len() < 18 || slots.len() > 54 || slots.len() % 9 != 0 {
+        self.locked_pages.remove(&page);
+        // The title can arrive before the first contents packet. Wait for the
+        // navigation row so those placeholder empty slots never erase a page.
+        if !live.ready || live.items.is_empty() || self.pages.get(&page) == Some(&live.items) {
             return;
         }
-        // Skyblocker's storage pages reserve the first row for navigation.
-        let Some(items): Option<Vec<_>> = slots[9..].iter().map(|&i| menu.slot(host, i)).collect()
-        else {
-            return;
-        };
-        let unchanged = self.pages.get(&page) == Some(&items);
-        if unchanged && (self.namespace.is_none() || self.encoded_page == Some(page)) {
-            return;
-        }
-        self.encoded_page = None;
+        let items = live.items.clone();
         if let Some(namespace) = &self.namespace {
             let serialized: Option<Vec<_>> = items
                 .iter()
@@ -352,7 +527,6 @@ impl Viewer {
                 })
                 .collect();
             if let Some(items) = serialized {
-                self.encoded_page = Some(page);
                 let next = json!(items);
                 let key = page.key();
                 if self.document["profiles"][namespace][&key] != next {
@@ -370,11 +544,12 @@ impl Viewer {
                 }
             }
         }
+        self.cached_lengths.insert(page, items.len());
         self.pages.insert(page, items);
     }
 
     pub fn save(&mut self, host: &dyn ClientHost) {
-        if !self.dirty || self.namespace.is_none() {
+        if !self.dirty {
             return;
         }
         let Some(path) = mod_api::ConfigPath::new(FILE).ok() else {
@@ -385,6 +560,14 @@ impl Viewer {
         };
         if host.data_files().write(&path, &bytes).is_ok() {
             self.dirty = false;
+            self.save_at = None;
+        }
+    }
+
+    pub fn flush_closed(&mut self, host: &dyn ClientHost) {
+        if self.save_at.is_some_and(|at| Instant::now() >= at) && !Self::is_storage_screen(host) {
+            self.save_at = Some(Instant::now() + Duration::from_secs(2));
+            self.save(host);
         }
     }
 
@@ -418,11 +601,11 @@ impl Viewer {
     ) -> Option<Preview> {
         self.sync(host);
         if let Some(page) = self.hovered(host, mouse) {
+            self.decode_cached_page(host, page);
             if let Some(items) = self.pages.get(&page) {
                 lines.push(mod_api::Text::literal("§8Last seen contents"));
                 return Some(Preview {
                     items: items.clone(),
-                    last_seen: true,
                 });
             }
             lines.push(mod_api::Text::literal(
@@ -431,6 +614,22 @@ impl Viewer {
         }
         // This is the active Skysoft module's second path: compressed contents
         // carried by the hovered backpack/cake bag itself, in any inventory.
+        if let Some((old, revision, preview)) = &self.embedded
+            && old == stack
+            && *revision == market.entries_revision
+        {
+            return preview.clone();
+        }
+        let preview = Self::embedded_preview(host, stack, market);
+        self.embedded = Some((stack.clone(), market.entries_revision, preview.clone()));
+        preview
+    }
+
+    fn embedded_preview(
+        host: &dyn ClientHost,
+        stack: &ItemStack,
+        market: &crate::economy::Market,
+    ) -> Option<Preview> {
         let components = stack.components()?;
         let custom = components
             .as_nbt()
@@ -454,16 +653,7 @@ impl Viewer {
                 None
             }
         })?;
-        let mut hash = std::collections::hash_map::DefaultHasher::new();
-        bytes.hash(&mut hash);
-        market.entries_revision.hash(&mut hash);
-        let key = hash.finish();
-        if let Some((old, preview)) = &self.embedded
-            && *old == key
-        {
-            return preview.clone();
-        }
-        let preview = crate::public_item_data::container_items(&bytes).and_then(|items| {
+        crate::public_item_data::container_items(&bytes).and_then(|items| {
             let items = items
                 .iter()
                 .map(|item| decode_icon(host, item, market))
@@ -474,11 +664,8 @@ impl Viewer {
                 } else {
                     items
                 },
-                last_seen: false,
             })
-        });
-        self.embedded = Some((key, preview.clone()));
-        preview
+        })
     }
 
     pub fn suppress_tooltip(&self, host: &dyn ClientHost, _mouse: [f32; 2]) -> bool {
@@ -486,32 +673,45 @@ impl Viewer {
     }
 
     fn overlay_page(&self, mouse: [f32; 2], screen: [f32; 2], scroll: f32) -> Option<Page> {
-        if mouse[1] >= (screen[1] - 100.0).max(0.0) {
+        if !(0.0..(screen[1] - 100.0).max(0.0)).contains(&mouse[1]) {
             return None;
         }
-        let card_w = 6.0 + self.settings.page_width as f32 * self.settings.slot_size;
-        let gap = self.settings.card_spacing;
-        let columns = self.columns(screen[0]);
-        let total_w = columns as f32 * card_w + (columns - 1) as f32 * gap;
-        let left = ((screen[0] - total_w) / 2.0).max(4.0);
-        let top = 8.0 + scroll;
-        if mouse[0] < left || mouse[1] < top {
+        self.card_rects(screen, scroll)
+            .iter()
+            .position(|&rect| contains(rect, mouse))
+            .map(Self::page_for_index)
+    }
+
+    fn hovered_slot(&self, menu: mod_api::MenuRef, mouse: [f32; 2]) -> Option<usize> {
+        let screen = self.screen_size?;
+        let live = self.live.as_ref().filter(|live| live.menu == menu)?;
+        if !live.ready || self.navigating_to.is_some() {
             return None;
         }
-        let column = ((mouse[0] - left) / (card_w + gap)).floor() as usize;
-        let row = (0..27usize.div_ceil(columns)).find(|&row| {
-            let y = top + self.row_top(row, columns);
-            mouse[1] >= y && mouse[1] < y + self.row_height(row, columns)
-        })?;
-        if column >= columns {
+        if let Some(&(slot, _)) = live.player.iter().find(|(_, index)| {
+            player_slot_rect(screen, *index).is_some_and(|rect| contains(rect, mouse))
+        }) {
+            return Some(slot);
+        }
+        if mouse[1] < 0.0 || mouse[1] >= screen[1] - 100.0 {
             return None;
         }
-        let x = left + column as f32 * (card_w + gap);
-        if mouse[0] > x + card_w {
+        let page = live.page?;
+        let slot_size = self.settings.slot_size;
+        let index = match page {
+            Page::Ender(n) => n as usize,
+            Page::Backpack(n) => 9 + n as usize,
+        };
+        let [x, y, _, _] = self.card_rects(screen, self.overlay_scroll)[index];
+        let x = x + 3.0;
+        let y = y + 13.0;
+        let col = ((mouse[0] - x) / slot_size).floor() as isize;
+        let row = ((mouse[1] - y) / slot_size).floor() as isize;
+        if !(0..self.settings.page_width as isize).contains(&col) || row < 0 {
             return None;
         }
-        let index = row * columns + column;
-        (index < 27).then(|| Self::page_for_index(index))
+        let pos = row as usize * self.settings.page_width + col as usize;
+        live.storage.get(pos).copied()
     }
 
     pub fn click(
@@ -527,90 +727,117 @@ impl Viewer {
         let Some(screen) = self.screen_size else {
             return false;
         };
-        if let Some(menu) = host.screen_menu()
-            && mouse[1] >= screen[1] - 90.0
-        {
-            let left = ((screen[0] - 162.0) / 2.0).max(4.0);
-            let top = screen[1] - 85.0;
-            let col = ((mouse[0] - left) / 18.0).floor() as isize;
-            let row = ((mouse[1] - top) / 18.0).floor() as isize;
-            let player_slot = match row {
-                0..=2 if (0..9).contains(&col) => Some(9 + row as u32 * 9 + col as u32),
-                4 if (0..9).contains(&col) => Some(col as u32),
-                _ => None,
-            };
-            if let Some(player_slot) = player_slot {
-                let slot = menu
-                    .slot_kinds(host)
-                    .unwrap_or_default()
-                    .iter()
-                    .position(|k| *k == MenuSlotKind::Player(player_slot));
-                if let Some(slot) = slot {
-                    self.pending = Some(PendingAction::Slot {
-                        menu,
-                        slot,
-                        button: if button == 0 {
-                            mod_api::MouseButton::Left
-                        } else {
-                            mod_api::MouseButton::Right
-                        },
-                        shift: modifiers & 1 != 0,
-                    });
-                }
-            }
+        if self.navigating_to.is_some() || self.pending.is_some() || self.gesture.is_some() {
             return true;
         }
-        let Some(page) = self.overlay_page(mouse, screen, self.overlay_scroll) else {
+        let Some(menu) = host.screen_menu() else {
+            return true;
+        };
+        if let Some(slot) = self.hovered_slot(menu, mouse) {
+            if modifiers & 1 != 0 {
+                self.pending = Some(PendingAction::Click(
+                    menu,
+                    mod_api::MenuClick::QuickMove { slot },
+                ));
+            } else if menu.carried(host).flatten().is_some() {
+                self.gesture = Some(StorageGesture {
+                    menu,
+                    button,
+                    first: slot,
+                    drag: Vec::new(),
+                });
+            } else {
+                self.pending = Some(PendingAction::Click(menu, pickup(slot, button)));
+            }
+        } else if button == 0
+            && menu.carried(host) == Some(None)
+            && let Some(page) = self.overlay_page(mouse, screen, self.overlay_scroll)
+            && !self.locked_pages.contains(&page)
+            && Some(page) != self.live.as_ref().and_then(|live| live.page)
+            && self
+                .live
+                .as_ref()
+                .is_some_and(|live| live.menu == menu && live.ready)
+        {
+            self.pending = Some(PendingAction::Open(menu, page));
+        }
+        true
+    }
+
+    pub fn drag(&mut self, host: &dyn ClientHost, mouse: [f32; 2], button: i32) {
+        let Some(gesture) = &self.gesture else { return };
+        if gesture.button != button || host.screen_menu() != Some(gesture.menu) {
+            return;
+        }
+        let Some(slot) = self.hovered_slot(gesture.menu, mouse) else {
+            return;
+        };
+        let gesture = self.gesture.as_mut().unwrap();
+        if slot != gesture.first && !gesture.drag.contains(&slot) {
+            gesture.drag.push(slot);
+        }
+    }
+
+    pub fn release(&mut self, host: &dyn ClientHost, mouse: [f32; 2], button: i32) {
+        if self
+            .gesture
+            .as_ref()
+            .is_none_or(|gesture| button != gesture.button)
+        {
+            return;
+        }
+        let Some(mut gesture) = self.gesture.take() else {
+            return;
+        };
+        if host.screen_menu() != Some(gesture.menu)
+            || gesture.menu.carried(host).flatten().is_none()
+        {
+            return;
+        }
+        let click = if gesture.drag.is_empty() {
+            if self.hovered_slot(gesture.menu, mouse) != Some(gesture.first) {
+                return;
+            }
+            pickup(gesture.first, button)
+        } else {
+            gesture.drag.insert(0, gesture.first);
+            mod_api::MenuClick::Drag {
+                kind: if button == 0 {
+                    mod_api::DragKind::Split
+                } else {
+                    mod_api::DragKind::One
+                },
+                slots: gesture.drag,
+            }
+        };
+        self.pending = Some(PendingAction::Click(gesture.menu, click));
+    }
+
+    pub fn hotbar_key(
+        &mut self,
+        host: &dyn ClientHost,
+        mouse: [f32; 2],
+        key: &str,
+        repeat: bool,
+    ) -> bool {
+        let Some(hotbar) = (0..9).find(|index| {
+            crate::vanilla_key_matches(host, &format!("key.hotbar.{}", index + 1), key)
+        }) else {
             return false;
         };
-        let current = host
-            .screen_title()
-            .and_then(|title| Page::from_title(&crate::clean_zone_text(&title)));
-        // Only the *live* page accepts inventory clicks. Cached items are
-        // display-only, never sent as clicks to the unrelated current menu.
-        if current == Some(page) {
-            let Some(menu) = host.screen_menu() else {
-                return true;
+        if !repeat
+            && self.pending.is_none()
+            && self.gesture.is_none()
+            && self.navigating_to.is_none()
+            && let Some(menu) = host.screen_menu()
+            && menu.carried(host) == Some(None)
+            && let Some(slot) = self.hovered_slot(menu, mouse)
+        {
+            let click = mod_api::MenuClick::Swap {
+                slot,
+                with: mod_api::SwapWith::Hotbar(hotbar),
             };
-            let slot_size = self.settings.slot_size;
-            let columns = self.columns(screen[0]);
-            let index = match page {
-                Page::Ender(n) => n as usize,
-                Page::Backpack(n) => 9 + n as usize,
-            };
-            let card_w = 6.0 + self.settings.page_width as f32 * slot_size;
-            let gap = self.settings.card_spacing;
-            let left =
-                ((screen[0] - columns as f32 * card_w - (columns - 1) as f32 * gap) / 2.0).max(4.0);
-            let x = left + (index % columns) as f32 * (card_w + gap) + 3.0;
-            let y = 8.0 + self.overlay_scroll + self.row_top(index / columns, columns) + 13.0;
-            let col = ((mouse[0] - x) / slot_size).floor() as isize;
-            let row = ((mouse[1] - y) / slot_size).floor() as isize;
-            let slots = menu.slot_kinds(host).unwrap_or_default();
-            let container: Vec<_> = slots
-                .iter()
-                .enumerate()
-                .filter_map(|(i, k)| (!matches!(k, MenuSlotKind::Player(_))).then_some(i))
-                .collect();
-            let contents = container.get(9..).unwrap_or(&[]);
-            let pos = row * self.settings.page_width as isize + col;
-            if (0..self.settings.page_width as isize).contains(&col)
-                && row >= 0
-                && let Some(&slot) = contents.get(pos as usize)
-            {
-                self.pending = Some(PendingAction::Slot {
-                    menu,
-                    slot,
-                    button: if button == 0 {
-                        mod_api::MouseButton::Left
-                    } else {
-                        mod_api::MouseButton::Right
-                    },
-                    shift: modifiers & 1 != 0,
-                });
-            }
-        } else if button == 0 {
-            self.pending = Some(PendingAction::Open(page));
+            self.pending = Some(PendingAction::Click(menu, click));
         }
         true
     }
@@ -622,13 +849,12 @@ impl Viewer {
         let Some(screen) = self.screen_size else {
             return false;
         };
-        let columns = self.columns(screen[0]);
-        let rows = 27usize.div_ceil(columns);
-        let content_height = self.row_top(rows, columns);
-        let viewport_height = (screen[1] - 108.0).max(0.0);
-        let minimum = (viewport_height - content_height).min(0.0);
+        if self.gesture.is_some() || !amount.is_finite() {
+            return true;
+        }
+        let minimum = self.lower_scroll_bound(screen);
         self.overlay_scroll =
-            (self.overlay_scroll - amount as f32 * self.settings.scroll_speed).clamp(minimum, 0.0);
+            (self.overlay_scroll + amount as f32 * self.settings.scroll_speed).clamp(minimum, 0.0);
         true
     }
 
@@ -640,52 +866,48 @@ impl Viewer {
             return;
         }
         match action {
-            PendingAction::Open(page) => {
-                if host.send_chat(&page.command()).is_ok() {
+            PendingAction::Open(menu, page) => {
+                if host.screen_menu() == Some(menu)
+                    && menu.carried(host) == Some(None)
+                    && host.send_chat(&page.command()).is_ok()
+                {
                     self.navigating_to = Some((page, Instant::now()));
                 }
             }
-            PendingAction::Slot {
-                menu,
-                slot,
-                button,
-                shift,
-            } if host.screen_menu() == Some(menu) => {
-                let click = if shift {
-                    mod_api::MenuClick::QuickMove { slot }
-                } else {
-                    mod_api::MenuClick::Pickup {
-                        slot: Some(slot),
-                        button,
-                    }
-                };
+            PendingAction::Click(menu, click) if host.screen_menu() == Some(menu) => {
                 let _ = menu.click(host, &[click]);
+                if let Some(live) = &mut self.live {
+                    live.refresh_at = None;
+                }
             }
-            PendingAction::Slot { .. } => {}
+            PendingAction::Click(..) => {}
         }
     }
 
     pub fn render(&mut self, host: &dyn ClientHost, draw: &mut dyn DrawContext, mouse: [f32; 2]) {
-        if !Self::is_storage_screen(host) {
-            return;
-        }
+        let live_page = self.live.as_ref().and_then(|live| live.page);
         if let Some((page, at)) = self.navigating_to
-            && (at.elapsed() > Duration::from_secs(3)
-                || host
-                    .screen_title()
-                    .and_then(|title| Page::from_title(&crate::clean_zone_text(&title)))
-                    == Some(page))
+            && (at.elapsed() > Duration::from_secs(3) || live_page == Some(page))
         {
             self.navigating_to = None;
         }
         let screen = draw.size();
         self.screen_size = Some(screen);
+        if self.displayed_page != live_page {
+            self.displayed_page = live_page;
+            if let Some(page) = live_page {
+                self.reveal_live_page(screen, page);
+            }
+        }
+        self.overlay_scroll = self
+            .overlay_scroll
+            .clamp(self.lower_scroll_bound(screen), 0.0);
+        let cards = self.card_rects(screen, self.overlay_scroll);
         let card_w = 6.0 + self.settings.page_width as f32 * self.settings.slot_size;
         let gap = self.settings.card_spacing;
         let columns = self.columns(screen[0]);
         let total_w = columns as f32 * card_w + (columns - 1) as f32 * gap;
         let left = ((screen[0] - total_w) / 2.0).max(4.0);
-        let top = 8.0 + self.overlay_scroll;
         let clipped = draw
             .push_clip([0.0, 0.0, screen[0], (screen[1] - 100.0).max(0.0)])
             .is_ok();
@@ -695,7 +917,7 @@ impl Viewer {
             total_w + 16.0,
             (screen[1] - 100.0).max(0.0),
         ];
-        let current_page = self.live_page;
+        let current_page = live_page;
         let page_sprite = self.settings.theme.sprite("page", "storage_slot");
         draw.gui_nine_slice(
             &self.settings.theme.sprite("panel", "main_panel"),
@@ -703,22 +925,16 @@ impl Viewer {
             u32::MAX,
         );
         let mut hovered_stack = None;
-        for index in 0..27usize {
-            let column = index % columns;
-            let row = index / columns;
-            let x = left + column as f32 * (card_w + gap);
-            let y = top + self.row_top(row, columns);
+        let mut decode_budget = 2;
+        for (index, rect @ [x, y, card_w, card_h]) in cards.into_iter().enumerate() {
             let page = Self::page_for_index(index);
-            let card_h = self.card_height(page);
-            // The clip already hides these cards. Leave room for icons that
-            // extend past their slot before skipping the entire card.
-            if clipped && (y + card_h + 32.0 <= 0.0 || y - 32.0 >= viewport[3]) {
+            if y + card_h <= 0.0 || y >= viewport[3] {
                 continue;
             }
-            let hovered =
-                mouse[0] >= x && mouse[0] <= x + card_w && mouse[1] >= y && mouse[1] <= y + card_h;
+            let hovered = (0.0..viewport[3]).contains(&mouse[1]) && contains(rect, mouse);
             let current = current_page == Some(page);
-            let card_part = if current {
+            let opening = self.navigating_to.is_some_and(|(target, _)| target == page);
+            let card_part = if current || opening {
                 "page_card_active"
             } else if hovered {
                 "page_card_hover"
@@ -727,7 +943,7 @@ impl Viewer {
             };
             draw.gui_nine_slice(
                 &self.settings.theme.sprite("page", card_part),
-                [x, y, card_w, card_h],
+                rect,
                 u32::MAX,
             );
             let label = if index < 9 {
@@ -741,30 +957,36 @@ impl Viewer {
                 self.settings.theme.title_color(),
                 !matches!(self.settings.theme, Theme::Light),
             );
-            let live = current;
-            let live_items = if live {
-                host.screen_menu().and_then(|menu| {
-                    let kinds = menu.slot_kinds(host)?;
-                    let slots: Vec<_> = kinds
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(i, k)| (!matches!(k, MenuSlotKind::Player(_))).then_some(i))
-                        .collect();
-                    slots
-                        .get(9..)?
-                        .iter()
-                        .map(|&i| menu.slot(host, i))
-                        .collect::<Option<Vec<_>>>()
-                })
+            let live_ready = current && self.live.as_ref().is_some_and(|live| live.ready);
+            if !live_ready
+                && decode_budget > 0
+                && self.cached_lengths.contains_key(&page)
+                && !self.pages.contains_key(&page)
+            {
+                self.decode_cached_page(host, page);
+                decode_budget -= 1;
+            }
+            let items = if live_ready {
+                self.live.as_ref().map(|live| live.items.as_slice())
             } else {
-                None
+                self.pages.get(&page).map(Vec::as_slice)
             };
-            let items = live_items.as_ref().or_else(|| self.pages.get(&page));
-            let known = items.is_some();
+            let locked = self.locked_pages.contains(&page);
+            let known = items.is_some() || self.cached_lengths.contains_key(&page);
             if !known {
+                let hint = if current || opening {
+                    "Loading…"
+                } else if locked {
+                    "Locked"
+                } else {
+                    "Click To Open"
+                };
                 draw.text(
-                    "Click To Open",
-                    [x + (card_w - 54.0) / 2.0, y + (card_h - 9.0) / 2.0],
+                    hint,
+                    [
+                        x + (card_w - draw.text_width(hint)) / 2.0,
+                        y + (card_h - 9.0) / 2.0,
+                    ],
                     self.settings.theme.title_color(),
                     !matches!(self.settings.theme, Theme::Light),
                 );
@@ -777,6 +999,9 @@ impl Viewer {
                     let sy = y
                         + 13.0
                         + (slot / self.settings.page_width) as f32 * self.settings.slot_size;
+                    if sy + self.settings.slot_size <= 0.0 || sy >= viewport[3] {
+                        continue;
+                    }
                     draw.gui_nine_slice(
                         &page_sprite,
                         [sx, sy, self.settings.slot_size, self.settings.slot_size],
@@ -790,7 +1015,7 @@ impl Viewer {
                             && mouse[1] < sy + self.settings.slot_size
                             && mouse[1] < screen[1] - 100.0
                         {
-                            hovered_stack = Some(item.clone());
+                            hovered_stack = Some((item.clone(), !live_ready));
                         }
                     }
                 }
@@ -798,9 +1023,10 @@ impl Viewer {
                     let empty = (0..items.len().min(45))
                         .filter(|slot| items.get(*slot).is_none_or(|item| item.is_none()))
                         .count();
+                    let label = format!("{empty}/{}", items.len().min(45));
                     draw.text(
-                        &format!("{empty}/{}", items.len().min(45)),
-                        [x + card_w - 25.0, y + 3.0],
+                        &label,
+                        [x + card_w - draw.text_width(&label) - 3.0, y + 3.0],
                         self.settings.theme.secondary_color(),
                         false,
                     );
@@ -810,9 +1036,8 @@ impl Viewer {
         if clipped {
             let _ = draw.pop_clip();
         }
-        if let Some(menu) = host.screen_menu() {
-            let left = ((screen[0] - 162.0) / 2.0).max(4.0);
-            let top = screen[1] - 85.0;
+        if let Some(live) = &self.live {
+            let [left, top] = inventory_origin(screen);
             draw.gui_nine_slice(
                 &self.settings.theme.sprite("panel", "storage_inventory"),
                 [left - 7.0, top - 15.0, 176.0, 98.0],
@@ -824,43 +1049,58 @@ impl Viewer {
                 self.settings.theme.title_color(),
                 !matches!(self.settings.theme, Theme::Light),
             );
-            let kinds = menu.slot_kinds(host).unwrap_or_default();
-            for (slot, kind) in kinds.iter().enumerate() {
-                let MenuSlotKind::Player(index) = kind else {
+            for (&(_, index), item) in live.player.iter().zip(&live.inventory) {
+                let Some(rect) = player_slot_rect(screen, index) else {
                     continue;
                 };
-                let pos = match index {
-                    9..=35 => Some(((index - 9) % 9, (index - 9) / 9)),
-                    0..=8 => Some((*index, 4)),
-                    _ => None,
-                };
-                let Some((col, row)) = pos else { continue };
-                let x = left + col as f32 * 18.0;
-                let y = top + row as f32 * 18.0;
-                draw.gui_nine_slice(
-                    &self.settings.theme.sprite("page", "storage_slot"),
-                    [x, y, 18.0, 18.0],
-                    u32::MAX,
-                );
-                if let Some(Some(item)) = menu.slot(host, slot) {
-                    let _ = draw.gui_draw_item_with(&item, [x + 1.0, y + 1.0], None);
+                let [x, y, _, _] = rect;
+                draw.gui_nine_slice(&page_sprite, rect, u32::MAX);
+                if let Some(item) = item {
+                    let _ = draw.gui_draw_item_with(item, [x + 1.0, y + 1.0], None);
+                    if contains(rect, mouse) {
+                        hovered_stack = Some((item.clone(), false));
+                    }
                 }
             }
-            if let Some(Some(carried)) = menu.carried(host) {
+            if let Some(Some(carried)) = live.menu.carried(host) {
                 let _ = draw.gui_draw_item_with(&carried, [mouse[0] - 8.0, mouse[1] - 8.0], None);
                 hovered_stack = None;
             }
         }
-        if let Some(item) = hovered_stack {
-            let mut lines = Vec::new();
-            if let Some(name) = item.display_name(host) {
-                lines.push(name);
+        if let Some((item, cached)) = hovered_stack {
+            if self
+                .tooltip
+                .as_ref()
+                .is_none_or(|(previous, was_cached, _)| *previous != item || *was_cached != cached)
+            {
+                let mut lines: Vec<_> = item.display_name(host).into_iter().collect();
+                lines.extend(item.lore(host));
+                if cached {
+                    let mut label = mod_api::Text::literal("Last seen");
+                    label.style.color = Some("dark_gray".into());
+                    lines.push(label);
+                }
+                self.tooltip = Some((item, cached, lines));
             }
-            lines.extend(item.lore(host));
-            if !lines.is_empty() {
-                let _ = draw.gui_tooltip(&lines, mouse);
+            if let Some((_, _, lines)) = &self.tooltip
+                && !lines.is_empty()
+            {
+                let _ = draw.gui_tooltip(lines, mouse);
             }
+        } else {
+            self.tooltip = None;
         }
+    }
+}
+
+fn pickup(slot: usize, button: i32) -> mod_api::MenuClick {
+    mod_api::MenuClick::Pickup {
+        slot: Some(slot),
+        button: if button == 0 {
+            mod_api::MouseButton::Left
+        } else {
+            mod_api::MouseButton::Right
+        },
     }
 }
 
@@ -1007,6 +1247,40 @@ mod tests {
         assert_eq!(viewer.overlay_page([left + 169.0, 12.0], screen, 0.0), None);
         assert_eq!(viewer.columns(960.0), 3);
         assert_eq!(viewer.columns(380.0), 2);
+    }
+
+    #[test]
+    fn cached_geometry_does_not_require_decoding_and_rejects_gaps() {
+        let mut viewer = Viewer::default();
+        viewer.cached_lengths.insert(Page::Ender(0), 45);
+        let screen = [960.0, 620.0];
+        let [[x, y, w, h], second, _, fourth, ..] = viewer.card_rects(screen, 0.0);
+        assert_eq!(h, 107.0);
+        assert_eq!(fourth[1], y + h + 3.0);
+        assert_eq!(second[1], y);
+        assert_eq!(
+            viewer.overlay_page([x + w + 1.0, y + 3.0], screen, 0.0),
+            None
+        );
+        assert_eq!(
+            viewer.overlay_page([x + 4.0, y + h + 1.0], screen, 0.0),
+            None
+        );
+        assert!(viewer.pages.is_empty());
+    }
+
+    #[test]
+    fn inventory_hotbar_has_the_original_four_pixel_gap_and_fits_the_screen() {
+        let screen = [360.0, 200.0];
+        let first = player_slot_rect(screen, 9).unwrap();
+        let last_main_row = player_slot_rect(screen, 27).unwrap();
+        let hotbar = player_slot_rect(screen, 0).unwrap();
+        let last_hotbar = player_slot_rect(screen, 8).unwrap();
+        assert_eq!(first[0], hotbar[0]);
+        assert_eq!(hotbar[1] - (last_main_row[1] + last_main_row[3]), 4.0);
+        assert_eq!(last_hotbar[1] + last_hotbar[3], 191.0);
+        assert!(contains(hotbar, [hotbar[0] + 8.0, hotbar[1] + 17.0]));
+        assert!(!contains(hotbar, [hotbar[0] + 8.0, hotbar[1] - 1.0]));
     }
 
     #[test]

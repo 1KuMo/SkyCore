@@ -83,6 +83,22 @@ fn local_time(time: libc::time_t) -> Option<libc::tm> {
     }
 }
 
+#[cfg(any(unix, windows))]
+pub(super) fn profile_date(unix_ms: u64) -> Option<String> {
+    let tm = local_time((unix_ms / 1_000).try_into().ok()?)?;
+    Some(format!(
+        "{:04}.{:02}.{:02}",
+        tm.tm_year + 1900,
+        tm.tm_mon + 1,
+        tm.tm_mday
+    ))
+}
+
+#[cfg(not(any(unix, windows)))]
+pub(super) fn profile_date(_: u64) -> Option<String> {
+    None
+}
+
 #[cfg(not(any(unix, windows)))]
 pub(super) fn now_time(_: TimestampFormat) -> Option<String> {
     None

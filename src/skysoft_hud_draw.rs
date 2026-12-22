@@ -48,6 +48,13 @@ impl DrawContext for HudDraw<'_> {
         self.inner
             .gui_nine_slice(sprite, [x, y, w * self.scale, h * self.scale], color);
     }
+    fn push_clip(&mut self, [x, y, w, h]: [f32; 4]) -> Result<(), mod_api::GuiClipRefusal> {
+        let [x, y] = self.point([x, y]);
+        self.inner.push_clip([x, y, w * self.scale, h * self.scale])
+    }
+    fn pop_clip(&mut self) -> Result<(), mod_api::GuiClipRefusal> {
+        self.inner.pop_clip()
+    }
     fn player_profile(
         &mut self,
         profile: &GuiPlayerProfile,

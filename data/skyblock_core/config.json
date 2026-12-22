@@ -2,7 +2,12 @@
   "visuals": {"lava_to_water": false},
   "zoom": {"enabled": true, "factor": 4.0},
   "performance": {"uncapped_menus": true},
+  "chat_tools": {"search": true, "history_limit": 10000},
+  "profile_viewer": {"enabled": true},
   "party_helper": {
+    "roster_hud": true,
+    "roster_offset_x": 8,
+    "roster_offset_y": 12,
     "enabled": true,
     "party_commands": true,
     "leader_only": false,
@@ -31,6 +36,7 @@
   },
   "party_finder_classes": {
     "enabled": true,
+    "colored_class_level": true,
     "mark_missing": true,
     "show_missing": true
   },

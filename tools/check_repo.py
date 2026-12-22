@@ -2,6 +2,7 @@
 """Check public-repository hygiene, configuration and owner-required README formatting."""
 import json
 import hashlib
+import unicodedata
 import pathlib
 import re
 import subprocess
@@ -29,6 +30,34 @@ LICENSED_PNG = {
     "assets/skyblock_core/textures/gui/sprites/profile_neu/buttons/disabled.png": "d483da57d9f62d3f37a7e39acfbdf02ce6b38ba7be21d1353f9b482342453ee4",
     "assets/skyblock_core/textures/gui/sprites/profile_neu/buttons/normal.png": "c348cd82b4f60e1db165742a592fa4a175c294f324163d77a2cad3081a687562",
     "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/item/clipboard.png": "9c72d804232055a774dee158c005d5aa7bbf12e0c163a024e03105c9a3bf6efa",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/item/pickaxe.png": "5f0ca6aed8618d773c1ba254778df6c7d9e33520c05fe21420d109bc9dfeee62",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/item/sword.png": "8bd9a34d523be0c2d54eb748d92fee56ffb49414f683e563fd995abc4ab037e5",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/skill/alchemy.png": "a72dfb916ec28ecc02cd919286b3c3241ecc4192020f307660a2674ab931e70b",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/skill/carpentry.png": "be34f1f2dab6574d465128e1004d9d36a49fbf9cbee0eed323c616a4f383baee",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/skill/combat.png": "04c44897c33d29bd8674437c23314e213ad7080d0f3eb7fad81f4851db418397",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/skill/enchanting.png": "6a07a7d6cd3e06924c8d4c00d823c043b1490443ab51cd40ba6241f9ddb532d8",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/skill/farming.png": "0719ec631676729e4297374ccefec3b2c97e88444268f766986fe7155e8098a2",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/skill/fishing.png": "399b10fe67a3139afcc717c47615cbc4b3a4830717a274c38f92a6771a1754c1",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/skill/foraging.png": "c4ece348ec5de465197e20e35a7da33556ce6e77ef4b2db5eb1af4b691d28deb",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/skill/hunting.png": "bc39b6804a4edf82c1b692b92a33ba8eb3d35828b9369b4ead3aa2c09b95a401",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/skill/mining.png": "be01a84e5fedb5a60e136685a9db630c97f8278e6e0df96cf26dc91c287020fe",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/skill/runecrafting.png": "63b85240edfcca61e030b5bc9960f8cbe17d12c995ecdc589a1421de40b28bd8",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/skill/social.png": "28793186726cb98e03f81824b6e818a3e9d29edbf1ce8f391b7dc341c6779a51",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/skill/taming.png": "654a2fe737443f2b43d42e9daf9a0532c03b4fdb668a87921b774e448b25a29c",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/slayer/inferno_demonlord.png": "e7a2b1be651b286c1e93561a6e688cf4b4ee15b77fea562ec8c0d030ff0ac3d5",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/slayer/revenant.png": "f4bb0d9916d89b4fcc88d8c8e43543f536293c0934984b307f558f9385b51906",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/slayer/sven.png": "c53faa2acacda7d918b9c39fa14220c6e614b66c59893d37311661ea62b4c9b0",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/slayer/tarantula.png": "56f59f0cfbec2214a7c46406b0c7d72d161e63fb3f659b132d3fad50a143a290",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/slayer/vampire.png": "66a36f23760cf49da0e148ce733dc39ed842ee622291024901f8e7120e6abbda",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/icon/slayer/voidgloom.png": "34e12a27a4879c3c5c60262fdc7079910afdc0fcdc2da40b9a664a270c73cabd",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/progressbar/background.png": "fa27af207c5858ee2e0e5f93e52d6d642c998c0ea37bc69bd990190fb9c5797d",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/progressbar/foreground.png": "93347cadf2d3f85b765b81eabe9121191472e19521a3c4e4917feb1c6fbdcdc4",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/progressbar/foreground_maxed.png": "79653f5d522942ec69535017419c7a05e685c784794867b9ccd37c694e1a5065",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/inventory/singular.png": "355b4f4f311ba040d9b5396988ad5d086e31f7125d9824790918bc6dcf37df13",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/tabs/left/hovered.png": "a733db03c3d2b1e2ff482c9c837f8a007bbd7bfe8de64e7821555d4a0c047abf",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/tabs/left/normal.png": "afed7f297c7c2deffc4fe05a190b306514840288975273d1a06e3da4db06c4b4",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/tabs/left/selected.png": "591615a99ac1a1fe901de7e796c588cc4c21e4d115450264c4354f8d6f04bd9a",
+    "assets/skyblock_core/textures/gui/sprites/profile_neu/tabs/left/selected_hovered.png": "7e08244a3e4397263d36b9722738d288a86e0ed0e5fb08cf85e8be94c43e6f3d",
     "assets/skyblock_core/textures/gui/sprites/profile_neu/tabs/top/hovered.png": "7ac0e0a9153deeb6d8aa2d314add84c3379a22025571a0d0947561102af1fee8",
     "assets/skyblock_core/textures/gui/sprites/profile_neu/tabs/top/normal.png": "c8a2f4fe82bc5f4bd74fcfa14f20fb0621fe39ab36ca546c58abc803b2b5bec9",
     "assets/skyblock_core/textures/gui/sprites/profile_neu/tabs/top/selected.png": "f6404a91a99ecff7542e7bfaf2a4bfa0c61de7aad20639f485527904b7ae9b17",
@@ -71,8 +100,23 @@ def check():
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         cwd=ROOT).decode().split("\0")
     forbidden = {".jar", ".class", ".so", ".dll", ".dylib", ".hmod", ".zip", ".log"}
+    portable_paths = {}
     for name in sorted(set(filter(None, files))):
         path = ROOT / name
+        parts = pathlib.PurePosixPath(name).parts
+        for part in parts:
+            base = part.split(".", 1)[0].upper()
+            if (part.endswith((" ", ".")) or any(ch in '<>:"\\|?*' or ord(ch) < 32 for ch in part)
+                    or re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]", base)):
+                failures.append(f"Path unsupported on Windows: {name}")
+                break
+        for size in range(1, len(parts) + 1):
+            spelling = "/".join(parts[:size])
+            normalized = unicodedata.normalize("NFC", spelling).casefold()
+            prior = portable_paths.setdefault(normalized, spelling)
+            if prior != spelling:
+                failures.append(f"Case-insensitive path collision: {prior} and {spelling}")
+                break
         if path.is_symlink():
             failures.append(f"Published symlink: {name}")
         if path.suffix in forbidden or name.startswith((".horizon/", "target/", ".local/")):
@@ -95,16 +139,16 @@ def check():
             failures.append(f"Possible credential: {name}")
     for path in (ROOT / "data").rglob("*.json"):
         try:
-            json.loads(path.read_text())
+            json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, UnicodeError) as error:
             failures.append(f"Invalid JSON: {path.relative_to(ROOT)}: {error}")
-    protection = json.loads((ROOT / "data/skyblock_core/skysoft_protection.json").read_text())
+    protection = json.loads((ROOT / "data/skyblock_core/skysoft_protection.json").read_text(encoding="utf-8"))
     if protection["profile"] != "default" or protection["protected_item_uuids"] or protection["locked_slots"]:
         failures.append("Personal protection defaults must not be published")
-    bindings = json.loads((ROOT / "data/skyblock_core/slot_bindings.json").read_text())
+    bindings = json.loads((ROOT / "data/skyblock_core/slot_bindings.json").read_text(encoding="utf-8"))
     if bindings["slotBindings"]:
         failures.append("Personal slot bindings must not be published")
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
     if readme.splitlines()[0] != TITLE:
         failures.append("Owner-required README title changed")
     if not readme.rstrip("\n").endswith(SIGNATURE):
@@ -112,7 +156,7 @@ def check():
     if "> **Note:**" not in readme or "AI" not in readme:
         failures.append("Keep a courteous, honest AI note before the final ASCII art")
     for file in ("Cargo.toml", "horizon-mod.toml", "rust-toolchain.toml"):
-        tomllib.loads((ROOT / file).read_text())
+        tomllib.loads((ROOT / file).read_text(encoding="utf-8"))
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1

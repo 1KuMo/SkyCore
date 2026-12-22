@@ -94,6 +94,9 @@ pub fn panels() -> Vec<Panel> {
                         toggle("Rubix Left Only", "/terminals/rubix_left_only"),
                         toggle("Client Prediction", "/terminals/client_prediction"),
                         slider("Normal Scale", "/terminals/normal_term_size", 1.0, 6.0, 1.0),
+                        slider("Melody Scale", "/terminals/melody_scale", 1.0, 3.0, 0.1),
+                        slider("Slot Gap", "/terminals/slot_gap", 0.0, 8.0, 1.0),
+                        slider("Corner Radius", "/terminals/roundness", 0.0, 15.0, 1.0),
                         Item {
                             label: "Custom Terminal Interface",
                             path: "/terminals/render_type",
@@ -290,6 +293,8 @@ pub fn panels() -> Vec<Panel> {
                     Some("/dungeon_map/enabled"),
                     vec![
                         toggle("Fancy Map", "/dungeon_map/fancy"),
+                        toggle("Background Blur", "/dungeon_map/background_blur"),
+                        toggle("Show Minimap", "/dungeon_features/minimap"),
                         toggle("Room Labels", "/dungeon_map/show_room_labels"),
                         toggle("Hide Checkmarks", "/dungeon_map/hide_checkmarks"),
                         toggle("Outline", "/dungeon_map/show_outline"),
@@ -304,6 +309,7 @@ pub fn panels() -> Vec<Panel> {
                         toggle("Secrets", "/dungeon_features/secrets"),
                         toggle("Hide Found", "/waypoints/auto_hide_found"),
                         toggle("Through Walls", "/waypoints/through_walls"),
+                        toggle("Only in Matching Zones", "/waypoints/only_in_valid_zones"),
                         slider(
                             "Render Radius",
                             "/waypoints/render_radius",
@@ -371,6 +377,8 @@ pub fn panels() -> Vec<Panel> {
                     Some("/economy/enabled"),
                     vec![
                         toggle("Item List", "/economy/item_list"),
+                        slider("Item List Columns", "/economy/columns", 1.0, 30.0, 1.0),
+                        slider("Item List Rows (0 = Auto)", "/economy/rows", 0.0, 30.0, 1.0),
                         toggle("Chest Profit", "/economy/chest_profit"),
                         toggle("Croesus Profit", "/economy/croesus_profit"),
                         toggle("Croesus Run States", "/inventory_features/croesus_runs"),
@@ -389,6 +397,51 @@ pub fn panels() -> Vec<Panel> {
                         toggle("NPC Sell Price", "/economy/npc_sell_price"),
                         toggle("Bazaar Sell Price", "/economy/bazaar_sell_price"),
                         toggle("Bazaar Buy Price", "/economy/bazaar_buy_price"),
+                    ],
+                ),
+                group(
+                    "Storage Overlay",
+                    Some("/inventory_features/storage_overlay/enabled"),
+                    vec![
+                        slider(
+                            "Pages Per Row",
+                            "/inventory_features/storage_overlay/maxPagePerRow",
+                            1.0,
+                            8.0,
+                            1.0,
+                        ),
+                        slider(
+                            "Slots Per Row",
+                            "/inventory_features/storage_overlay/pageWidth",
+                            2.0,
+                            18.0,
+                            1.0,
+                        ),
+                        slider(
+                            "Card Gap",
+                            "/inventory_features/storage_overlay/cardSpacing",
+                            0.0,
+                            32.0,
+                            1.0,
+                        ),
+                        slider(
+                            "Slot Size",
+                            "/inventory_features/storage_overlay/slotSize",
+                            9.0,
+                            32.0,
+                            1.0,
+                        ),
+                        slider(
+                            "Scroll Speed",
+                            "/inventory_features/storage_overlay/overlayScrollSpeed",
+                            1.0,
+                            64.0,
+                            1.0,
+                        ),
+                        toggle(
+                            "Show Empty Slots Count",
+                            "/inventory_features/storage_overlay/showEmptySlotCount",
+                        ),
                     ],
                 ),
             ],
@@ -420,9 +473,21 @@ pub fn panels() -> Vec<Panel> {
             groups: elements
                 .into_iter()
                 .map(|(label, key)| {
+                    let toggle_path = match key {
+                        "hotbar" => "/skysoft_layout/hotbar/enabled",
+                        "armor" => "/skysoft_layout/armor/enabled",
+                        "selected_item" => "/skysoft_layout/selected_item/enabled",
+                        "health" => "/skysoft_layout/health/enabled",
+                        "mana" => "/skysoft_layout/mana/enabled",
+                        "experience" => "/skysoft_layout/experience/enabled",
+                        "speed" => "/skysoft_layout/speed/enabled",
+                        "pet" => "/skysoft_pet/enabled",
+                        "health_text" => "/skysoft_layout/health_text/enabled",
+                        _ => unreachable!(),
+                    };
                     group(
                         label,
-                        None,
+                        Some(toggle_path),
                         vec![Item {
                             label: "Move / Resize",
                             path: "/skysoft_layout",
@@ -436,6 +501,11 @@ pub fn panels() -> Vec<Panel> {
     panels.last_mut().unwrap().groups.push(group(
         "Steady Hearts",
         Some("/skysoft_hearts/stop_bobbing"),
+        vec![],
+    ));
+    panels.last_mut().unwrap().groups.push(group(
+        "SkySoft Player HUD",
+        Some("/skysoft_layout/player/enabled"),
         vec![],
     ));
     panels[6].groups.push(group(
@@ -480,6 +550,10 @@ pub fn panels() -> Vec<Panel> {
                 "SkyHanni Party Finder",
                 Some("/party_finder_classes/enabled"),
                 vec![
+                    toggle(
+                        "Colored Class Level",
+                        "/party_finder_classes/colored_class_level",
+                    ),
                     toggle("Mark Missing Class", "/party_finder_classes/mark_missing"),
                     toggle("Show Missing Classes", "/party_finder_classes/show_missing"),
                 ],
@@ -487,6 +561,26 @@ pub fn panels() -> Vec<Panel> {
         ],
     });
     panels.last_mut().unwrap().groups.extend([
+        group(
+            "Party Roster HUD",
+            Some("/party_helper/roster_hud"),
+            vec![
+                slider(
+                    "Right Margin",
+                    "/party_helper/roster_offset_x",
+                    0.0,
+                    320.0,
+                    1.0,
+                ),
+                slider(
+                    "Top Margin",
+                    "/party_helper/roster_offset_y",
+                    0.0,
+                    240.0,
+                    1.0,
+                ),
+            ],
+        ),
         group(
             "Noamm Party Helper",
             Some("/party_helper/enabled"),
@@ -521,5 +615,33 @@ pub fn panels() -> Vec<Panel> {
             ],
         ),
     ]);
+    panels.push(Panel {
+        label: "Chat & Profiles",
+        groups: vec![
+            group(
+                "Chat",
+                Some("/chat_tools/search"),
+                vec![
+                    slider(
+                        "Session History",
+                        "/chat_tools/history_limit",
+                        100.0,
+                        16_384.0,
+                        1.0,
+                    ),
+                    toggle("Chat Tabs", "/chat_tools/tabs"),
+                    toggle("Timestamps", "/chat_tools/timestamps"),
+                    toggle("Copy Chat", "/chat_tools/copy"),
+                    toggle("Compact Duplicates", "/chat_tools/compact"),
+                    toggle("Chat Animations", "/chat_tools/animation"),
+                ],
+            ),
+            group(
+                "Profile Viewer (/pv)",
+                Some("/profile_viewer/enabled"),
+                vec![],
+            ),
+        ],
+    });
     panels
 }

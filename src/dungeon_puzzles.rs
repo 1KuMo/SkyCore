@@ -174,7 +174,7 @@ const WEIRDO_WRONG_PATTERNS: &[WeirdoPattern] = &[
 // Odin PuzzleSolvers: `\[NPC] (.+): (.+).?`.
 pub(super) fn parse_npc_message(line: &str) -> Option<(&str, &str)> {
     let rest = line.trim().strip_prefix("[NPC] ")?;
-    let (npc, message) = rest.rsplit_once(": ")?;
+    let (npc, message) = rest.split_once(": ")?;
     let npc = npc.trim();
     if npc.is_empty() || message.is_empty() {
         return None;
@@ -247,7 +247,7 @@ pub(super) fn invalidate_weirdos_scope(
     room: Option<&str>,
     scope: Option<(i32, i32)>,
 ) {
-    if room != Some("Three Weirdos") || scope.is_none() {
+    if room.is_some_and(|room| room != "Three Weirdos") || scope.is_none() {
         *state = WeirdosState::default();
     } else if state.scope.is_some() && state.scope != scope {
         *state = WeirdosState::default();
@@ -316,68 +316,97 @@ pub(super) fn handle_weirdo_npc_message(
     if !state.zone.lock().unwrap().in_catacombs {
         return;
     }
-    let projection = state.projection.lock().unwrap().clone();
-    let detected_room = state.room_detection.lock().unwrap().room.clone();
-    let room = projection
-        .as_ref()
-        .map(|projection| projection.room.as_str())
-        .or(detected_room.as_deref());
-    if room != Some("Three Weirdos") {
-        return;
-    }
-    let player_tile = host
+    let Some(player_tile) = host
         .local_player()
         .and_then(|player| player.entity().position(host))
-        .map(|position| (dungeon_tile(position[0]), dungeon_tile(position[2])));
-    let scope = projection
-        .as_ref()
-        .and_then(projection_scope)
-        .or(player_tile);
-    let Some(scope) = scope else {
+        .map(|position| (dungeon_tile(position[0]), dungeon_tile(position[2])))
+    else {
         return;
     };
-    let position = projection.as_ref().and_then(|projection| {
-        if !projection.terracotta_found {
-            return None;
-        }
-        let level = host.level("minecraft:overworld")?;
-        let (min, max) = projection_entity_bounds(projection);
-        let matching = level
-            .entities_in(host, min, max)
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|entity| {
-                if entity.kind(host)?.id(host) != "minecraft:armor_stand" {
-                    return None;
-                }
-                let position = entity.position(host)?;
-                if !entity_in_projection(position, projection) {
-                    return None;
-                }
-                if clean_zone_text(&entity.name(host)?) != npc {
-                    return None;
-                }
-                Some(position)
+    let projection = state.projection.lock().unwrap().clone();
+    if let Some(projection) = &projection
+        && projection.tiles.contains(&player_tile)
+        && projection.room != "Three Weirdos"
+    {
+        return;
+    }
+    let mut weirdos = state.weirdos.lock().unwrap();
+    record_weirdo_clue(&mut weirdos, player_tile, None, clue);
+    if weirdos.pending.len() < 12 {
+        weirdos.pending.insert(npc.to_ascii_lowercase(), clue);
+        weirdos.retry_at = None;
+    }
+}
+
+pub(super) fn resolve_weirdo_clues(
+    host: &dyn ClientHost,
+    projection: &RoomProjection,
+    state: &mut WeirdosState,
+) {
+    let Some(scope) = projection_scope(projection) else {
+        return;
+    };
+    if projection.room != "Three Weirdos"
+        || state.scope != Some(scope)
+        || state.pending.is_empty()
+        || state.retry_at.is_some_and(|next| Instant::now() < next)
+    {
+        return;
+    }
+    state.retry_at = Some(Instant::now() + Duration::from_millis(250));
+    let Some(level) = host.level("minecraft:overworld") else {
+        return;
+    };
+    let (min, max) = projection_entity_bounds(projection);
+    let entities: Vec<_> = level
+        .entities_in(host, min, max)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|entity| {
+            if entity.kind(host)?.id(host) != "minecraft:armor_stand" {
+                return None;
+            }
+            let position = entity.position(host)?;
+            let name = clean_zone_text(&entity.name(host)?)
+                .trim()
+                .to_ascii_lowercase();
+            (state.pending.contains_key(&name) && entity_in_projection(position, projection))
+                .then_some((name, position))
+        })
+        .collect();
+    let mut resolved = Vec::new();
+    for (name, &clue) in &state.pending {
+        let rotations = if projection.terracotta_found {
+            std::slice::from_ref(&projection.rotation)
+        } else {
+            &[0, 1, 2, 3]
+        };
+        let chests: HashSet<_> = entities
+            .iter()
+            .filter(|(npc, _)| npc == name)
+            .flat_map(|(_, position)| {
+                rotations
+                    .iter()
+                    .filter_map(|&rotation| weirdo_chest_position(*position, rotation))
             })
-            .collect::<Vec<_>>();
-        if matching.len() != 1 {
-            return None;
+            .filter(|&chest| {
+                entity_in_projection(
+                    chest.map(|coordinate| f64::from(coordinate) + 0.5),
+                    projection,
+                ) && level
+                    .block(host, chest)
+                    .and_then(mod_api::__private::block_key_id)
+                    .is_some_and(|id| matches!(id, "minecraft:chest" | "minecraft:trapped_chest"))
+            })
+            .collect();
+        if chests.len() == 1 {
+            resolved.push((name.clone(), *chests.iter().next().unwrap(), clue));
         }
-        let chest = weirdo_chest_position(matching[0], projection.rotation)?;
-        let center = [
-            chest[0] as f64 + 0.5,
-            chest[1] as f64 + 0.5,
-            chest[2] as f64 + 0.5,
-        ];
-        if !entity_in_projection(center, projection) {
-            return None;
-        }
-        let id = level
-            .block(host, chest)
-            .and_then(mod_api::__private::block_key_id)?;
-        (id == "minecraft:chest" || id == "minecraft:trapped_chest").then_some(chest)
-    });
-    record_weirdo_clue(&mut state.weirdos.lock().unwrap(), scope, position, clue);
+    }
+    for (name, chest, clue) in resolved {
+        state.pending.remove(&name);
+        record_weirdo_clue(state, scope, Some(chest), clue);
+    }
 }
 
 fn boulder_solutions() -> &'static HashMap<String, Vec<[i32; 4]>> {

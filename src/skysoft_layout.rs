@@ -20,7 +20,15 @@ fn state() -> &'static Mutex<Layout> {
     STATE.get_or_init(|| Mutex::new(Layout::default()))
 }
 pub fn configure(settings: &Value) {
-    state().lock().unwrap().settings = settings.clone();
+    let mut layout = state().lock().unwrap();
+    if layout.settings != *settings {
+        layout.settings = settings.clone();
+    }
+}
+pub(super) fn enabled(key: &str, fallback: bool) -> bool {
+    state().lock().unwrap().settings[key]["enabled"]
+        .as_bool()
+        .unwrap_or(fallback)
 }
 fn number(c: &Value, key: &str, fallback: f32) -> f32 {
     c[key]
@@ -73,7 +81,11 @@ fn apply(
         screen,
     };
     if track {
-        layout.geometry.insert(key.into(), geometry);
+        if let Some(previous) = layout.geometry.get_mut(key) {
+            *previous = geometry;
+        } else {
+            layout.geometry.insert(key.into(), geometry);
+        }
     }
     resolve(&layout.settings[key], geometry)
 }

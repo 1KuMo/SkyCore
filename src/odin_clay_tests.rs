@@ -471,6 +471,7 @@ fn weirdo_state_invalidates_on_room_and_zone_changes() {
         correct: Some(a),
         wrong: HashSet::default(),
         conflict: false,
+        ..Default::default()
     };
     invalidate_weirdos_scope(&mut state, Some("Three Weirdos"), Some((1, 1)));
     assert_eq!(state.status, SolverStatus::Suggested);
@@ -487,6 +488,7 @@ fn weirdo_state_invalidates_on_room_and_zone_changes() {
         correct: Some(a),
         wrong: HashSet::default(),
         conflict: false,
+        ..Default::default()
     };
     invalidate_weirdos_scope(&mut state, Some("Lower Blaze"), Some((1, 1)));
     assert_eq!(state.status, SolverStatus::Unknown);
@@ -499,6 +501,7 @@ fn weirdo_state_invalidates_on_room_and_zone_changes() {
         correct: Some(a),
         wrong: HashSet::default(),
         conflict: false,
+        ..Default::default()
     };
     invalidate_weirdos_scope(&mut state, Some("Three Weirdos"), None);
     assert_eq!(state.status, SolverStatus::Unknown);

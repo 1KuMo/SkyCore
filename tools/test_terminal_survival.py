@@ -26,11 +26,13 @@ p.add_argument('--pet', action='store_true',help='Render the opt-in Skysoft pet 
 p.add_argument('--skysoft-layout', action='store_true', help='Exercise SkySoft F8 categories, drag, resize and live HUD')
 p.add_argument('--copy-keyboard', action='store_true',
     help='In the disposable config only, bind Copy Chat to GLFW Left Shift')
-p.add_argument('--history-limit', type=int, choices=[100,300,1000],
+p.add_argument('--history-limit', type=int, choices=[100,300,1000,1200],
     help='Override the chat history limit in the disposable config only')
 p.add_argument('--chat-motion', action='store_true',
     help='Capture chat opening motion at its longest supported duration in scratch only')
 p.add_argument('--chat-tabs', action='store_true',help='Exercise channel tabs and manual outgoing routing')
+p.add_argument('--chat-search', action='store_true', help='Verify Ctrl+F filters rendered history; use with --settings')
+p.add_argument('--party-roster', action='store_true', help='Verify manually selected party roster commands')
 p.add_argument('--tab-position', choices=['ABOVE','UNDER','RIGHT'],default='ABOVE',
     help='Disposable tab position for the chat-tabs test')
 a=p.parse_args()
@@ -70,24 +72,22 @@ if a.pet or a.skysoft_layout or a.copy_keyboard or a.history_limit or a.chat_mot
     (configdir/'skysoft_hud.json').write_text(json.dumps(config))
     if a.copy_keyboard:
         config['chat']['copyChat']['settings']['key']=340
-    if a.history_limit:
-        config['chat']['history']['isLongerHistoryEnabled']=True
-        config['chat']['history']['settings']['messageLimit']=a.history_limit
     if a.chat_motion:
         config['chat']['smoothChat']['settings']['chatOpenAnimationDuration']=700
         config['chat']['smoothChat']['settings']['messageAnimationDuration']=300
     if a.chat_tabs:
         config['chat']['tabs']['settings']['position']=a.tab_position
     (configdir/'skysoft_hud.json').write_text(json.dumps(config))
-    if a.pet:
-        main=json.loads((pathlib.Path(__file__).resolve().parents[1]/'data/skyblock_core/config.json').read_text())
-        main['skysoft_pet']['enabled']=True
-        (configdir/'config.json').write_text(json.dumps(main))
-    if a.skysoft_layout:
-        main=json.loads((pathlib.Path(__file__).resolve().parents[1]/'data/skyblock_core/config.json').read_text())
-        main['skysoft_layout']={key:{'x':200,'y':100,'scale':1} for key in
-            ('hotbar','armor','health','mana','experience','speed','selected_item','pet','health_text')}
-        main['future_layout_test']={'preserve':42}
+    if a.pet or a.skysoft_layout or a.history_limit:
+        main=json.loads((pathlib.Path(__file__).resolve().parents[1]/'data/skyblock_core/config.json').read_text(encoding='utf-8'))
+        if a.pet:
+            main['skysoft_pet']['enabled']=True
+        if a.skysoft_layout:
+            main['skysoft_layout']={key:{'x':200,'y':100,'scale':1} for key in
+                ('hotbar','armor','health','mana','experience','speed','selected_item','pet','health_text')}
+            main['future_layout_test']={'preserve':42}
+        if a.history_limit:
+            main['chat_tools']['history_limit']=a.history_limit
         (configdir/'config.json').write_text(json.dumps(main))
 if a.settings or a.pet or a.skysoft_layout:
     # Pinned horizon-ctl cannot synthesize F7..F10. Test the registered F8 action
@@ -704,6 +704,24 @@ try:
         if a.copy_keyboard:ctl('key','shift','tap');ctl('wait','3')
         assert clipboard()==literal_clock,clipboard()
         ctl('key','escape','tap')
+        if a.chat_search:
+            proxy.chat('Quartz search fixture')
+            proxy.chat('Granite unrelated fixture')
+            ctl('wait','8')
+            ctl('key','t','tap');ctl('type','unsent draft')
+            proxy.capture_chat_inputs=True
+            ctl('key','ctrl','down');ctl('key','f','tap');ctl('key','ctrl','up')
+            ctl('type','qUaRtZ');ctl('wait','10')
+            ctl('click-at','10',str(gh-44),'right')
+            if a.copy_keyboard:ctl('key','shift','tap')
+            ctl('wait','4')
+            assert clipboard()=='Quartz search fixture',clipboard()
+            ctl('key','enter','tap');ctl('wait','4')
+            assert not proxy.chat_inputs,proxy.chat_inputs
+            ctl('key','enter','tap');ctl('wait','4')
+            assert proxy.chat_inputs==[('chat','unsent draft')],proxy.chat_inputs
+            proxy.chat_inputs.clear()
+            proxy.capture_chat_inputs=False
         if a.chat_motion:
             ctl('key','t','tap')
             ctl('screenshot',str(root/'settings-chat-open-early.png'))
@@ -846,8 +864,37 @@ try:
             'chat_five_message_window':True,'chat_divider_blocks':True,
             'chat_timestamp_all_lines':True,'chat_copy_wrapped_parent':True,
             'chat_copy_no_timestamp':True,'chat_copy_binding':'keyboard' if a.copy_keyboard else 'right',
-            'chat_history_limit':a.history_limit,'chat_open_motion':a.chat_motion,
+            'chat_history_limit':a.history_limit,'chat_open_motion':a.chat_motion,'chat_search':a.chat_search,
             'chat_tabs':a.chat_tabs,'tab_position':a.tab_position}),flush=True)
+    if a.party_roster:
+        ctl('close')
+        # A partial /p list must not authorize any destructive action.
+        proxy.chat('Party Members (2)')
+        proxy.chat('Party Leader: TerminalTester ●')
+        ctl('wait','6');ctl('key','t','tap');ctl('wait','6')
+        left=gw-201
+        proxy.chat_inputs.clear()
+        proxy.capture_chat_inputs=True
+        ctl('click-at',str(left+50),'67');ctl('wait','5')
+        assert not proxy.chat_inputs,proxy.chat_inputs
+        proxy.chat('Party Members: FixtureGuest ●')
+        ctl('wait','8')
+        ctl('click-at',str(left+105),'49');ctl('wait','5')
+        assert proxy.chat_inputs==[('command','p promote fixtureguest')],proxy.chat_inputs
+        ctl('click-at',str(left+151),'49');ctl('wait','5')
+        assert len(proxy.chat_inputs)==1,proxy.chat_inputs
+        ctl('click-at',str(left+151),'49');ctl('wait','5')
+        assert proxy.chat_inputs[-1]==('command','p kick fixtureguest'),proxy.chat_inputs
+        ctl('click-at',str(left+50),'67');ctl('wait','5')
+        assert len(proxy.chat_inputs)==2,proxy.chat_inputs
+        ctl('click-at',str(left+50),'67');ctl('wait','5')
+        assert proxy.chat_inputs[-1]==('command','p disband'),proxy.chat_inputs
+        ctl('click-at',str(left+10),'67');ctl('wait','5')
+        assert proxy.chat_inputs[-1]==('command','p leave'),proxy.chat_inputs
+        assert len(proxy.chat_inputs)==4,proxy.chat_inputs
+        proxy.capture_chat_inputs=False
+        ctl('key','escape','tap')
+        print(json.dumps({'party_roster':True,'waits_for_complete_roster':True,'confirms_kick_and_disband':True}),flush=True)
     if a.dungeon_helpers:
         ctl('close')
         # A registered key must not drop anything in a dungeon before its start.

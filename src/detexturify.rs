@@ -57,7 +57,11 @@ pub fn model(
     } {
         return Some(sword);
     }
-    items().get(id.as_ref())?["model"].as_str()
+    catalog_model(id.as_ref())
+}
+
+pub(super) fn catalog_model(id: &str) -> Option<&'static str> {
+    items().get(canonical_id(id).as_ref())?["model"].as_str()
 }
 
 fn canonical_id(id: &str) -> Cow<'_, str> {

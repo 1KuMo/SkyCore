@@ -1,0 +1,1049 @@
+{
+  "mining": [
+    {
+      "id": "gem_lover",
+      "name": "Gem Lover",
+      "location": [
+        4,
+        3
+      ],
+      "type": "PERK",
+      "max": 20
+    },
+    {
+      "id": "sheer_force",
+      "name": "Sheer Force",
+      "location": [
+        6,
+        9
+      ],
+      "type": "ABILITY"
+    },
+    {
+      "id": "pickobulus",
+      "name": "Pickobulus",
+      "location": [
+        5,
+        1
+      ],
+      "type": "ABILITY"
+    },
+    {
+      "id": "efficient_miner",
+      "name": "Efficient Miner",
+      "location": [
+        3,
+        2
+      ],
+      "type": "PERK",
+      "max": 100
+    },
+    {
+      "name": "Tier 2",
+      "location": [
+        -2,
+        1
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<purple>2 Token of the Mountain",
+        "<gold>Access to the Forge",
+        "<dark_gray>+<gold>New Forgeable Items"
+      ]
+    },
+    {
+      "id": "luck_of_the_cave",
+      "name": "Luck of the Cave",
+      "location": [
+        1,
+        2
+      ],
+      "type": "PERK",
+      "max": 45
+    },
+    {
+      "id": "maniac_miner",
+      "name": "Maniac Miner",
+      "location": [
+        6,
+        5
+      ],
+      "type": "ABILITY"
+    },
+    {
+      "id": "sky_mall",
+      "name": "Sky Mall",
+      "location": [
+        0,
+        3
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "mining_master",
+      "name": "Mining Master",
+      "location": [
+        3,
+        9
+      ],
+      "type": "PERK",
+      "max": 10
+    },
+    {
+      "id": "mining_speed_boost",
+      "name": "Mining Speed Boost",
+      "location": [
+        1,
+        1
+      ],
+      "type": "ABILITY"
+    },
+    {
+      "id": "old_school",
+      "name": "Old-School",
+      "location": [
+        1,
+        3
+      ],
+      "type": "PERK",
+      "max": 20
+    },
+    {
+      "id": "no_stone_unturned",
+      "name": "No Stone Unturned",
+      "location": [
+        1,
+        7
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "surveyor",
+      "name": "Surveyor",
+      "location": [
+        5,
+        7
+      ],
+      "type": "PERK",
+      "max": 20
+    },
+    {
+      "id": "daily_grind",
+      "name": "Daily Grind",
+      "location": [
+        1,
+        4
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "precision_mining",
+      "name": "Precision Mining",
+      "location": [
+        2,
+        1
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "quick_forge",
+      "name": "Quick Forge",
+      "location": [
+        5,
+        2
+      ],
+      "type": "PERK",
+      "max": 20
+    },
+    {
+      "id": "strong_arm",
+      "name": "Strong Arm",
+      "location": [
+        2,
+        7
+      ],
+      "type": "PERK",
+      "max": 100
+    },
+    {
+      "id": "warm_heart",
+      "name": "Warm Heart",
+      "location": [
+        4,
+        7
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "core_of_the_mountain",
+      "name": "Core of the Mountain",
+      "location": [
+        3,
+        4
+      ],
+      "type": "CORE",
+      "max": 10,
+      "rewards": [
+        "<dark_gray>+<purple>1 Token of the Mountain",
+        "<dark_gray>+<red>1 Pickaxe Ability Level",
+        "<green>+1 Commission Slot",
+        "<dark_gray>+<dark_green>1 Base Mithril Powder <gray>when mining",
+        "<dark_green>Mithril",
+        "<dark_gray>+<dark_purple>2 Token of the Mountain",
+        "<dark_gray>+<light_purple>2 Base Gemstone Powder <gray>when",
+        "<gray>mining <light_purple>Gemstones",
+        "<dark_gray>+<dark_purple>3 Token of the Mountain",
+        "<dark_gray>+<aqua>3 Base Glacite Powder <gray>when mining",
+        "<gray>Glacite",
+        "<dark_gray>+<green>10% chance <gray>for <aqua>Glacite Mineshafts",
+        "<gray>to spawn",
+        "<dark_gray>+<dark_purple>5 Token of the Mountain"
+      ]
+    },
+    {
+      "id": "mineshaft_mayhem",
+      "name": "Mineshaft Mayhem",
+      "location": [
+        6,
+        7
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "name": "Tier 9",
+      "location": [
+        -2,
+        8
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<purple>2 Token of the Mountain",
+        "<dark_gray>+<gold>New Forgeable Items"
+      ]
+    },
+    {
+      "id": "vanguard_seeker",
+      "name": "Vanguard Seeker",
+      "location": [
+        5,
+        9
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "name": "Tier 8",
+      "location": [
+        -2,
+        7
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<purple>2 Token of the Mountain",
+        "<dark_gray>+<gold>New Forgeable Items"
+      ]
+    },
+    {
+      "id": "powder_buff",
+      "name": "Powder Buff",
+      "location": [
+        3,
+        6
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "steady_hand",
+      "name": "Steady Hand",
+      "location": [
+        3,
+        7
+      ],
+      "type": "PERK",
+      "max": 100
+    },
+    {
+      "id": "speedy_mineman",
+      "name": "Speedy Mineman",
+      "location": [
+        1,
+        6
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "daily_powder",
+      "name": "Daily Powder",
+      "location": [
+        5,
+        4
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "lonesome_miner",
+      "name": "Lonesome Miner",
+      "location": [
+        4,
+        5
+      ],
+      "type": "PERK",
+      "max": 45
+    },
+    {
+      "id": "fortunate_mineman",
+      "name": "Fortunate Mineman",
+      "location": [
+        5,
+        6
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "seasoned_mineman",
+      "name": "Seasoned Mineman",
+      "location": [
+        5,
+        3
+      ],
+      "type": "PERK",
+      "max": 100
+    },
+    {
+      "id": "rags_to_riches",
+      "name": "Rags to Riches",
+      "location": [
+        3,
+        8
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "name": "Tier 1",
+      "location": [
+        -2,
+        0
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<purple>1 Token of the Mountain"
+      ]
+    },
+    {
+      "id": "miners_blessing",
+      "name": "Miner's Blessing",
+      "location": [
+        0,
+        7
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "gemstone_infusion",
+      "name": "Gemstone Infusion",
+      "location": [
+        0,
+        9
+      ],
+      "type": "ABILITY"
+    },
+    {
+      "id": "professional",
+      "name": "Professional",
+      "location": [
+        2,
+        3
+      ],
+      "type": "PERK",
+      "max": 140
+    },
+    {
+      "id": "dead_mans_chest",
+      "name": "Dead Man's Chest",
+      "location": [
+        4,
+        9
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "metal_head",
+      "name": "Metal Head",
+      "location": [
+        1,
+        8
+      ],
+      "type": "PERK",
+      "max": 20
+    },
+    {
+      "id": "blockhead",
+      "name": "Blockhead",
+      "location": [
+        1,
+        5
+      ],
+      "type": "PERK",
+      "max": 20
+    },
+    {
+      "id": "mole",
+      "name": "Mole",
+      "location": [
+        3,
+        3
+      ],
+      "type": "PERK",
+      "max": 200
+    },
+    {
+      "id": "mining_speed",
+      "name": "Mining Speed",
+      "location": [
+        3,
+        0
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "name": "Tier 6",
+      "location": [
+        -2,
+        5
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<purple>2 Token of the Mountain",
+        "<dark_gray>+<green>1 Forge Slot",
+        "<dark_gray>+<gold>New Forgeable Items"
+      ]
+    },
+    {
+      "id": "great_explorer",
+      "name": "Great Explorer",
+      "location": [
+        5,
+        5
+      ],
+      "type": "PERK",
+      "max": 20
+    },
+    {
+      "name": "Tier 5",
+      "location": [
+        -2,
+        4
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<purple>2 Token of the Mountain",
+        "<dark_gray>+<green>1 Forge Slot",
+        "<dark_gray>+<gold>New Forgeable Items"
+      ]
+    },
+    {
+      "id": "anomalous_desire",
+      "name": "Tunnel Vision",
+      "location": [
+        0,
+        5
+      ],
+      "type": "ABILITY"
+    },
+    {
+      "id": "front_loaded",
+      "name": "Front Loaded",
+      "location": [
+        6,
+        3
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "titanium_insanium",
+      "name": "Titanium Insanium",
+      "location": [
+        4,
+        1
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "name": "Tier 3",
+      "location": [
+        -2,
+        2
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<purple>2 Token of the Mountain",
+        "<dark_gray>+<green>1 Forge Slot",
+        "<dark_gray>+<gold>New Forgeable Items"
+      ]
+    },
+    {
+      "id": "gifts_from_the_departed",
+      "name": "Gifts from the Departed",
+      "location": [
+        2,
+        9
+      ],
+      "type": "PERK",
+      "max": 100
+    },
+    {
+      "name": "Tier 4",
+      "location": [
+        -2,
+        3
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<purple>2 Token of the Mountain",
+        "<dark_gray>+<green>1 Forge Slot",
+        "<dark_gray>+<gold>New Forgeable Items",
+        "<light_purple>Access to the <dark_purple>Crystal Hollows"
+      ]
+    },
+    {
+      "id": "mining_fortune",
+      "name": "Mining Fortune",
+      "location": [
+        3,
+        1
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "crystalline",
+      "name": "Crystalline",
+      "location": [
+        1,
+        9
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "keep_it_cool",
+      "name": "Keep It Cool",
+      "location": [
+        3,
+        5
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "subterranean_fisher",
+      "name": "Subterranean Fisher",
+      "location": [
+        2,
+        5
+      ],
+      "type": "PERK",
+      "max": 40
+    },
+    {
+      "id": "eager_adventurer",
+      "name": "Eager Adventurer",
+      "location": [
+        5,
+        8
+      ],
+      "type": "PERK",
+      "max": 100
+    },
+    {
+      "name": "Tier 7",
+      "location": [
+        -2,
+        6
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<purple>2 Token of the Mountain",
+        "<dark_gray>+<green>1 Forge Slot",
+        "<dark_gray>+<gold>New Forgeable Items"
+      ]
+    },
+    {
+      "name": "Tier 10",
+      "location": [
+        -2,
+        9
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<purple>2 Token of the Mountain",
+        "<dark_gray>+<gold>New Forgeable Items"
+      ]
+    }
+  ],
+  "foraging": [
+    {
+      "id": "forest_fisher",
+      "name": "Forest Fisher",
+      "location": [
+        1,
+        5
+      ],
+      "type": "PERK",
+      "max": 40
+    },
+    {
+      "id": "two_for_one",
+      "name": "Two-for-one",
+      "location": [
+        4,
+        7
+      ],
+      "type": "PERK",
+      "max": 100
+    },
+    {
+      "name": "Tier 2",
+      "location": [
+        -2,
+        1
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<purple>2 Token of the Mountain",
+        "<gold>Access to the Forge",
+        "<dark_gray>+<gold>New Forgeable Items"
+      ]
+    },
+    {
+      "id": "deep_waters",
+      "name": "Deep Waters",
+      "location": [
+        1,
+        2
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "essence_fortune",
+      "name": "Essence Fortune",
+      "location": [
+        2,
+        7
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "damage_boost",
+      "name": "Damage Boost",
+      "location": [
+        1,
+        1
+      ],
+      "type": "ABILITY"
+    },
+    {
+      "id": "half_full",
+      "name": "Half Full",
+      "location": [
+        5,
+        6
+      ],
+      "type": "PERK",
+      "max": 25
+    },
+    {
+      "id": "ricochet",
+      "name": "Ricochet",
+      "location": [
+        3,
+        6
+      ],
+      "type": "PERK",
+      "max": 10
+    },
+    {
+      "id": "daily_wishes",
+      "name": "Daily Wishes",
+      "location": [
+        4,
+        3
+      ],
+      "type": "PERK",
+      "max": 100
+    },
+    {
+      "id": "luck_of_the_forest",
+      "name": "Luck of the Forest",
+      "location": [
+        2,
+        1
+      ],
+      "type": "PERK",
+      "max": 40
+    },
+    {
+      "id": "forest_strength",
+      "name": "Forest Strength",
+      "location": [
+        5,
+        7
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "name": "Tier 8",
+      "location": [
+        -2,
+        7
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<green>2 Token of the Forest"
+      ]
+    },
+    {
+      "id": "foraging_madness",
+      "name": "Foraging Madness",
+      "location": [
+        1,
+        3
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "homing_axe",
+      "name": "Homing Axe",
+      "location": [
+        0,
+        5
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "free_trial",
+      "name": "Free Trial",
+      "location": [
+        5,
+        4
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "efficient_forager",
+      "name": "Efficient Forager",
+      "location": [
+        5,
+        5
+      ],
+      "type": "PERK",
+      "max": 100
+    },
+    {
+      "name": "Tier 1",
+      "location": [
+        -2,
+        0
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<purple>1 Token of the Mountain"
+      ]
+    },
+    {
+      "id": "half_empty",
+      "name": "Half Empty",
+      "location": [
+        1,
+        6
+      ],
+      "type": "PERK",
+      "max": 25
+    },
+    {
+      "id": "speed_boost",
+      "name": "Speed Boost",
+      "location": [
+        4,
+        5
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "tree_whisperer",
+      "name": "Tree Whisperer",
+      "location": [
+        1,
+        4
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "axe_toss",
+      "name": "Axe Toss",
+      "location": [
+        5,
+        1
+      ],
+      "type": "ABILITY"
+    },
+    {
+      "id": "foraging_fortune",
+      "name": "Foraging Fortune",
+      "location": [
+        3,
+        1
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "250_gifts",
+      "name": "250 Gifts",
+      "location": [
+        3,
+        3
+      ],
+      "type": "PERK",
+      "max": 40
+    },
+    {
+      "id": "strength_boost",
+      "name": "Strength Boost",
+      "location": [
+        2,
+        5
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "timber",
+      "name": "Timber",
+      "location": [
+        3,
+        7
+      ],
+      "type": "PERK",
+      "max": 10
+    },
+    {
+      "name": "Tier 6",
+      "location": [
+        -2,
+        5
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<green>2 Token of the Forest"
+      ]
+    },
+    {
+      "name": "Tier 5",
+      "location": [
+        -2,
+        4
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<green>2 Token of the Forest"
+      ]
+    },
+    {
+      "id": "beekeeper",
+      "name": "Beekeeper",
+      "location": [
+        6,
+        7
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "early_bird",
+      "name": "Early Bird",
+      "location": [
+        5,
+        3
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "precision_cutting",
+      "name": "Precision Cutting",
+      "location": [
+        6,
+        3
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "galateas_might",
+      "name": "Galatea's Might",
+      "location": [
+        5,
+        2
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "maniac_slicer",
+      "name": "Maniac Slicer",
+      "location": [
+        6,
+        5
+      ],
+      "type": "ABILITY"
+    },
+    {
+      "id": "iron_lungs",
+      "name": "Iron Lung",
+      "location": [
+        2,
+        3
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "center_of_the_forest",
+      "name": "Center of the Forest",
+      "location": [
+        3,
+        4
+      ],
+      "type": "CORE",
+      "max": 5,
+      "rewards": [
+        "<dark_gray>+</dark_gray><red>1 Axe Ability Level</red>",
+        "<dark_gray>+</dark_gray><green>1 Token of the Forest</green>",
+        "<dark_gray>+</dark_gray><dark_green>5%  Sweep</dark_green><gray>.</gray>",
+        "<dark_gray>+</dark_gray><dark_aqua>20 Forest Whispers </dark_aqua><gray>per Tree Gift.</gray>",
+        "<dark_gray>+</dark_gray><dark_aqua>2 Forest Whispers </dark_aqua><gray>per</gray>",
+        "<gray>Fig/Mangrove logs cut.</gray>",
+        "<dark_gray>+</dark_gray><dark_green>10%  Sweep</dark_green><gray>.</gray>",
+        "<dark_gray>+</dark_gray><red>1 Axe Ability Level</red>",
+        "<dark_gray>+</dark_gray><dark_green>5%  Sweep</dark_green><gray>.</gray>",
+        "<dark_gray>+</dark_gray><dark_aqua>20 Forest Whispers </dark_aqua><gray>per Tree Gift.</gray>",
+        "<dark_gray>+</dark_gray><dark_aqua>2 Forest Whispers </dark_aqua><gray>per</gray>",
+        "<gray>Fig/Mangrove logs cut.</gray>",
+        "<dark_gray>+</dark_gray><dark_green>10%  Sweep</dark_green><gray>.</gray>",
+        "<dark_gray>+</dark_gray><green>2 Token of the Forest</green>"
+      ]
+    },
+    {
+      "name": "Tier 3",
+      "location": [
+        -2,
+        2
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<green>2 Token of the Forest"
+      ]
+    },
+    {
+      "name": "Tier 4",
+      "location": [
+        -2,
+        3
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<green>2 Token of the Forest"
+      ]
+    },
+    {
+      "id": "lottery",
+      "name": "Lottery",
+      "location": [
+        0,
+        3
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "monster_hunter",
+      "name": "Monster Hunter",
+      "location": [
+        0,
+        7
+      ],
+      "type": "UNLEVELABLE"
+    },
+    {
+      "id": "collector",
+      "name": "Collector",
+      "location": [
+        4,
+        1
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "name": "Tier 7",
+      "location": [
+        -2,
+        6
+      ],
+      "type": "TIER",
+      "rewards": [
+        "<dark_gray>+<green>2 Token of the Forest"
+      ]
+    },
+    {
+      "id": "starlyn_supreme",
+      "name": "Starlyn Supreme",
+      "location": [
+        3,
+        5
+      ],
+      "type": "PERK",
+      "max": 100
+    },
+    {
+      "id": "hunters_luck",
+      "name": "Hunter's Luck",
+      "location": [
+        3,
+        2
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "sweep",
+      "name": "Sweep",
+      "location": [
+        3,
+        0
+      ],
+      "type": "PERK",
+      "max": 50
+    },
+    {
+      "id": "forest_speed",
+      "name": "Forest Speed",
+      "location": [
+        1,
+        7
+      ],
+      "type": "PERK",
+      "max": 50
+    }
+  ]
+}

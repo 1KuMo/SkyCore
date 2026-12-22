@@ -74,8 +74,9 @@ platform, observed behavior and remaining unknowns, with private paths removed.
 
 ## CI
 
-The GitHub workflow checks hygiene and formatting, bootstraps the exact source
-SDK and runs the locked tests on Linux. It does not replace a native smoke test.
+The [GitHub workflow](../.github/workflows/checks.yml) checks hygiene and formatting,
+bootstraps the exact source SDK and runs the locked tests on Linux and Windows.
+It does not build or launch a Horizon client on either platform.
 Dependency upgrades, engine pins and live-service schema changes require
 targeted review and regression tests.
 

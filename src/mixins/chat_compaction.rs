@@ -185,7 +185,8 @@ fn compact_chat(chat: &mut Chat, message: &mut Message) {
     }
     let mut tab_text=message.content.strip_legacy().plain();
     let divider = is_divider(&message.content);
-    let key = if divider {
+    let compact = skyblock_core::chat_compaction_enabled();
+    let key = if divider || !compact {
         String::new()
     } else {
         let json = ::serde_json::to_string(&text(&message.content))
@@ -202,11 +203,11 @@ fn compact_chat(chat: &mut Chat, message: &mut Message) {
         let original = std::mem::replace(&mut message.content, CoreText::empty());
         message.content = CoreText::empty().append(timestamp).append(original);
     }
-    let merge = skyblock_core::compact_chat_line(
+    let merge = compact.then(|| skyblock_core::compact_chat_line(
         &key,
         line_id(&message.content, message.added),
         divider,
-    );
+    )).flatten();
     if let Some(merge) = &merge {
         tab_text.push_str(&skyblock_core::chat_counter(merge.count));
         // Remove the previously displayed occurrence(s) by identity, together
@@ -240,7 +241,7 @@ fn compact_chat(chat: &mut Chat, message: &mut Message) {
     // Appending the grey suffix rebuilds the rendered span buffer. Record the
     // final identity so the next replacement removes the displayed message.
     // Dividers are never stored in the table.
-    if !divider {
+    if compact && !divider {
         skyblock_core::identify_chat_line(&key, line_id(&message.content, message.added));
     }
     if chat.messages.len()>=chat.history_capacity() {

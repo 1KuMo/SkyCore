@@ -4,10 +4,12 @@ use super::*;
 
 impl State {
     pub(super) fn tick_client(&self, host: &mut dyn ClientHost) {
-        if self.in_skyblock.load(Ordering::Relaxed)
-            && self.config.get().is_some_and(|c| c.storage_previews)
-        {
-            self.storage_viewer.lock().unwrap().activate_pending(host);
+        if self.config.get().is_some_and(|c| c.storage_previews) {
+            let mut storage = self.storage_viewer.lock().unwrap();
+            if self.in_skyblock.load(Ordering::Relaxed) {
+                storage.activate_pending(host);
+            }
+            storage.flush_closed(host);
         }
         inventory_buttons::tick(host);
         chat_copy::feedback(host);
@@ -403,12 +405,29 @@ impl State {
                     let detected_room = self.room_detection.lock().unwrap().room.clone();
                     let room = projection_room.as_deref().or(detected_room.as_deref());
                     let current_scope = projection_scope.or(Some(tile));
-                    invalidate_weirdos_scope(
-                        &mut self.weirdos.lock().unwrap(),
-                        room,
-                        current_scope,
-                    );
                     let active_projection = self.projection.lock().unwrap().clone();
+                    {
+                        let mut weirdos = self.weirdos.lock().unwrap();
+                        let projection = active_projection
+                            .as_ref()
+                            .filter(|p| p.tiles.contains(&tile));
+                        if config.puzzle_three_weirdos {
+                            invalidate_weirdos_scope(
+                                &mut weirdos,
+                                projection.map(|p| p.room.as_str()),
+                                Some(tile),
+                            );
+                            if let Some(projection) = projection {
+                                dungeon_puzzles::resolve_weirdo_clues(
+                                    host,
+                                    projection,
+                                    &mut weirdos,
+                                );
+                            }
+                        } else {
+                            *weirdos = WeirdosState::default();
+                        }
+                    }
                     let _puzzle_timer = PhaseTimer::start(9);
                     {
                         let mut boulder = self.boulder.lock().unwrap();
@@ -524,9 +543,9 @@ impl State {
                             *ice_fill = IceSolverState::default();
                             *self.last_ice_fill_scan.lock().unwrap() = None;
                         } else if let (Some(projection), Some(scope)) = (
-                            active_projection.as_ref().filter(|projection| {
-                                projection.room == "Ice Fill" && projection.terracotta_found
-                            }),
+                            active_projection
+                                .as_ref()
+                                .filter(|projection| projection.room == "Ice Fill"),
                             current_scope,
                         ) && (ice_fill.scope != Some(scope)
                             || due_after(&self.last_ice_fill_scan, Duration::from_millis(300)))

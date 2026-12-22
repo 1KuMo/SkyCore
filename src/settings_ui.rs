@@ -223,6 +223,12 @@ fn load(host: &dyn ClientHost) -> Result<Value, String> {
     defaults["skysoft_information"] = crate::skysoft_server_info::Settings::defaults_json(
         crate::skysoft_hud::load_information_config(host),
     );
+    defaults["chat_tools"] = crate::skysoft_hud::chat_tool_defaults();
+    let mut hud = crate::skysoft_hud::layout_toggle_defaults();
+    if let Some(layout) = defaults.get("skysoft_layout") {
+        merge(&mut hud, layout.clone());
+    }
+    defaults["skysoft_layout"] = hud;
     let path = ConfigPath::new(FILE).map_err(|e| e.to_string())?;
     match host.data_files().read(&path) {
         Ok(bytes) => {
@@ -383,6 +389,9 @@ impl Screen {
         }
     }
     fn sync_search(&mut self) {
+        if self.normalized_search.is_empty() != self.search.is_empty() {
+            self.panel_scroll = 0.0;
+        }
         self.normalized_search = self.search.to_lowercase();
         self.scroll.fill(0.0);
     }
@@ -400,6 +409,11 @@ impl Screen {
         format!("/settings_panel_positions/{}", self.panels[panel].label)
     }
 
+    fn panel_visible(&self, panel: usize) -> bool {
+        self.normalized_search.is_empty()
+            || (0..self.panels[panel].groups.len()).any(|group| self.group_visible(panel, group))
+    }
+
     fn panel_position(&self, panel: usize) -> [f32; 2] {
         let w = self.size[0] / self.scale;
         let h = self.size[1] / self.scale;
@@ -407,8 +421,9 @@ impl Screen {
             pos
         } else {
             let path = self.panel_path(panel);
-            if self.value.pointer(&path).is_none() {
-                return [20.0 + panel as f32 * 260.0 - self.panel_scroll, 100.0];
+            if self.value.pointer(&path).is_none() || !self.normalized_search.is_empty() {
+                let column = (0..panel).filter(|&p| self.panel_visible(p)).count();
+                return [20.0 + column as f32 * 260.0 - self.panel_scroll, 100.0];
             }
             [
                 number(&self.value, &format!("{path}/x"), 20.0),
@@ -583,6 +598,10 @@ impl Screen {
         Rect(x, y, h.size[0] * s, h.size[1] * s)
     }
     pub(super) fn mouse_dragged(&mut self, mouse: [f32; 2]) -> bool {
+        if let Some(profile) = &mut self.profile {
+            profile.mouse_dragged(mouse);
+            return true;
+        }
         if self.inventory_editor {
             crate::inventory_buttons::editor_drag(mouse);
             return true;
@@ -675,6 +694,10 @@ impl Screen {
         true
     }
     pub(super) fn mouse_released(&mut self, host: &dyn ClientHost) {
+        if let Some(profile) = &mut self.profile {
+            profile.mouse_released();
+            return;
+        }
         if self.inventory_editor {
             crate::inventory_buttons::editor_release(host);
             return;
@@ -722,6 +745,10 @@ impl Screen {
         amount: f64,
         horizontal: f64,
     ) {
+        if let Some(profile) = &mut self.profile {
+            profile.scroll(mouse, amount);
+            return;
+        }
         if self.inventory_editor {
             crate::inventory_buttons::editor_scroll(host, mouse, amount);
             return;
@@ -750,11 +777,16 @@ impl Screen {
             horizontal
         };
         if horizontal != 0.0 {
-            let max =
-                (self.panels.len() as f32 * 260.0 + 20.0 - self.size[0] / self.scale).max(0.0);
+            let count = (0..self.panels.len())
+                .filter(|&panel| self.panel_visible(panel))
+                .count();
+            let max = (count as f32 * 260.0 + 20.0 - self.size[0] / self.scale).max(0.0);
             self.panel_scroll = (self.panel_scroll - horizontal as f32 * 30.0).clamp(0.0, max);
         } else {
             for &p in self.panel_order.iter().rev() {
+                if !self.panel_visible(p) {
+                    continue;
+                }
                 let [x, y] = self.panel_position(p);
                 let body_y = y + 40.0;
                 let body_h = self.panel_height(p) + self.scroll[p] + 10.0;
@@ -956,13 +988,17 @@ impl Screen {
         host: &dyn ClientHost,
         draw: &mut dyn DrawContext,
         mouse: [f32; 2],
+        market: &crate::economy::Market,
     ) {
+        self.init(host);
         if let Some(profile) = &mut self.profile {
             paint::clear();
-            profile.draw(host, draw, mouse);
+            let enchant_colors = self.value["inventory_features"]["enchant_colors"]
+                .as_bool()
+                .unwrap_or(true);
+            profile.draw(host, draw, mouse, market, enchant_colors);
             return;
         }
-        self.init(host);
         self.mouse = mouse;
         self.size = draw.size();
         if self.inventory_editor {
@@ -1019,6 +1055,9 @@ impl Screen {
         );
         for index in 0..self.panel_order.len() {
             let p = self.panel_order[index];
+            if !self.panel_visible(p) {
+                continue;
+            }
             let [x, top] = self.panel_position(p);
             let body = self.panel_height(p);
             self.scroll[p] = self.scroll[p].clamp(-body.max(0.0), 0.0);
@@ -1292,11 +1331,30 @@ mod tests {
         s.open.insert((0, 3), true);
         frame(&mut s);
         assert_eq!(s.hovered([210.0, 205.0]), Some(Target::Item(0, 3, 0)));
-        assert_eq!(s.hovered([210.0, 255.0]), None);
+        assert_eq!(s.hovered([210.0, 255.0]), Some(Target::Number(0, 3, 4)));
+        assert_eq!(s.hovered([210.0, 305.0]), Some(Target::PanelBody));
         s.scroll[0] = -100.0;
         frame(&mut s);
         assert_eq!(s.hovered([210.0, 105.0]), Some(Target::Panel(0)));
         assert_eq!(s.hovered([w_search_center(), 990.0]), Some(Target::Search));
+    }
+    #[test]
+    fn search_brings_late_categories_onscreen_without_changing_saved_layout() {
+        let mut s = screen();
+        let panel = s
+            .panels
+            .iter()
+            .position(|panel| panel.label == "Chat & Profiles")
+            .unwrap();
+        s.value["settings_panel_positions"]["Chat & Profiles"] =
+            serde_json::json!({"x": 400, "y": 120});
+        s.search = "Session History".into();
+        s.sync_search();
+        frame(&mut s);
+        assert_eq!(s.hovered([20.0, 101.0]), Some(Target::Panel(panel)));
+        s.search.clear();
+        s.sync_search();
+        assert_eq!(s.panel_position(panel), [400.0, 120.0]);
     }
     fn w_search_center() -> f32 {
         960.0

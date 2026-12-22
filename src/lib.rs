@@ -156,6 +156,7 @@ mod skysoft_actionbar;
 pub use mask_hud::ping as mask_server_ping;
 pub use mask_hud::take_alert as take_mask_alert;
 mod skysoft_hud;
+pub use skysoft_hud::{chat_compaction_enabled, chat_search_enabled};
 mod skysoft_hud_draw;
 mod skysoft_server_info;
 pub use skysoft_server_info::{
@@ -593,6 +594,7 @@ struct Config {
     croesus_runs: bool,
     tooltip_scroll: bool,
     enchant_colors: bool,
+    profile_viewer: bool,
     storage_previews: bool,
     storage_overlay: storage_viewer::Settings,
     auction_clipboard: bool,
@@ -661,6 +663,7 @@ impl Default for Config {
             croesus_runs: true,
             tooltip_scroll: true,
             enchant_colors: true,
+            profile_viewer: true,
             storage_previews: true,
             storage_overlay: storage_viewer::Settings::default(),
             auction_clipboard: true,
@@ -790,6 +793,8 @@ struct WeirdosState {
     correct: Option<[i32; 3]>,
     wrong: HashSet<[i32; 3]>,
     conflict: bool,
+    pending: HashMap<String, dungeon_puzzles::WeirdoClue>,
+    retry_at: Option<Instant>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1990,7 +1995,8 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ChatHistoryCapacityEvent,
     ) -> Option<u32> {
-        Some(event.vanilla.max(skysoft_hud::chat_history_limit(host)))
+        self.config.get_or_init(|| load_config(host));
+        Some(event.vanilla.max(skysoft_hud::current_chat_history_limit()))
     }
 
     fn input_key(&self, host: &mut dyn ClientHost, event: &mut mod_api::InputKeyEvent<'_>) {
@@ -2114,7 +2120,7 @@ impl Hooks for State {
                 );
                 let mut storage = self.storage_viewer.lock().unwrap();
                 storage.configure(&config.storage_overlay);
-                storage.observe(host, false);
+                storage.observe(host, false, true);
                 storage.render(host, event.draw, event.screen.mouse);
                 return Flow::Cancel;
             }
@@ -2204,6 +2210,22 @@ impl Hooks for State {
             } else {
                 Flow::Continue
             };
+        }
+        if self.in_skyblock.load(Ordering::Relaxed)
+            && self
+                .config
+                .get()
+                .is_some_and(|config| config.storage_previews && config.storage_overlay.enabled)
+            && storage_viewer::Viewer::is_storage_screen(host)
+            && (vanilla_key_matches(host, "key.drop", event.key)
+                || self.storage_viewer.lock().unwrap().hotbar_key(
+                    host,
+                    event.screen.mouse,
+                    event.key,
+                    event.repeat,
+                ))
+        {
+            return Flow::Cancel;
         }
         if self.terminal_active(host) {
             if event.key == "key.keyboard.escape"
@@ -2337,6 +2359,12 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>,
     ) -> Flow {
+        if event.screen.id == "chat"
+            && self.config.get().is_some_and(|c| c.party_helper.roster_hud)
+            && party_helper::roster_click(event.screen.mouse, event.button)
+        {
+            return Flow::Cancel;
+        }
         if event.screen.id == "chat" {
             chat_tabs::clear_keyboard_focus();
         }
@@ -2359,24 +2387,13 @@ impl Hooks for State {
         }
         if self.in_skyblock.load(Ordering::Relaxed) {
             let config = self.config.get_or_init(|| load_config(host));
-            if config.storage_previews
-                && config.storage_overlay.enabled
-                && self.storage_viewer.lock().unwrap().click(
-                    host,
-                    event.screen.mouse,
-                    event.button,
-                    event.modifiers,
-                )
-            {
-                return Flow::Cancel;
-            }
             let storage_screen = config.storage_previews
                 && config.storage_overlay.enabled
                 && storage_viewer::Viewer::is_storage_screen(host);
             if storage_screen {
-                // The original menu is hidden by the overlay. Never let a
-                // click on its invisible slots fall through to vanilla.
-                return Flow::Cancel;
+                // ContainerMouseInputPre owns the live menu and consumes these
+                // coordinates before vanilla can see the hidden slots.
+                return Flow::Continue;
             }
             let browser = self.item_browser.lock().unwrap();
             let reserved = browser
@@ -2449,7 +2466,7 @@ impl Hooks for State {
                     && storage_viewer::Viewer::is_storage_screen(host)
             })
         {
-            return Flow::Cancel;
+            return Flow::Continue;
         }
         if event.screen.id == "mod" && host.mod_screen() == Some(MOD_ID) {
             self.settings
@@ -2500,10 +2517,9 @@ impl Hooks for State {
             if self.in_skyblock.load(Ordering::Relaxed)
                 && host.screen_menu().is_some()
                 && event.stack.is_some()
-                && self
-                    .config
-                    .get()
-                    .is_some_and(|c| c.economy.enabled || c.tooltip_scroll || c.enchant_colors)
+                && self.config.get().is_some_and(|c| {
+                    c.economy.enabled || c.tooltip_scroll || c.enchant_colors || c.storage_previews
+                })
                 && event
                     .elements
                     .iter()
@@ -2529,10 +2545,24 @@ impl Hooks for State {
                 {
                     item_tooltips::color_enchants(host, event.draw, stack, &mut lines);
                 }
+                let preview = if self.config.get().is_some_and(|c| c.storage_previews)
+                    && let Some(stack) = event.stack
+                {
+                    let economy = self.economy.lock().unwrap();
+                    self.storage_viewer.lock().unwrap().tooltip_for(
+                        host,
+                        stack,
+                        host.cursor(),
+                        &economy.market,
+                        &mut lines,
+                    )
+                } else {
+                    None
+                };
                 self.item_tooltips
                     .lock()
                     .unwrap()
-                    .capture(host, lines, host.cursor());
+                    .capture(host, lines, host.cursor(), preview);
                 return Flow::Cancel;
             }
             Flow::Continue
@@ -2576,7 +2606,7 @@ impl Hooks for State {
                 && config.storage_overlay.enabled
                 && storage_viewer::Viewer::is_storage_screen(host);
             if storage_screen {
-                return Flow::Cancel;
+                return Flow::Continue;
             }
             let browser = self.item_browser.lock().unwrap();
             let reserved = browser
@@ -2664,6 +2694,12 @@ impl Hooks for State {
             return;
         }
         let config = self.config.get_or_init(|| load_config(host));
+        party_finder_classes::color_levels(
+            host,
+            event.stack,
+            event.lines,
+            &config.party_finder_classes,
+        );
         if let Some(line) = self.finder_classes.lock().unwrap().missing_line(
             host,
             event.stack,
@@ -2724,6 +2760,11 @@ impl Hooks for State {
         auction_clipboard::render(event.draw);
         if event.screen.id == "chat" {
             chat_tabs::render(event.draw, event.screen.mouse);
+            party_helper::roster_hud(
+                event.draw,
+                &self.config.get_or_init(|| load_config(host)).party_helper,
+                true,
+            );
             return;
         }
         // Horizon's native mod screen is intentionally empty; draw the complete
@@ -2731,10 +2772,13 @@ impl Hooks for State {
         // specifies. Drawing it in Render.Pre can be lost when the empty screen
         // is rebuilt during resize/open transitions.
         if event.screen.id == "mod" && host.mod_screen() == Some(MOD_ID) {
-            self.settings
-                .lock()
-                .unwrap()
-                .render(host, event.draw, event.screen.mouse);
+            let economy = self.economy.lock().unwrap();
+            self.settings.lock().unwrap().render(
+                host,
+                event.draw,
+                event.screen.mouse,
+                &economy.market,
+            );
             return;
         }
         if self.in_skyblock.load(Ordering::Relaxed) {
@@ -2748,7 +2792,10 @@ impl Hooks for State {
                 .map(|l| [l.panel[0], 0.0, l.panel[2], l.search[1] + 24.0]);
             let allowed = !browser.viewer();
             drop(browser);
-            if allowed && !storage_screen {
+            if storage_screen {
+                return;
+            }
+            if allowed {
                 inventory_buttons::render(
                     host,
                     event.draw,
@@ -2860,7 +2907,7 @@ impl Hooks for State {
                 let _profile =
                     inventory_perf::Sample::start(inventory_perf::Pass::Storage, in_inventory);
                 let mut storage = self.storage_viewer.lock().unwrap();
-                storage.observe(host, false);
+                storage.observe(host, false, false);
             }
         }
         if self.terminal_active(host) {
@@ -2881,10 +2928,10 @@ impl Hooks for State {
             let mut storage = self.storage_viewer.lock().unwrap();
             if self.in_skyblock.load(Ordering::Relaxed)
                 && self.config.get().is_some_and(|c| c.storage_previews)
+                && storage_viewer::Viewer::is_storage_screen(host)
             {
-                storage.observe(host, true);
+                storage.observe(host, true, false);
             }
-            storage.save(host);
             storage.close_overlay();
         }
         self.settings.lock().unwrap().close(host);
@@ -2921,6 +2968,9 @@ impl Hooks for State {
         }
         let config = self.config.get_or_init(|| load_config(host));
         skysoft_hud::render(host, event.draw, config.skysoft_information);
+        if host.playing() {
+            party_helper::roster_hud(event.draw, &config.party_helper, false);
+        }
         mask_hud::render(host, event.draw, &config.masks);
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;
         if !in_catacombs {
@@ -3240,6 +3290,36 @@ impl Hooks for State {
         host: &mut dyn ClientHost,
         event: &mut mod_api::ContainerMouseInputPreEvent,
     ) -> Flow {
+        if self.in_skyblock.load(Ordering::Relaxed)
+            && self
+                .config
+                .get()
+                .is_some_and(|config| config.storage_previews && config.storage_overlay.enabled)
+            && storage_viewer::Viewer::is_storage_screen(host)
+        {
+            let mouse = host.cursor();
+            let mut storage = self.storage_viewer.lock().unwrap();
+            match event.input {
+                mod_api::ContainerMouseInput::Button {
+                    button,
+                    pressed: true,
+                } => {
+                    storage.click(host, mouse, button, event.modifiers);
+                }
+                mod_api::ContainerMouseInput::Button {
+                    button,
+                    pressed: false,
+                } => {
+                    storage.release(host, mouse, button);
+                }
+                mod_api::ContainerMouseInput::Drag { button, .. } => {
+                    storage.drag(host, mouse, button)
+                }
+                _ => {}
+            }
+            storage.activate_pending(host);
+            return Flow::Cancel;
+        }
         if self.terminal_active(host) {
             let config = self.config.get_or_init(|| load_config(host));
             if let mod_api::ContainerMouseInput::Button {
@@ -3321,6 +3401,11 @@ impl Hooks for State {
         let mut words = event.command.split_whitespace();
         if words.next() != Some("pv") {
             return Flow::Continue;
+        }
+        if !self.config.get_or_init(|| load_config(host)).profile_viewer {
+            let _ = host.chat_line(Text::literal("Profile Viewer is disabled in F8."));
+            event.cancelled = true;
+            return Flow::Cancel;
         }
         let player = words
             .next()
