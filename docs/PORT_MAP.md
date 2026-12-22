@@ -1637,6 +1637,13 @@ et les performances sous Windows restent à mesurer.
   gestion partent uniquement après clic dans le chat, avec confirmation pour
   Kick et Disband. Chat, panneau de party, `/pv`, stockage et éléments SkySoft
   ont leurs réglages dans F8.
+- **Validation de ce lot** : 290 tests Rust réussis, deux ignorés, et sept
+  tests Python réussis. Build natif Linux `native-7ec3f5b-569609da5870` :
+  en client isolé, Ctrl+F filtre les messages et restaure le brouillon,
+  l'historique conserve 1 200 messages avec la limite de test, et les quatre
+  actions du panneau de party envoient les commandes attendues. La
+  compilation de contrôle pour la cible Windows MSVC est passée ; aucun
+  client Windows ni parcours Hypixel n'a été testé pour ce lot.
 - **Stockage** : le placement de l'inventaire inférieur et de la barre rapide
   suit celui de `LiveSlotPlacer` d'Enhanced Storage 2.0.0. Les clics manuels
   ciblent les slots du menu serveur courant, jamais une page mise en cache.
