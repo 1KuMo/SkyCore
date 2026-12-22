@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+pub(super) mod commands;
 mod display;
 pub(super) use display::{close_display, display_click, display_hud};
 pub use display::{party_display_skin_names, update_party_display_skins};
@@ -30,6 +31,7 @@ pub struct Settings {
     pub delay: u64,
     pub feedback: bool,
     pub instance_requeue: bool,
+    shortcuts: commands::SettingsFlags,
 }
 impl Settings {
     pub fn load(v: &Value) -> Self {
@@ -68,6 +70,7 @@ impl Settings {
                 .clamp(1.0, 10.0) as u64,
             feedback: b("feedback", true),
             instance_requeue: b("instance_requeue", false),
+            shortcuts: commands::SettingsFlags::load(&v["chat_shortcuts"]),
         }
     }
 }
@@ -115,6 +118,7 @@ struct Tracker {
     display: display::Interaction,
     skins: BTreeMap<String, String>,
     lootshare: BTreeMap<String, Instant>,
+    shortcut_at: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -649,11 +653,18 @@ pub fn scope(level: Option<LevelRef>, local: String) {
         t.skins.clear();
         t.lootshare.clear();
         t.departures.clear();
+        t.shortcut_at = None;
     }
     t.level = level;
     t.local = local;
 }
-pub fn chat(message: &Text, line: &str, in_dungeon: bool, settings: &Settings) {
+pub fn chat(
+    host: &mut dyn ClientHost,
+    message: &Text,
+    line: &str,
+    in_dungeon: bool,
+    settings: &Settings,
+) {
     let mut t = state().lock().unwrap();
     let now = Instant::now();
     if t.level.is_none() {
@@ -681,6 +692,27 @@ pub fn chat(message: &Text, line: &str, in_dungeon: bool, settings: &Settings) {
     }
     if in_dungeon && let Some((floor, master)) = end_floor(line) {
         t.ended(floor, master, settings, now);
+    }
+    if settings.enabled
+        && settings.commands
+        && t.known
+        && let Some(parts) = commands::parse(line)
+    {
+        let sender = parts[0].to_ascii_lowercase();
+        if t.members.contains(&sender)
+            && let Some(command) = commands::handle(
+                host,
+                &mut t,
+                settings,
+                &sender,
+                &parts[1].to_ascii_lowercase(),
+                &parts[2],
+                now,
+            )
+        {
+            drop(t);
+            let _ = host.send_chat(&command);
+        }
     }
 }
 pub fn tick(host: &mut dyn ClientHost, settings: &Settings) {

@@ -152,10 +152,12 @@ impl State {
         let skyblock =
             host.local_player().is_some() && (sidebar_skyblock || lower_tab.contains("skyblock"));
         self.in_skyblock.store(skyblock, Ordering::Relaxed);
-        self.finder_classes
-            .lock()
-            .unwrap()
-            .tick(host, skyblock, &config.party_finder_classes);
+        self.finder_classes.lock().unwrap().tick(
+            host,
+            skyblock,
+            &config.party_finder_classes,
+            config.party_finder.enabled && config.party_finder.helper_hud,
+        );
         self.devices
             .lock()
             .unwrap()

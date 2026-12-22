@@ -183,6 +183,46 @@ pub fn reset_server_time() {
     *PING.lock().unwrap() = Ping::new();
 }
 
+pub(super) fn party_metric(host: &dyn ClientHost, metric: &str) -> String {
+    let level = host.local_player().and_then(|player| player.level(host));
+    match metric {
+        "fps" => match FPS.load(Ordering::Relaxed) {
+            0 => "FPS: unavailable".into(),
+            value => format!("FPS: {value}"),
+        },
+        "tps" => level
+            .and_then(|level| TPS.lock().unwrap().value(level))
+            .map_or_else(
+                || "TPS: unavailable".into(),
+                |value| format!("TPS: {value:.1}"),
+            ),
+        "ping" => {
+            let ping = PING.lock().unwrap();
+            let value = (level.is_some() && ping.level == level)
+                .then_some(ping.latency)
+                .flatten();
+            let value = value.or_else(|| {
+                let local = crate::client_local_name(host)?;
+                host.client_session()
+                    .client_tab_list()?
+                    .entries
+                    .into_iter()
+                    .find(|row| row.name.eq_ignore_ascii_case(&local))
+                    .and_then(|row| u32::try_from(row.latency).ok())
+            });
+            value.map_or_else(
+                || "Ping: unavailable".into(),
+                |value| format!("Ping: {value}ms"),
+            )
+        }
+        "time" => now_time(TimestampFormat::TwentyFourHourSeconds).map_or_else(
+            || "Time: unavailable".into(),
+            |value| format!("Time: {value}"),
+        ),
+        _ => unreachable!("party command has a known metric"),
+    }
+}
+
 fn label(style: Option<&str>, name: &str, symbol: &str, value: &str) -> String {
     match style {
         Some("TEXT") => format!("{name}: {value}"),

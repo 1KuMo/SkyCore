@@ -29,8 +29,9 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Croesus runs | Green/yellow/red opening states and a green used-Kismet checkmark |
 | Visual filtering | Configurable particles, lightning bolts and sky flashes, fire overlay, falling-block models and Detexturify item models |
 | F8 interface | Movable Stella-style category panels, live settings, HUD dragging, resizing and snapping |
-| Party Finder | Highlights listings missing the class selected at Catacombs Gate; missing classes in tooltips |
+| Party Finder | Top-right join and listing summary, class highlights, and missing classes in tooltips |
 | Party Display | SkySoft-style centered faces and member names; open an inventory for **Leave**, **Disband**, **Promote to Leader** and **Kick** |
+| Party chat | Noamm shortcuts for Catacombs, Master Mode, Kuudra, warp, party management and server metrics |
 | Ability previews | Filled blue/red Etherwarp target block and Odin-style Gyrokinetic Wand range cylinder, configurable in F8 → Visuals |
 | Profile Viewer | `/pv [username]` opens the NEU-themed viewer with clickable profiles and tabs, without a personal API key |
 | SkySoft HUD | Hotbar, armor, resource bars, movable HP text, server metrics and local clock, steady hearts and experimental pet rendering |
@@ -156,6 +157,12 @@ SkySoft Party Display**. While an inventory is open, click a member for
 **Promote to Leader** or **Kick**. Party actions have explicit **Cancel** and
 **Confirm** buttons.
 
+**F8 → Party & Masks → Party Chat Shortcuts** has individual switches for
+`!f7`, `!m7`, `!t5`, `!w`, `!inv`, `!k`, `!pt`, `!ai` and metrics.
+Management shortcuts only accept your own chat messages by default; enable
+**Allow Member Management Commands** to accept requests from the confirmed
+party roster. The **Odin Party Finder** section controls the top-right Helper HUD.
+
 The Odin terminal's **Normal Scale** is temporary and independent of Minecraft's
 GUI scale. **Custom Terminal Interface** hides inventory shortcut buttons until
 the terminal closes.
@@ -184,7 +191,7 @@ See [the port status](docs/SKYSOFT_PARITY.md) for known limits.
   [current scope and remaining gaps](docs/PARTY_MASKS_BUTTONS.md),
   [score/Slime/FPS details](docs/CLEAR_SCORE_SLIME_FPS.md) and
   [Windows portability](docs/WINDOWS_PORTABILITY.md).
-- The experimental Noamm actions can send `/p list`, reinvitations and automatic queue commands when enabled. Disable **Party Helper** and **Auto Requeue** separately in F8 to turn off both; automatic combat, movement and kicking are not included.
+- Party actions can send `/p list`, reinvitations and automatic requeue commands when enabled. Kick, warp and other management actions can be requested with explicit chat shortcuts; the Party Finder does not kick on its own.
 
 - **Use at your own risk on Hypixel.** Visual assistance is not a promise of server approval or protection against bans. Check the current server rules.
 - Solvers do not automatically click terminals, move your character, aim or shoot. Protection features can block unsafe actions; explicit manual Leap selection can send the requested menu click.

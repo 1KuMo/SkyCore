@@ -33,6 +33,8 @@ p.add_argument('--chat-motion', action='store_true',
 p.add_argument('--chat-tabs', action='store_true',help='Exercise channel tabs and manual outgoing routing')
 p.add_argument('--chat-search', action='store_true', help='Verify Ctrl+F filters rendered history; use with --settings')
 p.add_argument('--party-roster', action='store_true', help='Verify manually selected party roster commands')
+p.add_argument('--party-shortcuts', action='store_true',
+    help='Verify Noamm-style party chat commands and the Party Finder Helper HUD')
 p.add_argument('--gui-scale', type=int, choices=[1, 2, 3, 4], default=3,
     help='Saved Minecraft GUI scale, independent of the Odin terminal scale (3)')
 p.add_argument('--custom-terminal', action='store_true',
@@ -121,6 +123,14 @@ if a.party_roster:
         /'data/skyblock_core/config.json').read_text(encoding='utf-8'))
     main['party_helper']['display_lootshare']=True
     main['economy']['item_list']=False
+    cfg.write_text(json.dumps(main))
+if a.party_shortcuts:
+    configdir=clientdir/'horizon-mod-data/skyblock_core/skyblock_core'
+    configdir.mkdir(parents=True,exist_ok=True)
+    cfg=configdir/'config.json'
+    main=json.loads((cfg if cfg.exists() else pathlib.Path(__file__).resolve().parents[1]
+        /'data/skyblock_core/config.json').read_text(encoding='utf-8'))
+    main['party_finder'].update(stats_display=False,send_kick_line=False)
     cfg.write_text(json.dumps(main))
 if a.settings or a.pet or a.skysoft_layout:
     # Pinned horizon-ctl cannot synthesize F7..F10. Test the registered F8 action
@@ -978,6 +988,55 @@ try:
             'chat_copy_no_timestamp':True,'chat_copy_binding':'keyboard' if a.copy_keyboard else 'right',
             'chat_history_limit':a.history_limit,'chat_open_motion':a.chat_motion,'chat_search':a.chat_search,
             'chat_tabs':a.chat_tabs,'tab_position':a.tab_position}),flush=True)
+    if a.party_shortcuts:
+        ctl('close')
+        # Feed a confirmed party just as Hypixel's system chat would.
+        proxy.chat('Party Members (3)')
+        proxy.chat('Party Leader: TerminalTester ●')
+        proxy.chat('Party Members: FixtureOne ● FixtureTwo ●')
+        ctl('wait','6')
+        proxy.chat_inputs.clear()
+        proxy.capture_chat_inputs=True
+        proxy.chat('Party > FixtureOne: !k FixtureTwo')
+        proxy.chat('Guild > TerminalTester: !f7')
+        proxy.chat('Party > TerminalTester: !k Fixture')
+        ctl('wait','6')
+        assert not proxy.chat_inputs,proxy.chat_inputs
+        proxy.chat('Party > TerminalTester: !f7')
+        ctl('wait','25')
+        proxy.chat('Party > TerminalTester: !k FixtureTwo')
+        ctl('wait','25')
+        proxy.chat('Party > TerminalTester: !m 7')
+        ctl('wait','25')
+        proxy.chat('Party > TerminalTester: !t5')
+        ctl('wait','25')
+        assert proxy.chat_inputs==[
+            ('command','joininstance CATACOMBS_FLOOR_SEVEN'),
+            ('command','p kick fixturetwo'),
+            ('command','joininstance MASTER_CATACOMBS_FLOOR_SEVEN'),
+            ('command','joininstance KUUDRA_INFERNAL'),
+        ],proxy.chat_inputs
+        proxy.capture_chat_inputs=False
+        ctl('wait','140')
+        console(
+            'setblock -2 81 2 minecraft:chest{CustomName:{text:"Party Finder"},'
+            'Items:[{Slot:10b,id:"minecraft:player_head",count:1,components:'
+            '{"minecraft:custom_name":{text:"FixtureLeader\'s Party"}}}]}',
+            'say party-finder-page-ready')
+        ctl('wait-for','chat','party-finder-page-ready','--timeout','15')
+        ctl('interact','-2','81','2');ctl('wait','20')
+        ctl('screenshot',str(root/'party-finder-page.png'))
+        pixels=set(Image.open(root/'party-finder-page.png').convert('RGB')
+            .crop((w*2//3,0,w,h//2)).getdata())
+        assert (255,224,102) in pixels,'Party Finder Helper missing in finder menu'
+        ctl('close')
+        proxy.chat('Party Finder > FixtureJoin joined the dungeon group! (Mage Level 50)')
+        ctl('wait','12')
+        ctl('screenshot',str(root/'party-finder-helper.png'))
+        pixels=set(Image.open(root/'party-finder-helper.png').convert('RGB')
+            .crop((w*2//3,0,w,h//2)).getdata())
+        assert {(255,224,102),(85,255,255)} <= pixels,'Party Finder Helper title or join row missing'
+        print(json.dumps({'party_shortcuts':True,'party_finder_helper':True}),flush=True)
     if a.party_roster:
         ctl('close')
         # The local offline server's secure-chat toast covers the top right

@@ -106,11 +106,18 @@ pub(super) struct Finder {
     menu: Option<MenuRef>,
     refresh_after: Option<Instant>,
     marks: Vec<(usize, u32)>,
+    listings: Option<(Option<Role>, usize, usize)>,
 }
 
 impl Finder {
-    pub(super) fn tick(&mut self, host: &dyn ClientHost, skyblock: bool, settings: &Settings) {
-        let title = (skyblock && settings.enabled)
+    pub(super) fn tick(
+        &mut self,
+        host: &dyn ClientHost,
+        skyblock: bool,
+        settings: &Settings,
+        helper_hud: bool,
+    ) {
+        let title = (skyblock && (settings.enabled || helper_hud))
             .then(|| host.screen_title())
             .flatten()
             .map(|title| clean_zone_text(&title));
@@ -118,6 +125,7 @@ impl Finder {
             self.menu = None;
             self.refresh_after = None;
             self.marks.clear();
+            self.listings = None;
             return;
         };
         let Some(menu) = host.screen_menu() else {
@@ -130,6 +138,7 @@ impl Finder {
         self.menu = Some(menu);
         self.refresh_after = Some(now + Duration::from_millis(150));
         self.marks.clear();
+        self.listings = None;
         let player = crate::client_local_name(host);
         if self.player != player {
             self.player = player;
@@ -144,19 +153,35 @@ impl Finder {
             {
                 self.own = Some(role);
             }
-        } else if let Some(own) = self.own
-            && let Some(kinds) = menu.slot_kinds(host)
-        {
+        } else if let Some(kinds) = menu.slot_kinds(host) {
+            let mut total = 0;
+            let mut missing = 0;
             for (slot, kind) in kinds.into_iter().enumerate() {
                 if matches!(kind, MenuSlotKind::Storage)
                     && let Some(item) = menu.slot(host, slot).flatten()
                     && let Some(lore) = party_lore(host, &item)
-                    && let Some(color) = highlight(&lore, own, settings.mark_missing)
                 {
-                    self.marks.push((slot, color));
+                    total += 1;
+                    if let Some(own) = self.own {
+                        if helper_hud && roster(&lore).is_some_and(|roles| !roles.contains(&own)) {
+                            missing += 1;
+                        }
+                        if settings.enabled
+                            && let Some(color) = highlight(&lore, own, settings.mark_missing)
+                        {
+                            self.marks.push((slot, color));
+                        }
+                    }
                 }
             }
+            self.listings = helper_hud.then_some((self.own, total, missing));
         }
+    }
+
+    pub(super) fn listings(&self, host: &dyn ClientHost) -> Option<(Option<Role>, usize, usize)> {
+        (self.menu == host.screen_menu())
+            .then_some(self.listings)
+            .flatten()
     }
 
     pub(super) fn draw(&self, host: &dyn ClientHost, draw: &mut dyn DrawContext) {

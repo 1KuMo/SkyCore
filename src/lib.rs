@@ -2801,10 +2801,14 @@ impl Hooks for State {
             && host.hud_mode() == mod_api::HudMode::AllVisible
             && !self.item_browser.lock().unwrap().viewer()
         {
-            party_helper::display_hud(
+            let config = self.config.get_or_init(|| load_config(host));
+            let bottom =
+                party_helper::display_hud(event.draw, &config.party_helper, Some(event.screen));
+            party_finder::helper_hud(
                 event.draw,
-                &self.config.get_or_init(|| load_config(host)).party_helper,
-                Some(event.screen),
+                &config.party_finder,
+                bottom,
+                self.finder_classes.lock().unwrap().listings(host),
             )
         } else {
             4.0
@@ -2999,7 +3003,8 @@ impl Hooks for State {
         let config = self.config.get_or_init(|| load_config(host));
         skysoft_hud::render(host, event.draw, config.skysoft_information);
         if host.playing() {
-            party_helper::display_hud(event.draw, &config.party_helper, None);
+            let bottom = party_helper::display_hud(event.draw, &config.party_helper, None);
+            party_finder::helper_hud(event.draw, &config.party_finder, bottom, None);
         }
         mask_hud::render(host, event.draw, &config.masks);
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;
@@ -3093,7 +3098,7 @@ impl Hooks for State {
                 let local = client_local_name(host).unwrap_or_default();
                 party_finder::chat(host, &line, &config.party_finder, &local);
                 let dungeon = self.zone.lock().unwrap().in_catacombs;
-                party_helper::chat(&event.message, &line, dungeon, &config.party_helper);
+                party_helper::chat(host, &event.message, &line, dungeon, &config.party_helper);
                 if dungeon {
                     dungeon_score::chat(&line, &local);
                     self.dragons

@@ -2,7 +2,7 @@
 //! Odin Better Party Finder observation + public-stat requests.
 //! Auto Kick is intentionally not implemented: it is disabled in the source preset.
 //! Public inventories are decoded in a bounded worker, never on the render thread.
-use mod_api::{ClientHost, LevelRef, Text};
+use mod_api::{ClientHost, DrawContext, LevelRef, Text};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
@@ -14,6 +14,9 @@ pub struct Settings {
     pub enabled: bool,
     pub stats: bool,
     pub kick_line: bool,
+    pub helper_hud: bool,
+    pub helper_right: f32,
+    pub helper_top: f32,
 }
 impl Settings {
     pub fn load(v: &Value) -> Self {
@@ -21,6 +24,17 @@ impl Settings {
             enabled: v["enabled"].as_bool().unwrap_or(true),
             stats: v["stats_display"].as_bool().unwrap_or(true),
             kick_line: v["send_kick_line"].as_bool().unwrap_or(true),
+            helper_hud: v["helper_hud"].as_bool().unwrap_or(true),
+            helper_right: v["helper_right"]
+                .as_f64()
+                .filter(|n| n.is_finite())
+                .unwrap_or(10.0)
+                .clamp(0.0, 320.0) as f32,
+            helper_top: v["helper_top"]
+                .as_f64()
+                .filter(|n| n.is_finite())
+                .unwrap_or(47.0)
+                .clamp(0.0, 240.0) as f32,
         }
     }
 }
@@ -38,6 +52,12 @@ struct Worker {
     tx: mpsc::SyncSender<(u64, String)>,
     rx: mpsc::Receiver<Reply>,
 }
+struct Preview {
+    name: String,
+    class: String,
+    seen: Instant,
+    stats: Option<String>,
+}
 #[derive(Default)]
 struct State {
     epoch: u64,
@@ -45,6 +65,7 @@ struct State {
     worker: Option<Worker>,
     failed: bool,
     pending: HashSet<String>,
+    preview: Option<Preview>,
 }
 fn state() -> &'static Mutex<State> {
     static STATE: OnceLock<Mutex<State>> = OnceLock::new();
@@ -56,14 +77,15 @@ pub fn scope(level: Option<LevelRef>) {
         t.level = level;
         t.epoch = t.epoch.wrapping_add(1);
         t.pending.clear();
+        t.preview = None;
     }
 }
-fn joined(line: &str) -> Option<String> {
+fn joined(line: &str) -> Option<(&str, &str)> {
     static PATTERN: OnceLock<regex::Regex> = OnceLock::new();
     let matched=PATTERN.get_or_init(||regex::Regex::new(
-        r"^Party Finder > (?:\[[^\r\n]{1,7}\])? ?([A-Za-z0-9_]{1,16}) joined the dungeon group! \([^\r\n]*\)$"
+        r"^Party Finder > (?:\[[^\]\r\n]{1,12}\])? ?([A-Za-z0-9_]{1,16}) joined the (?:dungeon )?group! \(([^()\r\n]{1,60})\)$"
     ).unwrap()).captures(line)?;
-    Some(matched.get(1)?.as_str().to_owned())
+    Some((matched.get(1)?.as_str(), matched.get(2)?.as_str()))
 }
 pub(crate) fn get_json(url: &str, limit: usize) -> Result<Value, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -296,17 +318,28 @@ fn worker() -> Option<Worker> {
     Some(Worker { tx, rx })
 }
 pub fn chat(_host: &mut dyn ClientHost, line: &str, settings: &Settings, local: &str) {
-    if !settings.enabled || (!settings.stats && !settings.kick_line) {
+    if !settings.enabled || (!settings.stats && !settings.kick_line && !settings.helper_hud) {
         return;
     }
-    let Some(name) = joined(line) else {
+    let Some((name, class)) = joined(line) else {
         return;
     };
     if local.is_empty() || name.eq_ignore_ascii_case(local) {
         return;
     }
     let mut t = state().lock().unwrap();
-    if t.level.is_none() || t.failed || t.pending.contains(&name.to_ascii_lowercase()) {
+    if t.level.is_none() || t.pending.contains(&name.to_ascii_lowercase()) {
+        return;
+    }
+    if settings.helper_hud {
+        t.preview = Some(Preview {
+            name: name.into(),
+            class: class.into(),
+            seen: Instant::now(),
+            stats: None,
+        });
+    }
+    if t.failed || (!settings.stats && !settings.kick_line) {
         return;
     }
     if t.worker.is_none() {
@@ -321,7 +354,7 @@ pub fn chat(_host: &mut dyn ClientHost, line: &str, settings: &Settings, local: 
         .as_ref()
         .unwrap()
         .tx
-        .try_send((epoch, name.clone()))
+        .try_send((epoch, name.to_owned()))
         .is_ok()
     {
         t.pending.insert(name.to_ascii_lowercase());
@@ -577,6 +610,26 @@ pub fn tick(host: &mut dyn ClientHost, settings: &Settings) {
             .collect::<Vec<_>>();
         for reply in &replies {
             t.pending.remove(&reply.name.to_ascii_lowercase());
+            if let Some(preview) = t
+                .preview
+                .as_mut()
+                .filter(|p| p.name.eq_ignore_ascii_case(&reply.name))
+            {
+                preview.stats = Some(match &reply.data {
+                    Ok(data) => {
+                        let dungeons = &data["dungeons"];
+                        let cata = dungeons["dungeon_types"]["catacombs"]["experience"]
+                            .as_f64()
+                            .and_then(level);
+                        format!(
+                            "Cata {} · Secrets {}",
+                            number(cata, 1),
+                            number(dungeons["secrets"].as_f64(), 0)
+                        )
+                    }
+                    Err(_) => "Public stats unavailable".into(),
+                });
+            }
         }
         replies
     };
@@ -601,6 +654,59 @@ pub fn tick(host: &mut dyn ClientHost, settings: &Settings) {
         }
     }
 }
+
+pub(super) fn helper_hud(
+    draw: &mut dyn DrawContext,
+    settings: &Settings,
+    roster_bottom: f32,
+    listings: Option<(Option<crate::leap::Role>, usize, usize)>,
+) -> f32 {
+    if !settings.enabled || !settings.helper_hud {
+        return roster_bottom;
+    }
+    let party = state().lock().unwrap();
+    let preview = party
+        .preview
+        .as_ref()
+        .filter(|join| join.seen.elapsed() < Duration::from_secs(30));
+    if listings.is_none() && preview.is_none() {
+        return roster_bottom;
+    }
+    let mut rows = vec![("Party Finder Helper".to_owned(), 0xffffe066)];
+    if let Some((role, total, missing)) = listings {
+        rows.push((format!("Listings on page: {total}"), 0xffeeeeee));
+        if let Some(role) = role {
+            rows.push((
+                format!("Missing {} (verified): {missing}", role.name()),
+                0xff88ff88,
+            ));
+        }
+    }
+    if let Some(join) = preview {
+        rows.push((format!("{} · {}", join.name, join.class), 0xff55ffff));
+        if let Some(stats) = &join.stats {
+            rows.push((stats.clone(), 0xffeeeeee));
+        }
+    }
+    drop(party);
+    let [screen_width, screen_height] = draw.size();
+    let width = rows
+        .iter()
+        .map(|(row, _)| draw.text_width(row))
+        .fold(0.0, f32::max)
+        + 10.0;
+    let height = rows.len() as f32 * 11.0 + 8.0;
+    let y = settings.helper_top.max(roster_bottom);
+    if width > screen_width || y + height > screen_height {
+        return roster_bottom;
+    }
+    let x = (screen_width - width - settings.helper_right).max(0.0);
+    draw.fill([x, y, width, height], 0xc0181818);
+    for (index, (row, color)) in rows.into_iter().enumerate() {
+        draw.text(&row, [x + 5.0, y + 4.0 + index as f32 * 11.0], color, true);
+    }
+    y + height + 4.0
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -608,7 +714,7 @@ mod tests {
     fn finder_only_accepts_real_join_lines_and_unknown_stats_stay_unknown() {
         assert_eq!(
             joined("Party Finder > [MVP+] Tester_2 joined the dungeon group! (Mage Level 50)"),
-            Some("Tester_2".into())
+            Some(("Tester_2", "Mage Level 50"))
         );
         assert!(
             joined("Party > Tester: Party Finder > Foo joined the dungeon group! (Mage)").is_none()

@@ -563,6 +563,21 @@ pub fn panels() -> Vec<Panel> {
                 vec![
                     toggle("Stats Display", "/party_finder/stats_display"),
                     toggle("Manual Kick Line", "/party_finder/send_kick_line"),
+                    toggle("Party Finder Helper HUD", "/party_finder/helper_hud"),
+                    slider(
+                        "Finder Right Margin",
+                        "/party_finder/helper_right",
+                        0.0,
+                        320.0,
+                        1.0,
+                    ),
+                    slider(
+                        "Finder Top Margin",
+                        "/party_finder/helper_top",
+                        0.0,
+                        240.0,
+                        1.0,
+                    ),
                 ],
             ),
             group(
@@ -635,6 +650,24 @@ pub fn panels() -> Vec<Panel> {
                 toggle("Feedback", "/party_helper/feedback"),
                 toggle("Use /instancerequeue", "/party_helper/instance_requeue"),
             ],
+        ),
+        group(
+            "Party Chat Shortcuts",
+            None,
+            crate::party_helper::commands::OPTIONS
+                .into_iter()
+                .map(|(label, path, _)| toggle(label, path))
+                .chain([
+                    toggle(
+                        "Allow Member Management Commands",
+                        "/party_helper/chat_shortcuts/remote_management",
+                    ),
+                    toggle(
+                        "Share My Coordinates (!coords)",
+                        "/party_helper/chat_shortcuts/coords",
+                    ),
+                ])
+                .collect(),
         ),
     ]);
     panels.push(Panel {

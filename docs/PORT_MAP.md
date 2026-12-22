@@ -1732,3 +1732,17 @@ droits, et le repositionnement du panneau latéral à l'échelle 3. Les
 captures Etherwarp couvrent un bloc valide, un bloc obstrué et un bloc
 hors portée. Le cercle Gyro a aussi été vérifié sur cette scène. La
 parité pixel par pixel avec Prism n'a pas été mesurée.
+
+### Raccourcis Noamm et Party Finder Helper
+
+- **Party Chat Shortcuts** : `!f0`–`!f7`, `!m1`–`!m7`, `!t1`–`!t5`,
+  `!w`/`!warp`, `!inv`, `!k`/`!kick`, `!pt`/`!ptme`, `!ai`, `!fps`,
+  `!ping`, `!tps`, `!time` et `!coords` en option locale. Les alias de
+  réinvitation et downtime existants restent dans leurs réglages dédiés.
+  Les actions vérifient le roster confirmé et les droits locaux ; les
+  requêtes de gestion des autres membres sont désactivées par défaut.
+- **Party Finder Helper** : panneau en haut à droite, sous le Party Display
+  s'il est visible. Il affiche la dernière arrivée confirmée par le chat
+  et les stats déjà récupérées par Odin. Dans la liste du Finder, il affiche
+  le nombre d'annonces visibles et les groupes qui manquent de la classe
+  sélectionnée lorsque le lore l'établit. Réglages dans F8 → Party & Masks.
