@@ -79,6 +79,12 @@ Changes, 19 December 2026: native Horizon read-only snapshots and rendering,
 imported settings instead of Softconfig/Fabric, reduced scope explicitly
 documented in `docs/SKYSOFT_PARITY.md`. Not the unmodified Skysoft mod.
 
+`src/party_helper/display.rs` adapts `PartyDisplayHud.kt` from the same
+local reference. It retains LGPL-3.0-only. The centered, transparent preset
+and inventory-side actions were checked against that JAR and its settings.
+Horizon supplies the native font and the face textures received from the
+tab list. No Java bytecode or private settings files are redistributed.
+
 No Mojang classes, assets, JARs, decompiled Minecraft sources, account tokens
 or Skysoft profile-storage files are included.
 

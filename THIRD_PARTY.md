@@ -87,8 +87,9 @@ in [licenses/noamm/NOTICE.md](licenses/noamm/NOTICE.md). SkySoft inventory
 buttons and public icon models are covered by its existing LGPL notices.
 No personal account head name is published in the example button preset.
 
-The passive Party HUD and Etherwarp overlay also reference NoammAddons'
-`PartyHUD`, `PartyUtils`, `Etherwarp` and `EtherwarpHelper`. The Gyrokinetic Wand
+The inventory-interactive Party Display references SkySoft 0.1.33
+`PartyDisplayHud.kt`; the roster parser and Etherwarp preview also reference
+NoammAddons' `PartyUtils`, `Etherwarp` and `EtherwarpHelper`. The Gyrokinetic Wand
 overlay references Odin Fabric 0.3.6 `GyroWand` and its targeting traversal;
 see the same Noamm and Odin notices for the respective provenance.
 

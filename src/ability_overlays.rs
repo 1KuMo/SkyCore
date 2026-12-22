@@ -1,5 +1,5 @@
 //! Passive targeting overlays based on NoammAddons and Odin Fabric.
-use crate::{ClientHost, WorldDepth, WorldLine, WorldQuad, box_corners};
+use crate::{ClientHost, WorldDepth, WorldQuad, box_corners};
 use mod_api::{Hand, LevelRef};
 use serde_json::Value;
 use std::sync::Mutex;
@@ -9,7 +9,6 @@ use std::time::{Duration, Instant};
 pub(super) struct Settings {
     etherwarp: bool,
     show_fail: bool,
-    full_block: bool,
     through_walls: bool,
     gyro: bool,
     gyro_cooldown: bool,
@@ -22,7 +21,6 @@ impl Settings {
         Self {
             etherwarp: flag("etherwarp", true),
             show_fail: flag("etherwarp_show_fail", true),
-            full_block: flag("etherwarp_full_block", false),
             through_walls: flag("etherwarp_through_walls", false),
             gyro: flag("gyro", true),
             gyro_cooldown: flag("gyro_cooldown", true),
@@ -96,7 +94,7 @@ fn target(
     direction: [f64; 3],
     distance: f64,
     mut visit: impl FnMut([i32; 3]) -> Option<bool>,
-) -> Option<[i32; 3]> {
+) -> Option<([i32; 3], f64)> {
     if !start.into_iter().chain(direction).all(f64::is_finite) {
         return None;
     }
@@ -110,15 +108,17 @@ fn target(
             (f64::from(pos[i] + step[i].max(0)) - start[i]) / direction[i]
         }
     });
+    let mut traveled = 0.0;
     loop {
         if visit(pos)? {
-            return Some(pos);
+            return Some((pos, traveled));
         }
         let axis = (0..3).min_by(|&a, &b| edge[a].total_cmp(&edge[b]))?;
         if edge[axis] > distance {
             return None;
         }
         pos[axis] += step[axis];
+        traveled = edge[axis];
         edge[axis] += delta[axis];
     }
 }
@@ -201,7 +201,6 @@ fn clear_landing(
 pub(super) fn draw(
     host: &dyn ClientHost,
     settings: &Settings,
-    lines: &mut Vec<WorldLine>,
     quads: &mut Vec<WorldQuad>,
 ) -> Option<()> {
     if !settings.gyro && !settings.etherwarp {
@@ -236,7 +235,7 @@ pub(super) fn draw(
         yaw.cos() * pitch.cos(),
     ];
     if gyro {
-        let [x, y, z] = target(start, direction, 25.0, |pos| {
+        let ([x, y, z], _) = target(start, direction, 25.0, |pos| {
             Some(!air(&block_id(host, level, pos)?))
         })?;
         let cooling = settings.gyro_cooldown && {
@@ -278,43 +277,40 @@ pub(super) fn draw(
         Some(mod_api::Tag::Byte(n)) => (*n).clamp(0, 4),
         _ => 0,
     };
-    let pos = target(start, direction, 57.0 + f64::from(tuners), |pos| {
-        ether_target(host, level, pos)
-    })?;
-    let mut boxes = host.block_collision(pos);
-    let valid = clear_landing(host, level, pos, &boxes)?;
+    let reach = 57.0 + f64::from(tuners);
+    let (pos, traveled) = target(
+        start,
+        direction,
+        if settings.show_fail { 128.0 } else { reach },
+        |pos| ether_target(host, level, pos),
+    )?;
+    let valid = traveled <= reach && clear_landing(host, level, pos, &host.block_collision(pos))?;
     if !valid && !settings.show_fail {
         return None;
-    }
-    if settings.full_block || boxes.is_empty() {
-        boxes = vec![[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]];
     }
     let depth = if settings.through_walls {
         WorldDepth::ThroughWalls
     } else {
         WorldDepth::Tested
     };
-    let color = if valid { 0xff00_86ff } else { 0xffff0000 };
-    for bounds in boxes {
-        let min = std::array::from_fn(|i| f64::from(pos[i]) + bounds[i] - 0.0001);
-        let max = std::array::from_fn(|i| f64::from(pos[i]) + bounds[i + 3] + 0.0001);
-        let corners = box_corners(min, max);
-        for (a, b) in [
-            (0, 1),
-            (1, 2),
-            (2, 3),
-            (3, 0),
-            (4, 5),
-            (5, 6),
-            (6, 7),
-            (7, 4),
-            (0, 4),
-            (1, 5),
-            (2, 6),
-            (3, 7),
-        ] {
-            lines.push(WorldLine::new(corners[a], corners[b], color, 1.0, depth));
-        }
+    let color = if valid { 0xb00086ff } else { 0xb0ff2020 };
+    let corners = box_corners(
+        pos.map(|n| f64::from(n) - 0.001),
+        pos.map(|n| f64::from(n) + 1.001),
+    );
+    for face in [
+        [0, 1, 2, 3],
+        [4, 7, 6, 5],
+        [0, 4, 5, 1],
+        [3, 2, 6, 7],
+        [0, 3, 7, 4],
+        [1, 5, 6, 2],
+    ] {
+        quads.push(WorldQuad::new(
+            face.map(|index| corners[index]),
+            color,
+            depth,
+        ));
     }
     Some(())
 }
@@ -328,7 +324,7 @@ mod tests {
         let hit = |pos| Some(pos == [0, 2, -3]);
         assert_eq!(
             target([0.5, 2.5, 0.0], [0.0, 0.0, -1.0], 2.0, hit),
-            Some([0, 2, -3])
+            Some(([0, 2, -3], 2.0))
         );
         assert_eq!(target([0.5, 2.5, 0.0], [0.0, 0.0, -1.0], 1.9, hit), None);
         assert_eq!(

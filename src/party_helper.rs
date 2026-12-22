@@ -7,12 +7,18 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+mod display;
+pub(super) use display::{close_display, display_click, display_hud};
+pub use display::{party_display_skin_names, update_party_display_skins};
+
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub roster_hud: bool,
     pub roster_invites: bool,
     pub roster_offset_x: f32,
     pub roster_offset_y: f32,
+    pub roster_background: bool,
+    pub roster_lootshare: bool,
     pub enabled: bool,
     pub commands: bool,
     pub reinvite: bool,
@@ -31,16 +37,18 @@ impl Settings {
         Self {
             roster_hud: b("roster_hud", true),
             roster_invites: b("roster_invites", true),
-            roster_offset_x: v["roster_offset_x"]
+            roster_offset_x: v["display_right_margin"]
                 .as_f64()
                 .filter(|n| n.is_finite())
-                .unwrap_or(8.0)
+                .unwrap_or(10.0)
                 .clamp(0.0, 320.0) as f32,
-            roster_offset_y: v["roster_offset_y"]
+            roster_offset_y: v["display_top_margin"]
                 .as_f64()
                 .filter(|n| n.is_finite())
-                .unwrap_or(12.0)
+                .unwrap_or(47.0)
                 .clamp(0.0, 240.0) as f32,
+            roster_background: b("display_background", false),
+            roster_lootshare: b("display_lootshare", false),
             enabled: b("enabled", true),
             commands: b("party_commands", true),
             reinvite: b("reinvite", true),
@@ -90,6 +98,7 @@ struct Tracker {
     appearance: BTreeMap<String, MemberAppearance>,
     roster_order: Vec<String>,
     invites: BTreeMap<String, (String, Instant)>,
+    departures: BTreeMap<String, Instant>,
     leader: Option<String>,
     moderators: BTreeSet<String>,
     known: bool,
@@ -102,16 +111,16 @@ struct Tracker {
     roster_requested: bool,
     outgoing: VecDeque<(Instant, String)>,
     feedback: VecDeque<(Instant, String)>,
-    hud_page: usize,
-    hud_buttons: Vec<([f32; 4], HudAction)>,
     hud_pending: Option<HudAction>,
-    hud_confirm: Option<(HudAction, Instant)>,
+    display: display::Interaction,
+    skins: BTreeMap<String, String>,
+    lootshare: BTreeMap<String, Instant>,
 }
 
 #[derive(Default)]
 struct MemberAppearance {
     name: String,
-    rank: Vec<(String, Option<String>)>,
+    color: Option<String>,
     online: Option<bool>,
 }
 
@@ -140,12 +149,10 @@ fn styled_lines(message: &Text) -> Vec<Vec<(char, Option<&str>)>> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum HudAction {
-    Refresh,
     Leave,
     Disband,
     Promote(String),
     Kick(String),
-    Page(usize),
 }
 
 impl HudAction {
@@ -155,22 +162,20 @@ impl HudAction {
             return None;
         }
         match self {
-            Self::Refresh => Some("/p list".into()),
-            Self::Leave if party.known => Some("/p leave".into()),
-            Self::Disband if party.is_leader() => Some("/p disband".into()),
+            Self::Leave if party.known => Some("/party leave".into()),
+            Self::Disband if party.is_leader() => Some("/party disband".into()),
             Self::Promote(name)
                 if party.is_leader() && name != &party.local && party.members.contains(name) =>
             {
-                Some(format!("/p promote {name}"))
+                Some(format!("/party transfer {name}"))
             }
             Self::Kick(name)
-                if party.can_invite()
+                if party.is_leader()
                     && name != &party.local
                     && party.leader.as_ref() != Some(name)
-                    && party.members.contains(name)
-                    && (party.is_leader() || !party.moderators.contains(name)) =>
+                    && party.members.contains(name) =>
             {
-                Some(format!("/p kick {name}"))
+                Some(format!("/party kick {name}"))
             }
             _ => None,
         }
@@ -263,6 +268,7 @@ impl Tracker {
         self.appearance.clear();
         self.roster_order.clear();
         self.invites.clear();
+        self.departures.clear();
         self.leader = None;
         self.moderators.clear();
         self.known = false;
@@ -271,10 +277,10 @@ impl Tracker {
         self.reinvites.clear();
         self.downtime.clear();
         self.outgoing.clear();
-        self.hud_page = 0;
-        self.hud_buttons.clear();
         self.hud_pending = None;
-        self.hud_confirm = None;
+        self.display = display::Interaction::default();
+        self.skins.clear();
+        self.lootshare.clear();
     }
 
     fn observe_appearance(&mut self, line: &str, styled: &[(char, Option<&str>)], now: Instant) {
@@ -292,19 +298,12 @@ impl Tracker {
                     entry,
                 ) {
                     let name = &parts[1];
-                    let mut rank: Vec<(String, Option<String>)> = Vec::new();
-                    if let Some(at) = entry.find('[') {
-                        let at = start + entry[..at].chars().count();
-                        for &(ch, color) in &styled[at..at + parts[0].chars().count()] {
-                            if let Some((run, previous)) = rank.last_mut()
-                                && previous.as_deref() == color
-                            {
-                                run.push(ch);
-                            } else {
-                                rank.push((ch.to_string(), color.map(str::to_owned)));
-                            }
-                        }
-                    }
+                    let name_start = entry.find(']').map_or(0, |i| i + 1);
+                    let color = entry[name_start..].find(name).and_then(|i| {
+                        styled
+                            .get(start + entry[..name_start + i].chars().count())?
+                            .1
+                    });
                     let online = match parts[2].as_str() {
                         "○" => Some(false),
                         "●" => Some(!styled[end - 1].1.is_some_and(|c| {
@@ -323,7 +322,7 @@ impl Tracker {
                         key,
                         MemberAppearance {
                             name: name.clone(),
-                            rank,
+                            color: color.map(str::to_owned),
                             online,
                         },
                     );
@@ -450,6 +449,7 @@ impl Tracker {
             .or_else(||captures(r"^Party Finder > (?:\[[^]]+] )?([A-Za-z0-9_]{1,16}) joined the (?:dungeon )?group! \(.+\)$",line)){
             let name = c[0].to_ascii_lowercase();
             self.invites.remove(&name);
+            self.departures.remove(&name);
             if !self.roster_order.contains(&name) {
                 self.roster_order.push(name.clone());
             }
@@ -467,9 +467,9 @@ impl Tracker {
             line,
         ) {
             let name = c[0].to_ascii_lowercase();
-            self.members.remove(&name);
-            self.appearance.remove(&name);
-            self.roster_order.retain(|entry| entry != &name);
+            if self.members.remove(&name) {
+                self.departures.insert(name.clone(), now);
+            }
             self.moderators.remove(&name);
             self.downtime.remove(&name);
             if self.leader.as_deref() == Some(&name) {
@@ -644,10 +644,11 @@ pub fn scope(level: Option<LevelRef>, local: String) {
         // Refresh once: never authorize actions using a stale world's roster.
         t.known = false;
         t.roster_requested = false;
-        t.hud_page = 0;
-        t.hud_buttons.clear();
         t.hud_pending = None;
-        t.hud_confirm = None;
+        t.display = display::Interaction::default();
+        t.skins.clear();
+        t.lootshare.clear();
+        t.departures.clear();
     }
     t.level = level;
     t.local = local;
@@ -657,6 +658,15 @@ pub fn chat(message: &Text, line: &str, in_dungeon: bool, settings: &Settings) {
     let now = Instant::now();
     if t.level.is_none() {
         return;
+    }
+    if let Some(parts) = captures(
+        r"^Party > (?:\[[^]]+] )?([A-Za-z0-9_]{1,16}): (?i:Loot share secured!)$",
+        line,
+    ) {
+        let name = parts[0].to_ascii_lowercase();
+        if t.known && t.members.contains(&name) {
+            t.lootshare.insert(name, now + Duration::from_secs(75));
+        }
     }
     if line.starts_with("Party ") || line.contains("\nParty ") {
         for (plain, styled) in line.lines().zip(styled_lines(message)) {
@@ -678,6 +688,20 @@ pub fn tick(host: &mut dyn ClientHost, settings: &Settings) {
     let (commands, feedback) = {
         let mut t = state().lock().unwrap();
         t.invites.retain(|_, (_, until)| now < *until);
+        t.lootshare.retain(|_, until| now < *until);
+        let expired: Vec<_> = t
+            .departures
+            .iter()
+            .filter(|(_, since)| now.duration_since(**since) >= Duration::from_millis(750))
+            .map(|(name, _)| name.clone())
+            .collect();
+        for name in expired {
+            t.departures.remove(&name);
+            if !t.members.contains(&name) {
+                t.appearance.remove(&name);
+                t.roster_order.retain(|entry| entry != &name);
+            }
+        }
         t.reinvites
             .retain(|_, at| now.duration_since(*at) < Duration::from_secs(300));
         if !settings.enabled || !settings.commands {
@@ -754,249 +778,6 @@ pub fn tick(host: &mut dyn ClientHost, settings: &Settings) {
     }
 }
 
-pub(super) fn roster_click(mouse: [f32; 2], button: i32) -> bool {
-    if button != 0 {
-        return false;
-    }
-    let mut party = state().lock().unwrap();
-    let Some(action) = party
-        .hud_buttons
-        .iter()
-        .find(|([x, y, w, h], _)| {
-            (*x..*x + *w).contains(&mouse[0]) && (*y..*y + *h).contains(&mouse[1])
-        })
-        .map(|(_, action)| action.clone())
-    else {
-        return false;
-    };
-    if let HudAction::Page(page) = action {
-        party.hud_page = page;
-        return true;
-    }
-    if action.command(&party).is_none() {
-        return true;
-    }
-    if matches!(action, HudAction::Disband | HudAction::Kick(_))
-        && !party
-            .hud_confirm
-            .as_ref()
-            .is_some_and(|(previous, until)| previous == &action && Instant::now() < *until)
-    {
-        party.hud_confirm = Some((action, Instant::now() + Duration::from_secs(3)));
-        return true;
-    }
-    party.hud_confirm = None;
-    party.hud_pending = Some(action);
-    true
-}
-
-pub(super) fn roster_hud(
-    draw: &mut dyn mod_api::DrawContext,
-    settings: &Settings,
-    interactive: bool,
-) {
-    let mut party = state().lock().unwrap();
-    party.hud_buttons.clear();
-    if !settings.roster_hud || party.level.is_none() || (!interactive && !party.known) {
-        return;
-    }
-    if !interactive {
-        draw_roster(draw, settings, &party);
-        return;
-    }
-    let screen = draw.size();
-    let width = 193.0;
-    if screen[0] < width + 10.0 || screen[1] < 84.0 {
-        return;
-    }
-    let x = (screen[0] - width - settings.roster_offset_x).max(5.0);
-    let y = settings.roster_offset_y.min(screen[1] - 78.0);
-    let page_size = (((screen[1] - y - 51.0) / 15.0) as usize).clamp(1, 8);
-    let pages = party.members.len().div_ceil(page_size).max(1);
-    party.hud_page = party.hud_page.min(pages - 1);
-    let page = party.hud_page;
-    let mut names: Vec<_> = party.members.iter().collect();
-    names.sort_by_key(|name| {
-        (
-            party.leader.as_ref() != Some(*name),
-            !party.moderators.contains(*name),
-            *name,
-        )
-    });
-    let names: Vec<_> = names
-        .into_iter()
-        .skip(page * page_size)
-        .take(page_size)
-        .cloned()
-        .collect();
-    let height = 37.0 + names.len().max(1) as f32 * 15.0;
-    draw.fill([x, y, width, height], 0xe01b1621);
-    let label = if party.known {
-        format!("Party ({})", party.members.len())
-    } else {
-        "Party · roster unavailable".into()
-    };
-    draw.text(&label, [x + 5.0, y + 5.0], 0xffffce72, true);
-    let mut controls = Vec::new();
-    if interactive {
-        controls.push(([x + 151.0, y + 2.0, 38.0, 13.0], "List", HudAction::Refresh));
-    }
-    for (i, name) in names.into_iter().enumerate() {
-        let row = y + 19.0 + i as f32 * 15.0;
-        let color = if party.leader.as_ref() == Some(&name) {
-            0xffffce72
-        } else if party.moderators.contains(&name) {
-            0xff55ffff
-        } else {
-            0xffeeeeee
-        };
-        draw.text(&name, [x + 6.0, row + 2.0], color, true);
-        if interactive {
-            controls.push((
-                [x + 97.0, row, 46.0, 13.0],
-                "Promote",
-                HudAction::Promote(name.clone()),
-            ));
-            controls.push(([x + 146.0, row, 43.0, 13.0], "Kick", HudAction::Kick(name)));
-        }
-    }
-    let bottom = y + height - 15.0;
-    if interactive {
-        controls.push(([x + 4.0, bottom, 33.0, 13.0], "Leave", HudAction::Leave));
-        controls.push((
-            [x + 40.0, bottom, 48.0, 13.0],
-            "Disband",
-            HudAction::Disband,
-        ));
-        if page > 0 {
-            controls.push((
-                [x + 137.0, bottom, 18.0, 13.0],
-                "<",
-                HudAction::Page(page - 1),
-            ));
-        }
-        if page + 1 < pages {
-            controls.push((
-                [x + 170.0, bottom, 18.0, 13.0],
-                ">",
-                HudAction::Page(page + 1),
-            ));
-        }
-    }
-    for (rect, label, action) in controls {
-        if !matches!(action, HudAction::Page(_)) && action.command(&party).is_none() {
-            continue;
-        }
-        let confirm = party
-            .hud_confirm
-            .as_ref()
-            .is_some_and(|(previous, until)| previous == &action && Instant::now() < *until);
-        draw.fill(rect, if confirm { 0xff813e43 } else { 0xff473751 });
-        draw.text(
-            if confirm { "Confirm" } else { label },
-            [rect[0] + 3.0, rect[1] + 2.0],
-            0xffeeeeee,
-            true,
-        );
-        party.hud_buttons.push((rect, action));
-    }
-}
-
-fn draw_roster(draw: &mut dyn mod_api::DrawContext, settings: &Settings, party: &Tracker) {
-    use mod_api::GuiDraw;
-
-    let mut members: Vec<_> = party.members.iter().collect();
-    members.sort_by_key(|name| {
-        (
-            party.leader.as_ref() != Some(*name),
-            !party.moderators.contains(*name),
-            party
-                .roster_order
-                .iter()
-                .position(|entry| entry == *name)
-                .unwrap_or(usize::MAX),
-        )
-    });
-    let mut title = Text::literal("Party");
-    title.style.color = Some("light_purple".into());
-    title.style.bold = Some(true);
-    let mut count = Text::literal(format!(" ({})", members.len()));
-    count.style.color = Some("gray".into());
-    count.style.bold = Some(false);
-    let title = Text::literal("").append(title).append(count);
-    let mut width = draw.text_width(&title.plain()) + 5.0;
-    let mut rows = Vec::new();
-    for name in members {
-        let (icon, color) = if party.leader.as_ref() == Some(name) {
-            ("👑", 0xffffaa00)
-        } else if party.moderators.contains(name) {
-            ("♦", 0xffffff55)
-        } else {
-            ("•", 0xffaaaaaa)
-        };
-        let mut line = Text::literal("");
-        line.style.color = Some("gray".into());
-        if let Some(member) = party.appearance.get(name) {
-            for (text, color) in &member.rank {
-                let mut part = Text::literal(text);
-                part.style.color.clone_from(color);
-                line.children.push(part);
-            }
-            let prefix = if member.rank.is_empty() { "" } else { " " };
-            let mut label = Text::literal(format!("{prefix}{}", member.name));
-            label.style.color = member.rank.last().and_then(|(_, color)| color.clone());
-            line.children.push(label);
-            if let Some(online) = member.online {
-                let mut dot = Text::literal(" ●");
-                dot.style.color = Some(if online { "green" } else { "red" }.into());
-                line.children.push(dot);
-            }
-        } else {
-            line.children.push(Text::literal(name));
-        }
-        rows.push((icon, color, line));
-    }
-    if settings.roster_invites {
-        for (name, _) in party.invites.values() {
-            let mut line = Text::literal(name);
-            line.style.color = Some("gray".into());
-            let mut invited = Text::literal(" (invited)");
-            invited.style.color = Some("dark_gray".into());
-            line.children.push(invited);
-            rows.push(("»", 0xff555555, line));
-        }
-    }
-    let icon_width = rows
-        .iter()
-        .map(|(icon, _, _)| draw.text_width(icon))
-        .fold(0.0, f32::max);
-    let column = icon_width as i32 + 3;
-    for (_, _, row) in &rows {
-        width = width.max(column as f32 + draw.text_width(&row.plain()));
-    }
-    let [screen_width, screen_height] = draw.size();
-    let x = (screen_width - width - settings.roster_offset_x).max(0.0) as i32;
-    let y = settings.roster_offset_y as i32;
-    let mut commands = Vec::with_capacity(rows.len() + 1);
-    let text = |value, x, y| GuiDraw::Text {
-        text: value,
-        x,
-        y,
-        color: 0xffffffff,
-        shadow: true,
-    };
-    commands.push(text(title, x, y));
-    for (i, (icon, color, row)) in rows.into_iter().enumerate() {
-        let row_y = y + 11 + i as i32 * 9;
-        if row_y as f32 + 9.0 > screen_height {
-            break;
-        }
-        let icon_x = x + (icon_width - draw.text_width(icon)) as i32 / 2;
-        draw.text(icon, [icon_x as f32, row_y as f32], color, true);
-        commands.push(text(row, x + column, row_y));
-    }
-    let _ = draw.gui_paint(&commands);
-}
 #[cfg(test)]
 mod tests {
     use super::*;

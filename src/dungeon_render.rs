@@ -43,7 +43,7 @@ impl State {
         let mut lines = Vec::new();
         let mut quads = Vec::new();
         if self.in_skyblock.load(Ordering::Relaxed) {
-            ability_overlays::draw(host, &config.ability_overlays, &mut lines, &mut quads);
+            ability_overlays::draw(host, &config.ability_overlays, &mut quads);
         }
         if in_catacombs {
             if config.boss_overlays.hud.terracottas

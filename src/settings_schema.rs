@@ -333,7 +333,6 @@ pub fn panels() -> Vec<Panel> {
                             "Show Failed Target",
                             "/ability_overlays/etherwarp_show_fail",
                         ),
-                        toggle("Full Block", "/ability_overlays/etherwarp_full_block"),
                         toggle("Through Walls", "/ability_overlays/etherwarp_through_walls"),
                     ],
                 ),
@@ -582,20 +581,22 @@ pub fn panels() -> Vec<Panel> {
     });
     panels.last_mut().unwrap().groups.extend([
         group(
-            "Party Roster HUD",
+            "SkySoft Party Display",
             Some("/party_helper/roster_hud"),
             vec![
                 toggle("Show Pending Invites", "/party_helper/roster_invites"),
+                toggle("Background", "/party_helper/display_background"),
+                toggle("Lootshare Checkmarks", "/party_helper/display_lootshare"),
                 slider(
                     "Right Margin",
-                    "/party_helper/roster_offset_x",
+                    "/party_helper/display_right_margin",
                     0.0,
                     320.0,
                     1.0,
                 ),
                 slider(
                     "Top Margin",
-                    "/party_helper/roster_offset_y",
+                    "/party_helper/display_top_margin",
                     0.0,
                     240.0,
                     1.0,

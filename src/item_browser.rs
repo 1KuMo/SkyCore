@@ -16,6 +16,7 @@ struct LayoutKey {
     container: [f32; 4],
     columns: usize,
     rows: usize,
+    top: f32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -45,6 +46,15 @@ pub struct Layout {
 }
 impl Layout {
     pub fn create([width, height]: [f32; 2], container: [f32; 4], s: &Settings) -> Option<Self> {
+        Self::below([width, height], container, s, 4.0)
+    }
+
+    fn below(
+        [width, height]: [f32; 2],
+        container: [f32; 4],
+        s: &Settings,
+        top: f32,
+    ) -> Option<Self> {
         let columns = s.columns.min(
             ((width - 4.0 - container[0] - container[2] - 5.0) / 18.0)
                 .floor()
@@ -56,7 +66,7 @@ impl Layout {
         let w = columns as f32 * 18.0;
         let x = width - 4.0 - w;
         let navigation_y = height - 4.0 - 20.0 - 3.0 - 16.0;
-        let available = ((navigation_y - 3.0 - 4.0) / 18.0).floor().max(0.0) as usize;
+        let available = ((navigation_y - 3.0 - top) / 18.0).floor().max(0.0) as usize;
         let rows = if s.rows == 0 {
             available
         } else {
@@ -68,11 +78,11 @@ impl Layout {
         let nav = if rows == available {
             navigation_y
         } else {
-            4.0 + rows as f32 * 18.0 + 3.0
+            top + rows as f32 * 18.0 + 3.0
         };
         let bw = 24.0_f32.min((w - 6.0) / 3.0);
         Some(Self {
-            panel: [x, 4.0, w, nav + 12.0],
+            panel: [x, top, w, nav + 16.0 - top],
             search: [x, height - 24.0, w - 27.0, 20.0],
             previous: [x, nav, bw, 16.0],
             next: [x + w - bw, nav, bw, 16.0],
@@ -84,7 +94,7 @@ impl Layout {
     fn slot(self, index: usize) -> [f32; 4] {
         [
             self.panel[0] + (index % self.columns) as f32 * 18.0,
-            4.0 + (index / self.columns) as f32 * 18.0,
+            self.panel[1] + (index / self.columns) as f32 * 18.0,
             18.0,
             18.0,
         ]
@@ -402,6 +412,7 @@ impl Browser {
         draw: &mut dyn DrawContext,
         screen: &ScreenView<'_>,
         m: &Market,
+        top: f32,
     ) {
         self.size = draw.size();
         self.update(m);
@@ -414,7 +425,7 @@ impl Browser {
             self.layout_key = None;
             return;
         }
-        let Some(l) = self.layout_for(self.size, screen.rect) else {
+        let Some(l) = self.layout_for(self.size, screen.rect, top) else {
             return;
         };
         let pages = self.results.len().div_ceil(l.page_size()).max(1);
@@ -548,16 +559,21 @@ impl Browser {
             }
         }
     }
-    fn layout_for(&mut self, size: [f32; 2], container: [f32; 4]) -> Option<Layout> {
+    fn layout_for(&mut self, size: [f32; 2], container: [f32; 4], top: f32) -> Option<Layout> {
         let key = LayoutKey {
             size,
             container,
             columns: self.settings.columns,
             rows: self.settings.rows,
+            top,
         };
         if self.layout_key != Some(key) {
             self.layout_key = Some(key);
-            self.layout = Layout::create(size, container, &self.settings);
+            self.layout = if top == 4.0 {
+                Layout::create(size, container, &self.settings)
+            } else {
+                Layout::below(size, container, &self.settings, top)
+            };
         }
         self.layout
     }
@@ -1269,12 +1285,15 @@ mod tests {
     fn browser_layout_follows_resize_and_reopens_after_either_toggle() {
         let mut browser = Browser::default();
         let container = [50.0, 40.0, 176.0, 160.0];
-        let wide = browser.layout_for([640.0, 420.0], container).unwrap();
-        let narrow = browser.layout_for([300.0, 210.0], container).unwrap();
+        let wide = browser.layout_for([640.0, 420.0], container, 4.0).unwrap();
+        let narrow = browser.layout_for([300.0, 210.0], container, 4.0).unwrap();
         assert!(wide.columns > narrow.columns);
         assert!(wide.rows > narrow.rows);
         assert_eq!(
-            browser.layout_for([300.0, 210.0], container).unwrap().panel,
+            browser
+                .layout_for([300.0, 210.0], container, 4.0)
+                .unwrap()
+                .panel,
             narrow.panel
         );
         for (enabled, browser_enabled) in [(false, true), (true, false)] {
@@ -1287,7 +1306,10 @@ mod tests {
             assert!(browser.layout_key.is_none());
             browser.apply_visibility(&Settings::default());
             assert_eq!(
-                browser.layout_for([640.0, 420.0], container).unwrap().panel,
+                browser
+                    .layout_for([640.0, 420.0], container, 4.0)
+                    .unwrap()
+                    .panel,
                 wide.panel
             );
         }

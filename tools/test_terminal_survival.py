@@ -68,7 +68,8 @@ shutil.copytree(a.world,serverdir/'TerminalFixture')
 (serverdir/'server.properties').write_text(
     'server-ip=127.0.0.1\nserver-port=28539\nonline-mode=false\nwhite-list=false\n'
     'enforce-whitelist=false\nforce-gamemode=true\ngamemode=survival\n'
-    'level-name=TerminalFixture\nview-distance=2\nsimulation-distance=2\nspawn-protection=0\n')
+    f'level-name=TerminalFixture\nview-distance={5 if a.ability_overlays else 2}\n'
+    'simulation-distance=2\nspawn-protection=0\n')
 (clientdir/'horizon-mods.txt').write_text('mod.skyblock_core:true\n')
 if a.custom_terminal:
     configdir=clientdir/'horizon-mod-data/skyblock_core/skyblock_core'
@@ -111,6 +112,15 @@ if a.custom_terminal:
     main['terminals']['slot_gap']=2
     main['terminals']['maximize']=False
     main['inventory_buttons']['enabled']=True
+    cfg.write_text(json.dumps(main))
+if a.party_roster:
+    configdir=clientdir/'horizon-mod-data/skyblock_core/skyblock_core'
+    configdir.mkdir(parents=True,exist_ok=True)
+    cfg=configdir/'config.json'
+    main=json.loads((cfg if cfg.exists() else pathlib.Path(__file__).resolve().parents[1]
+        /'data/skyblock_core/config.json').read_text(encoding='utf-8'))
+    main['party_helper']['display_lootshare']=True
+    main['economy']['item_list']=False
     cfg.write_text(json.dumps(main))
 if a.settings or a.pet or a.skysoft_layout:
     # Pinned horizon-ctl cannot synthesize F7..F10. Test the registered F8 action
@@ -306,7 +316,8 @@ try:
     os.close(fd)
     ctl('launch','--game',str(a.build/'horizon-client'),'--server','127.0.0.1:28540',
         '--name','TerminalTester','--control','--resources',str(a.resources),
-        '--game-dir',str(clientdir),'--width','1280','--height','800','--render-distance','2','--wait')
+        '--game-dir',str(clientdir),'--width','1280','--height','800','--render-distance',
+        '5' if a.ability_overlays else '2','--wait')
     ctl('options-set','guiScale',str(a.gui_scale))
     proxy.capture=True;proxy.header()
     console('tp TerminalTester 0 81 0','say terminal-tp')
@@ -328,18 +339,33 @@ try:
             'say etherwarp-ready')
         ctl('wait-for','chat','etherwarp-ready','--timeout','15');ctl('wait','6')
         ctl('screenshot',str(root/'etherwarp.png'))
+        console('setblock 0 83 12 minecraft:stone','say etherwarp-blocked')
+        ctl('wait-for','chat','etherwarp-blocked','--timeout','15');ctl('wait','6')
+        ctl('screenshot',str(root/'etherwarp-blocked.png'))
+        console('setblock 0 83 12 minecraft:air','setblock 0 82 12 minecraft:air',
+            'setblock 0 82 62 minecraft:stone','say etherwarp-far')
+        ctl('wait-for','chat','etherwarp-far','--timeout','15');ctl('wait','12')
+        ctl('screenshot',str(root/'etherwarp-far.png'))
+        console('setblock 0 82 62 minecraft:air','setblock 0 82 12 minecraft:stone')
         console('item replace entity TerminalTester weapon.mainhand with minecraft:blaze_rod[minecraft:custom_data={id:"GYROKINETIC_WAND"}]',
             'say gyro-ready')
         ctl('wait-for','chat','gyro-ready','--timeout','15');ctl('wait','6')
         ctl('screenshot',str(root/'gyro.png'))
-        def overlay_pixels(path, blue):
-            image=Image.open(path).convert('RGB')
-            w,h=image.size
-            pixels=image.crop((w//4,h//4,w*3//4,h*2//3)).getdata()
-            return sum((r,g,b)==(0,134,255) if blue else (b>g+25 and r>g+25)
-                for r,g,b in pixels)
-        assert overlay_pixels(root/'etherwarp.png',True)>overlay_pixels(root/'ability-empty.png',True)+25
-        assert overlay_pixels(root/'gyro.png',False)>overlay_pixels(root/'ability-empty.png',False)+25
+        def image(name):
+            return Image.open(root/f'{name}.png').convert('RGB')
+        baseline=image('ability-empty')
+        w,h=baseline.size
+        center=(w//2+6,h//2+6)
+        red,green,blue=image('etherwarp').getpixel(center)
+        assert blue>red+60 and green>red+25,(red,green,blue)
+        red,green,blue=image('etherwarp-blocked').getpixel(center)
+        assert red>max(green,blue)+60,(red,green,blue)
+        far=image('etherwarp-far').crop((w//2-12,h//2-12,w//2+12,h//2+12))
+        assert sum(r>max(g,b)+60 for r,g,b in far.getdata())>=12,'distant target was not red'
+        def purple(im):
+            return sum(b>g+25 and r>g+25
+                for r,g,b in im.crop((w//4,h//4,w*3//4,h*2//3)).getdata())
+        assert purple(image('gyro'))>purple(baseline)+25
         console('setblock 0 82 12 minecraft:air','item replace entity TerminalTester weapon.mainhand with minecraft:air',
             'tp TerminalTester 0 81 0','say overlay-done')
         ctl('wait-for','chat','overlay-done','--timeout','15')
@@ -970,31 +996,49 @@ try:
         proxy.chat('TerminalTester invited PendingGuest to the party! They have 60 seconds to accept.')
         ctl('wait','8')
         ctl('screenshot',str(root/'party-hud.png'))
-        pixels=set(Image.open(root/'party-hud.png').convert('RGB').crop((w*2//3,0,w,h//5)).getdata())
-        assert {(255,85,255),(85,255,85),(255,85,85),(85,85,85)} <= pixels, 'Party HUD colors missing'
+        bounds=(w-int(155*saved_scale),45*saved_scale,w,85*saved_scale)
+        pixels=set(Image.open(root/'party-hud.png').convert('RGB').crop(bounds).getdata())
+        assert (255,255,85) in pixels, 'Party Display title missing'
         # A partial /p list must not authorize any destructive action.
         proxy.chat('Party Members (2)')
         proxy.chat('Party Leader: TerminalTester ●')
-        ctl('wait','6');ctl('key','t','tap');ctl('wait','6')
-        left=gw-201
+        ctl('wait','6');ctl('open-inventory');ctl('wait','6')
         proxy.chat_inputs.clear()
         proxy.capture_chat_inputs=True
-        ctl('click-at',str(left+50),'67');ctl('wait','5')
+        ctl('click-at',str(gw-60),'104');ctl('wait','5')
         assert not proxy.chat_inputs,proxy.chat_inputs
         proxy.chat('Party Members: FixtureGuest ●')
-        ctl('wait','8')
-        ctl('click-at',str(left+105),'49');ctl('wait','5')
-        assert proxy.chat_inputs==[('command','p promote fixtureguest')],proxy.chat_inputs
-        ctl('click-at',str(left+151),'49');ctl('wait','5')
-        assert len(proxy.chat_inputs)==1,proxy.chat_inputs
-        ctl('click-at',str(left+151),'49');ctl('wait','5')
-        assert proxy.chat_inputs[-1]==('command','p kick fixtureguest'),proxy.chat_inputs
-        ctl('click-at',str(left+50),'67');ctl('wait','5')
-        assert len(proxy.chat_inputs)==2,proxy.chat_inputs
-        ctl('click-at',str(left+50),'67');ctl('wait','5')
-        assert proxy.chat_inputs[-1]==('command','p disband'),proxy.chat_inputs
-        ctl('click-at',str(left+10),'67');ctl('wait','5')
-        assert proxy.chat_inputs[-1]==('command','p leave'),proxy.chat_inputs
+        proxy.chat('Party > FixtureGuest: Loot share secured!')
+        ctl('wait','8');ctl('screenshot',str(root/'party-inventory.png'))
+        pixels=set(Image.open(root/'party-inventory.png').convert('RGB').crop(bounds).getdata())
+        assert any(abs(r-g)<=2 and r>b+20 for r,g,b in pixels),'Title missing in inventory'
+        assert any(abs(g-b)<=2 and g>r+20 for r,g,b in pixels),'Lootshare mark missing in inventory'
+        ctl('click-at',str(gw-60),'72');ctl('wait','5')
+        ctl('screenshot',str(root/'party-member-panel.png'))
+        screenshot=Image.open(root/'party-member-panel.png').convert('RGB')
+        before=Image.open(root/'party-inventory.png').convert('RGB')
+        panel_y=47 if saved_scale<=2 else max(0,(math.ceil(h/saved_scale)-166)//2-67)
+        panel_edge=next(x for x in range(int((gw-305)*saved_scale),int((gw-190)*saved_scale))
+            if screenshot.getpixel((x,panel_y*saved_scale))!=before.getpixel((x,panel_y*saved_scale)))
+        panel_x=panel_edge/saved_scale
+        def click(x,y):
+            ctl('click-at',str(x),str(y));ctl('wait','5')
+        click(panel_x+10,panel_y+18)
+        assert not proxy.chat_inputs,proxy.chat_inputs
+        click(panel_x+10,panel_y+18)
+        assert not proxy.chat_inputs,proxy.chat_inputs
+        click(panel_x+10,panel_y+18);click(panel_x+110,panel_y+18)
+        assert proxy.chat_inputs==[('command','party transfer fixtureguest')],proxy.chat_inputs
+        click(gw-60,72);click(panel_x+10,panel_y+29)
+        assert len(proxy.chat_inputs)==1
+        click(panel_x+110,panel_y+29)
+        assert proxy.chat_inputs[-1]==('command','party kick fixtureguest'),proxy.chat_inputs
+        click(gw-60,104)
+        assert len(proxy.chat_inputs)==2
+        click(gw-20,104)
+        assert proxy.chat_inputs[-1]==('command','party disband'),proxy.chat_inputs
+        click(gw-60,93);click(gw-20,93)
+        assert proxy.chat_inputs[-1]==('command','party leave'),proxy.chat_inputs
         assert len(proxy.chat_inputs)==4,proxy.chat_inputs
         proxy.capture_chat_inputs=False
         ctl('key','escape','tap')

@@ -30,8 +30,8 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Visual filtering | Configurable particles, lightning bolts and sky flashes, fire overlay, falling-block models and Detexturify item models |
 | F8 interface | Movable Stella-style category panels, live settings, HUD dragging, resizing and snapping |
 | Party Finder | Highlights listings missing the class selected at Catacombs Gate; missing classes in tooltips |
-| Party roster | Noamm-style role glyphs, rank colors, connection dots and pending invites; open chat for **List**, **Leave**, **Disband**, **Promote** and **Kick** |
-| Ability previews | Etherwarp target outline and Odin-style Gyrokinetic Wand range cylinder, configurable in F8 → Visuals |
+| Party Display | SkySoft-style centered faces and member names; open an inventory for **Leave**, **Disband**, **Promote to Leader** and **Kick** |
+| Ability previews | Filled blue/red Etherwarp target block and Odin-style Gyrokinetic Wand range cylinder, configurable in F8 → Visuals |
 | Profile Viewer | `/pv [username]` opens the NEU-themed viewer with clickable profiles and tabs, without a personal API key |
 | SkySoft HUD | Hotbar, armor, resource bars, movable HP text, server metrics and local clock, steady hearts and experimental pet rendering |
 | Chat | Ctrl+F search, 10,000-message session history by default, duplicate compaction, timestamps, copy, animations and channel tabs |
@@ -152,7 +152,9 @@ The **F8 → Chat & Profiles** panel controls `/pv`, chat search, session histor
 (100–16,384 messages), and the chat enhancements. `/pv` shows public Magical
 Power, Catacombs completions by floor, and the same upright enchantment colors
 as your own SkyBlock tooltips. The roster is under **F8 → Party & Masks →
-Party Roster HUD**. Disband and Kick require a second click on the same action.
+SkySoft Party Display**. While an inventory is open, click a member for
+**Promote to Leader** or **Kick**. Party actions have explicit **Cancel** and
+**Confirm** buttons.
 
 The Odin terminal's **Normal Scale** is temporary and independent of Minecraft's
 GUI scale. **Custom Terminal Interface** hides inventory shortcut buttons until

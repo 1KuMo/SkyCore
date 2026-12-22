@@ -152,6 +152,7 @@ mod inventory_buttons;
 mod mask_hud;
 mod party_finder;
 mod party_helper;
+pub use party_helper::{party_display_skin_names, update_party_display_skins};
 mod public_item_data;
 mod skysoft_actionbar;
 pub use mask_hud::ping as mask_server_ping;
@@ -2157,6 +2158,7 @@ impl Hooks for State {
                 event.draw,
                 event.screen,
                 &economy.market,
+                4.0,
             );
             return Flow::Cancel;
         }
@@ -2366,9 +2368,12 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>,
     ) -> Flow {
-        if event.screen.id == "chat"
+        if event.screen.id == "inventory"
+            && host.hud_mode() == mod_api::HudMode::AllVisible
+            && !self.custom_terminal_active(host)
+            && !self.item_browser.lock().unwrap().viewer()
             && self.config.get().is_some_and(|c| c.party_helper.roster_hud)
-            && party_helper::roster_click(event.screen.mouse, event.button)
+            && party_helper::display_click(host, event.screen, event.button)
         {
             return Flow::Cancel;
         }
@@ -2773,11 +2778,6 @@ impl Hooks for State {
         auction_clipboard::render(event.draw);
         if event.screen.id == "chat" {
             chat_tabs::render(event.draw, event.screen.mouse);
-            party_helper::roster_hud(
-                event.draw,
-                &self.config.get_or_init(|| load_config(host)).party_helper,
-                true,
-            );
             return;
         }
         // Horizon's native mod screen is intentionally empty; draw the complete
@@ -2797,6 +2797,18 @@ impl Hooks for State {
         if self.custom_terminal_active(host) {
             return;
         }
+        let party_bottom = if in_inventory
+            && host.hud_mode() == mod_api::HudMode::AllVisible
+            && !self.item_browser.lock().unwrap().viewer()
+        {
+            party_helper::display_hud(
+                event.draw,
+                &self.config.get_or_init(|| load_config(host)).party_helper,
+                Some(event.screen),
+            )
+        } else {
+            4.0
+        };
         if self.in_skyblock.load(Ordering::Relaxed) {
             let config = self.config.get_or_init(|| load_config(host));
             let storage_screen = config.storage_previews
@@ -2846,6 +2858,7 @@ impl Hooks for State {
                     event.draw,
                     event.screen,
                     &economy.market,
+                    party_bottom,
                 );
             }
             let _profile =
@@ -2940,6 +2953,7 @@ impl Hooks for State {
     }
 
     fn screen_closing(&self, host: &dyn ClientHost, _: &mut mod_api::ScreenClosingEvent<'_>) {
+        party_helper::close_display();
         {
             let mut storage = self.storage_viewer.lock().unwrap();
             if self.in_skyblock.load(Ordering::Relaxed)
@@ -2985,7 +2999,7 @@ impl Hooks for State {
         let config = self.config.get_or_init(|| load_config(host));
         skysoft_hud::render(host, event.draw, config.skysoft_information);
         if host.playing() {
-            party_helper::roster_hud(event.draw, &config.party_helper, false);
+            party_helper::display_hud(event.draw, &config.party_helper, None);
         }
         mask_hud::render(host, event.draw, &config.masks);
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;

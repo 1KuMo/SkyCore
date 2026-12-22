@@ -3,7 +3,6 @@
   "ability_overlays": {
     "etherwarp": true,
     "etherwarp_show_fail": true,
-    "etherwarp_full_block": false,
     "etherwarp_through_walls": false,
     "gyro": true,
     "gyro_cooldown": true,
@@ -16,8 +15,10 @@
   "party_helper": {
     "roster_hud": true,
     "roster_invites": true,
-    "roster_offset_x": 8,
-    "roster_offset_y": 12,
+    "display_right_margin": 10,
+    "display_top_margin": 47,
+    "display_background": false,
+    "display_lootshare": false,
     "enabled": true,
     "party_commands": true,
     "leader_only": false,

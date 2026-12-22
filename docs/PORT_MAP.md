@@ -1702,3 +1702,33 @@ et les performances sous Windows restent à mesurer.
   Le HUD de party et les aperçus Etherwarp/Gyro ont été vus avec les données
   de test. Les actions manuelles du panneau et leurs confirmations ont
   été vérifiées dans le chat. Ces essais n'utilisent pas Hypixel.
+
+### Référence Prism corrigée : SkySoft Party Display
+
+L'option active dans Prism est `gui.information.partyDisplay` de SkySoft
+0.1.33. Le `Party HUD` de NoammAddons est désactivé dans ce preset. Le port
+utilise la disposition transparente et centrée de SkySoft (10 px du bord
+droit, 47 px du haut), les visages 8×8 et les lignes espacées de 11 px.
+Dans l'inventaire, la ligne d'un membre actif ouvre son panneau latéral.
+Le chef peut transférer le groupe ou exclure un membre ; les actions
+affichent **Cancel / Confirm**, comme le départ et la dissolution en bas.
+Le roster reste confirmé via le chat du serveur. L'édition utilise les
+marges F8 ; Horizon réutilise son cache de têtes et son résolveur de
+profils pour les joueurs absents de la liste Tab. Les checkmarks « Loot share
+secured! » sont disponibles en option, désactivée comme le module Diana
+dans le preset. Le panneau et les confirmations reprennent le fondu de
+160 ms et les joueurs qui quittent le groupe s'estompent en 750 ms. La
+liste d'objets descend sous le panneau quand les deux sont visibles.
+Les marqueurs de spawner Diana ne sont pas repris.
+
+Etherwarp affiche un bloc plein translucide : bleu pour une destination
+possible dans la portée, rouge pour une cible chargée trop éloignée ou
+sans espace d'arrivée. La recherche d'une cible rouge est bornée à 128
+blocs et s'arrête aux données non chargées.
+
+Les essais en client Horizon Linux isolé couvrent la présence du panneau
+dans l'inventaire, les quatre commandes, l'annulation, la vérification des
+droits, et le repositionnement du panneau latéral à l'échelle 3. Les
+captures Etherwarp couvrent un bloc valide, un bloc obstrué et un bloc
+hors portée. Le cercle Gyro a aussi été vérifié sur cette scène. La
+parité pixel par pixel avec Prism n'a pas été mesurée.
