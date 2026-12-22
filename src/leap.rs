@@ -127,14 +127,21 @@ impl Party {
 
     pub fn observe(&mut self, host: &dyn ClientHost) {
         let local = crate::client_local_name(host).unwrap_or_default();
-        self.local = local.clone();
+        let tab = host.client_session().client_tab_list();
+        self.observe_tab(&local, tab.as_ref());
+    }
+
+    pub fn observe_tab(&mut self, local: &str, tab: Option<&mod_api::ClientTabList>) {
+        self.local.clear();
+        self.local.push_str(local);
         self.own_alive = false;
         for member in self.members.values_mut() {
             member.online = false;
         }
-        if let Some(tab) = host.client_session().client_tab_list() {
-            for entry in tab.entries {
-                let plain = super::clean_zone_text(&entry.display.plain());
+        if let Some(tab) = tab {
+            for entry in &tab.entries {
+                let display = entry.display.plain();
+                let plain = super::hud_parsing::borrow_clean_zone_text(&display);
                 let Some((name, role)) = tab_player(plain.trim()) else {
                     continue;
                 };

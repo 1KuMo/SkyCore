@@ -71,21 +71,34 @@ fn boss_info(name: &str) -> Option<(&'static str, u32)> {
 pub(super) struct Candidates {
     level: Option<mod_api::LevelRef>,
     ids: Vec<u32>,
+    checked_at: Option<Instant>,
 }
 
 impl Candidates {
     pub(super) fn refresh(&mut self, host: &dyn ClientHost, level: Option<mod_api::LevelRef>) {
+        if self.level != level {
+            self.checked_at = None;
+            self.ids.clear();
+        }
         self.level = level;
-        self.ids.clear();
-        let Some(entities) = level.and_then(|level| {
-            level.entities_in(host, [-500.0, 0.0, -500.0], [500.0, 256.0, 500.0])
-        }) else {
+        let Some(level) = level else { return };
+        let now = Instant::now();
+        if self
+            .checked_at
+            .is_some_and(|at| now.duration_since(at) < Duration::from_millis(200))
+        {
             return;
-        };
-        self.ids.extend(entities.into_iter().filter_map(|entity| {
-            let name = entity.name(host)?;
-            boss_info(&clean_zone_text(&name)).map(|_| entity.id())
-        }));
+        }
+        self.checked_at = Some(now);
+        self.ids.clear();
+        if let Some(entities) =
+            level.entities_in(host, [-500.0, 0.0, -500.0], [500.0, 256.0, 500.0])
+        {
+            self.ids.extend(entities.into_iter().filter_map(|entity| {
+                let name = entity.name(host)?;
+                boss_info(&hud_parsing::borrow_clean_zone_text(&name)).map(|_| entity.id())
+            }));
+        }
     }
 }
 
@@ -110,7 +123,8 @@ pub(super) fn render(
         let Some(raw_name) = entity.name(host) else {
             continue;
         };
-        let Some((label, color)) = boss_info(&clean_zone_text(&raw_name)) else {
+        let Some((label, color)) = boss_info(&hud_parsing::borrow_clean_zone_text(&raw_name))
+        else {
             continue;
         };
         let Some(position) = entity.position(host) else {

@@ -2,6 +2,26 @@
 
 ## SkyBlock stutter with high average FPS
 
+### SkyCore costs found by source review
+
+- The boss overlay used to search the entire loaded dungeon on every client
+  tick. Candidate discovery is now spaced 200 ms apart and refreshes immediately
+  on world changes. Position and health are still read for the current frame.
+- Tic-Tac-Toe and Arrow Align used to scan item frames from scoreboard painting.
+  Their shared observer now runs on ticks and skips the scan outside the relevant
+  dungeon scope. Waypoint drawing selects the current room from an index instead
+  of inspecting the full waypoint table per frame. Leap reuses the tick's tab
+  snapshot.
+- Etherwarp and Gyro read only the held item's relevant native NBT fields and
+  borrow block IDs. Targeting still runs in the current frame with the current
+  world and aim. The focused-menu FPS hook also skips its extra window-state
+  query on gameplay frames, leaving the engine's frame limit intact.
+
+These are reductions in synchronous work, not measurements of Windows FPS
+or input latency. Horizon's own GPU and display path is a separate variable.
+
+### Measuring on the affected PC
+
 Compare **the same SkyBlock scene** on the same PC and settings with two builds:
 the installed SkyCore build, then its exact Horizon base with no SkyCore
 loaded. Turning off individual F8 switches is not this comparison: the native
@@ -18,11 +38,14 @@ doesn't rule out long individual frames or input-to-display delay. Check
 network latency separately if camera movement is smooth but server actions
 respond late.
 
-For a graphics A/B on Windows, keep the same build and change one variable at
-a time: frame generation off first if enabled; then Vulkan vs DirectX 12
-(restart the client and confirm the renderer in the log). A real Windows
-capture is needed to tell whether the current symptom comes from the game,
-render/display path, network or SkyCore.
+For a graphics A/B on Windows, keep the same build and change one variable at a
+time: turn **Frame Generation** off if enabled, compare **Frame Pacing:
+Efficient / Precise** at the same FPS cap, and test the available graphics
+backends separately (confirm the backend and GPU in the startup log). Check
+whether present waits or GPU time dominate before changing VSync or lowering
+settings. If the stutter is limited to inventories/chat, also compare with
+SkyCore's **F8 → HUD & Layout → Uncapped Menus** off. A real Windows capture is
+needed to attribute the symptom to Horizon, display pacing, network or SkyCore.
 
 ## Audit boundary and conclusion
 

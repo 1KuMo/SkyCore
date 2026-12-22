@@ -1,6 +1,15 @@
 //! Chat, tab list and zone parsing for the HUD.
 
 use super::*;
+use std::borrow::Cow;
+
+pub(super) fn borrow_clean_zone_text(text: &str) -> Cow<'_, str> {
+    if text.contains('§') {
+        Cow::Owned(clean_zone_text(text))
+    } else {
+        Cow::Borrowed(text)
+    }
+}
 
 pub(super) fn clean_zone_text(text: &str) -> String {
     let mut result = String::with_capacity(text.len());

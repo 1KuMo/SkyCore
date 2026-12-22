@@ -8,10 +8,10 @@ impl State {
         host: &dyn ClientHost,
         event: &mut RenderLevelStageEvent<'_>,
     ) {
-        let _timer = PhaseTimer::start(6);
         if event.stage != RenderLevelStage::AfterLevel {
             return;
         }
+        let _timer = PhaseTimer::start(6);
         let config = self.config.get_or_init(|| load_config(host));
         let waypoints_visible = *self.visible.lock().unwrap();
         let points = self
@@ -435,11 +435,25 @@ impl State {
             && let Some(projection) = projection.as_ref().filter(|_| projection_ready)
         {
             let hidden = self.hidden_waypoints.lock().unwrap();
-            for p in points.iter().filter(|p| {
-                matches!(p.source, PointSource::Odin | PointSource::Stella)
-                    && point_room_matches(p, &projection.room)
-                    && config.waypoints.categories.iter().any(|c| c == &p.category)
-            }) {
+            let by_room = self.points_by_room.get_or_init(|| {
+                let mut index = HashMap::<_, Vec<_>>::new();
+                for (i, point) in points.iter().enumerate() {
+                    if matches!(point.source, PointSource::Odin | PointSource::Stella) {
+                        index
+                            .entry(dungeon_rooms::room_key(&point.room))
+                            .or_default()
+                            .push(i);
+                    }
+                }
+                index
+            });
+            let room_points = by_room.get(&dungeon_rooms::room_key(&projection.room));
+            for p in room_points
+                .into_iter()
+                .flatten()
+                .map(|&i| &points[i])
+                .filter(|p| config.waypoints.categories.iter().any(|c| c == &p.category))
+            {
                 let at = projected_point(p, projection);
                 if !waypoint_in_projection(at, projection) {
                     continue;

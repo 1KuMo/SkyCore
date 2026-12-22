@@ -6,21 +6,31 @@ static ENABLED: AtomicBool = AtomicBool::new(true);
 pub fn configure(enabled: bool) {
     ENABLED.store(enabled, Ordering::Relaxed);
 }
-pub fn override_limit(focused: bool, minimized: bool, menu: bool) -> Option<i32> {
-    decide(ENABLED.load(Ordering::Relaxed), focused, minimized, menu)
+pub fn override_limit(
+    focused: bool,
+    menu: bool,
+    is_minimized: impl FnOnce() -> bool,
+) -> Option<i32> {
+    decide(ENABLED.load(Ordering::Relaxed), focused, menu, is_minimized)
 }
-fn decide(enabled: bool, focused: bool, minimized: bool, menu: bool) -> Option<i32> {
-    (enabled && focused && !minimized && menu).then_some(UNLIMITED)
+fn decide(
+    enabled: bool,
+    focused: bool,
+    menu: bool,
+    is_minimized: impl FnOnce() -> bool,
+) -> Option<i32> {
+    (enabled && focused && menu && !is_minimized()).then_some(UNLIMITED)
 }
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn focused_menus_are_unlimited_but_background_and_gameplay_are_untouched() {
-        assert_eq!(decide(true, true, false, true), Some(260));
-        assert_eq!(decide(true, true, false, false), None);
-        assert_eq!(decide(true, false, false, true), None);
-        assert_eq!(decide(true, true, true, true), None);
-        assert_eq!(decide(false, true, false, true), None);
+        assert_eq!(decide(true, true, true, || false), Some(260));
+        assert_eq!(decide(true, true, true, || true), None);
+        let no_query = || panic!("native window query for an ineligible frame");
+        assert_eq!(decide(true, true, false, no_query), None);
+        assert_eq!(decide(true, false, true, no_query), None);
+        assert_eq!(decide(false, true, true, no_query), None);
     }
 }

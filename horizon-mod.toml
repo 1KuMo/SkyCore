@@ -604,11 +604,21 @@ bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
 
 # Passive item-frame/map observer. No interaction, packet or world mutation.
 [[native.mixin]]
-id = "tic_tac_toe_frames"
-target = "horizon_client::game::scoreboard::Game<'_>::draw_scoreboard"
+id = "dungeon_item_frames"
+target = "horizon_client::game::Game<'_>::tick"
 kind = "HEAD"
 helper = "src/mixins/tic_tac_toe.rs"
 bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
+
+[[native.mixin]]
+id = "ability_held_data"
+target = "horizon_client::game::native_hooks::render_level_stage::Game<'_>::native_render_level_stage"
+kind = "HEAD"
+helper = "src/mixins/ability_held_data.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "stage", ty = "mod_api::RenderLevelStage", value = "stage" },
+]
 
 [[native.mixin]]
 id = "lava_to_water_uploads"

@@ -1,8 +1,9 @@
 //! Passive targeting overlays based on NoammAddons and Odin Fabric.
 use crate::{ClientHost, WorldDepth, WorldQuad, box_corners};
-use mod_api::{Hand, LevelRef};
+use mod_api::LevelRef;
 use serde_json::Value;
-use std::sync::Mutex;
+use std::cell::Cell;
+use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Debug)]
@@ -38,6 +39,41 @@ impl Default for Settings {
         Self::load(&Value::Null)
     }
 }
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum HeldAbility {
+    Gyro,
+    Etherwarp { conduit: bool, tuners: i8 },
+}
+
+thread_local! {
+    static HELD_ABILITY: Cell<Option<HeldAbility>> = const { Cell::new(None) };
+}
+
+fn classify_held(id: &[u16], merged: bool, tuners: i8) -> Option<HeldAbility> {
+    let is = |name: &str| id.iter().copied().eq(name.encode_utf16());
+    if is("GYROKINETIC_WAND") {
+        return Some(HeldAbility::Gyro);
+    }
+    let conduit = is("ETHERWARP_CONDUIT");
+    (conduit || (merged && (is("ASPECT_OF_THE_VOID") || is("ASPECT_OF_THE_END")))).then_some(
+        HeldAbility::Etherwarp {
+            conduit,
+            tuners: tuners.clamp(0, 4),
+        },
+    )
+}
+
+pub fn observe_held_ability(id: Option<&[u16]>, merged: bool, tuners: i8) {
+    HELD_ABILITY.set(id.and_then(|id| classify_held(id, merged, tuners)));
+}
+
+static GYRO_RING: LazyLock<[[f64; 2]; 64]> = LazyLock::new(|| {
+    std::array::from_fn(|i| {
+        let (sin, cos) = (i as f64 * std::f64::consts::TAU / 64.0).sin_cos();
+        [10.0 * cos, 10.0 * sin]
+    })
+});
 
 #[derive(Default)]
 struct Cooldown {
@@ -158,28 +194,32 @@ fn forced_target(id: &str) -> bool {
         || id == "minecraft:tripwire_hook"
 }
 
-fn block_id(host: &dyn ClientHost, level: LevelRef, pos: [i32; 3]) -> Option<String> {
-    Some(level.block(host, pos)?.id(host))
+fn block_id(host: &dyn ClientHost, level: LevelRef, pos: [i32; 3]) -> Option<&'static str> {
+    level
+        .block(host, pos)
+        .and_then(mod_api::__private::block_key_id)
 }
 
 fn ether_target(host: &dyn ClientHost, level: LevelRef, pos: [i32; 3]) -> Option<bool> {
     let id = block_id(host, level, pos)?;
-    Some(
-        forced_target(&id)
-            || (!air(&id)
-                && !decoration(&id)
-                && !id.ends_with("_button")
-                && !matches!(
-                    id.as_str(),
-                    "minecraft:lever"
-                        | "minecraft:piston_head"
-                        | "minecraft:bubble_column"
-                        | "minecraft:nether_wart"
-                        | "minecraft:redstone_torch"
-                        | "minecraft:redstone_wall_torch"
-                )
-                && !host.block_collision(pos).is_empty()),
-    )
+    Some(ether_target_block(host, pos, id))
+}
+
+fn ether_target_block(host: &dyn ClientHost, pos: [i32; 3], id: &str) -> bool {
+    forced_target(id)
+        || (!air(id)
+            && !decoration(id)
+            && !id.ends_with("_button")
+            && !matches!(
+                id,
+                "minecraft:lever"
+                    | "minecraft:piston_head"
+                    | "minecraft:bubble_column"
+                    | "minecraft:nether_wart"
+                    | "minecraft:redstone_torch"
+                    | "minecraft:redstone_wall_torch"
+            )
+            && !host.block_collision(pos).is_empty())
 }
 
 fn clear_landing(
@@ -191,7 +231,7 @@ fn clear_landing(
     let height = boxes.iter().map(|b| b[4]).fold(1.0, f64::max).ceil() as i32;
     for pos in [[x, y + height, z], [x, y + height + 1, z]] {
         let id = block_id(host, level, pos)?;
-        if decoration(&id) || (!forced_target(&id) && ether_target(host, level, pos)?) {
+        if decoration(id) || (!forced_target(id) && ether_target_block(host, pos, id)) {
             return Some(false);
         }
     }
@@ -203,29 +243,19 @@ pub(super) fn draw(
     settings: &Settings,
     quads: &mut Vec<WorldQuad>,
 ) -> Option<()> {
-    if !settings.gyro && !settings.etherwarp {
-        return None;
-    }
-    let stack = host.local_held_stack(Hand::Main)?;
-    let tag = crate::economy::custom_tag(&stack)?;
-    let mod_api::Tag::Compound(data) = tag else {
-        return None;
+    let ability = HELD_ABILITY.take()?;
+    let gyro = match ability {
+        HeldAbility::Gyro if settings.gyro => true,
+        HeldAbility::Etherwarp { .. } if settings.etherwarp => false,
+        _ => return None,
     };
-    let mod_api::Tag::String(id) = data.get(&"id".into())? else {
-        return None;
-    };
-    let id = id.to_string_lossy();
-    let gyro = settings.gyro && id == "GYROKINETIC_WAND";
-    let conduit = id == "ETHERWARP_CONDUIT";
-    let etherwarp = settings.etherwarp
-        && (conduit
-            || (matches!(id.as_ref(), "ASPECT_OF_THE_VOID" | "ASPECT_OF_THE_END")
-                && matches!(data.get(&"ethermerge".into()), Some(mod_api::Tag::Byte(1)))));
-    if !gyro && !etherwarp {
-        return None;
-    }
     let player = host.local_player()?;
     let entity = player.entity();
+    if let HeldAbility::Etherwarp { conduit: false, .. } = ability
+        && !entity.is_shift_key_down(host).unwrap_or(false)
+    {
+        return None;
+    }
     let level = player.level(host)?;
     let start = entity.eye_position(host)?;
     let [yaw, pitch] = entity.rotation(host)?.map(|n| f64::from(n).to_radians());
@@ -236,7 +266,7 @@ pub(super) fn draw(
     ];
     if gyro {
         let ([x, y, z], _) = target(start, direction, 25.0, |pos| {
-            Some(!air(&block_id(host, level, pos)?))
+            Some(!air(block_id(host, level, pos)?))
         })?;
         let cooling = settings.gyro_cooldown && {
             let gyro = GYRO.lock().unwrap();
@@ -251,12 +281,12 @@ pub(super) fn draw(
         } else {
             WorldDepth::ThroughWalls
         };
-        let vertex = |i| {
-            let (sin, cos) = (f64::from(i) * std::f64::consts::TAU / 64.0).sin_cos();
+        let vertex = |i: usize| {
+            let [dx, dz] = GYRO_RING[i];
             [
-                f64::from(x) + 0.5 + 10.0 * cos,
+                f64::from(x) + 0.5 + dx,
                 f64::from(y) + 1.0,
-                f64::from(z) + 0.5 + 10.0 * sin,
+                f64::from(z) + 0.5 + dz,
             ]
         };
         for i in 0..64 {
@@ -270,12 +300,8 @@ pub(super) fn draw(
         }
         return Some(());
     }
-    if !conduit && !entity.is_shift_key_down(host).unwrap_or(false) {
+    let HeldAbility::Etherwarp { tuners, .. } = ability else {
         return None;
-    }
-    let tuners = match data.get(&"tuned_transmission".into()) {
-        Some(mod_api::Tag::Byte(n)) => (*n).clamp(0, 4),
-        _ => 0,
     };
     let reach = 57.0 + f64::from(tuners);
     let (pos, traveled) = target(
@@ -318,6 +344,30 @@ pub(super) fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn held_metadata_requires_the_matching_item_and_ethermerge() {
+        let held = |id: &str, merged, tuners| {
+            classify_held(&id.encode_utf16().collect::<Vec<_>>(), merged, tuners)
+        };
+        assert_eq!(held("GYROKINETIC_WAND", false, 0), Some(HeldAbility::Gyro));
+        assert_eq!(held("ASPECT_OF_THE_VOID", false, 4), None);
+        assert_eq!(held("HYPERION", true, 4), None);
+        assert_eq!(
+            held("ASPECT_OF_THE_END", true, 9),
+            Some(HeldAbility::Etherwarp {
+                conduit: false,
+                tuners: 4
+            })
+        );
+        assert_eq!(
+            held("ETHERWARP_CONDUIT", false, -1),
+            Some(HeldAbility::Etherwarp {
+                conduit: true,
+                tuners: 0
+            })
+        );
+    }
 
     #[test]
     fn voxel_ray_handles_axis_boundaries_reach_and_unloaded_blocks() {

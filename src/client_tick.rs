@@ -174,16 +174,20 @@ impl State {
             config.storage_previews,
         );
         skysoft_layout::configure(&config.skysoft_layout);
+        let local_name = client_local_name(host).unwrap_or_default();
+        if in_catacombs {
+            self.leap_party
+                .lock()
+                .unwrap()
+                .observe_tab(&local_name, tab.as_ref());
+        }
         {
             let dungeon = self.zone.lock().unwrap().in_catacombs;
             let boss = self.dungeon_splits.lock().unwrap().in_boss();
             let level = host.local_player().and_then(|p| p.level(host));
             mask_hud::scope(level.filter(|_| skyblock), dungeon, boss, &config.masks);
             party_finder::scope(level.filter(|_| skyblock && config.party_finder.enabled));
-            party_helper::scope(
-                level.filter(|_| skyblock),
-                client_local_name(host).unwrap_or_default(),
-            );
+            party_helper::scope(level.filter(|_| skyblock), local_name);
         }
         party_finder::tick(host, &config.party_finder);
         party_helper::tick(host, &config.party_helper);
@@ -201,7 +205,6 @@ impl State {
             in_catacombs,
         );
         if in_catacombs {
-            self.leap_party.lock().unwrap().observe(host);
             if self.leap_active(host) && !self.leap_party.lock().unwrap().own_alive {
                 if let Some(menu) = host.screen_menu() {
                     let _ = menu.close(host);
@@ -220,6 +223,16 @@ impl State {
             Instant::now(),
             &config.boss_overlays.hud,
         );
+        *ITEM_FRAME_SCOPE.lock().unwrap() = in_catacombs
+            .then(|| dungeon_map_level(host))
+            .flatten()
+            .map(|level| {
+                (
+                    level,
+                    config.room_analysis && config.puzzle_tic_tac_toe,
+                    config.devices.align && self.dungeon_splits.lock().unwrap().floor_number() == 7,
+                )
+            });
         if in_catacombs
             && config.dragons.enabled
             && self.dungeon_splits.lock().unwrap().master_seven()

@@ -105,6 +105,7 @@ pub use terracotta_timer::{
     terracotta_server_ping,
 };
 mod ability_overlays;
+pub use ability_overlays::observe_held_ability;
 mod boss_overlays;
 mod dragons;
 pub use dragons::{
@@ -275,6 +276,15 @@ static HIDE_LIGHTNING: AtomicBool = AtomicBool::new(true);
 static FALLING_MODEL_CALLS: AtomicU64 = AtomicU64::new(0);
 static CLIENT_MAPS: OnceLock<Mutex<ClientMapSnapshots>> = OnceLock::new();
 static TIC_TAC_TOE_FRAMES: Mutex<Option<TicTacToeFrameSnapshot>> = Mutex::new(None);
+static ITEM_FRAME_SCOPE: Mutex<Option<(mod_api::LevelRef, bool, bool)>> = Mutex::new(None);
+
+pub fn dungeon_frame_observers(level: mod_api::LevelRef) -> (bool, bool) {
+    ITEM_FRAME_SCOPE
+        .lock()
+        .unwrap()
+        .filter(|(scope, _, _)| *scope == level)
+        .map_or((false, false), |(_, maps, arrows)| (maps, arrows))
+}
 
 struct TicTacToeFrameSnapshot {
     level: mod_api::LevelRef,
@@ -1198,6 +1208,7 @@ struct State {
     finder_classes: Mutex<party_finder_classes::Finder>,
     chat_world: Mutex<Option<mod_api::LevelRef>>,
     points: OnceLock<Vec<Point>>,
+    points_by_room: OnceLock<HashMap<String, Vec<usize>>>,
     rooms: OnceLock<Vec<RoomInfo>>,
     inventory: Mutex<inventory::Inventory>,
     leap_party: Mutex<leap::Party>,
@@ -1264,6 +1275,7 @@ impl Default for State {
             finder_classes: Mutex::new(party_finder_classes::Finder::default()),
             chat_world: Mutex::new(None),
             points: OnceLock::new(),
+            points_by_room: OnceLock::new(),
             rooms: OnceLock::new(),
             inventory: Mutex::new(inventory::Inventory::default()),
             leap_party: Mutex::new(leap::Party::default()),
@@ -3522,9 +3534,13 @@ impl Hooks for State {
         {
             return;
         }
+        if player_outline::is_npc(event.kind, None) {
+            *event.outline = None;
+            return;
+        }
         let entity = host.entity(event.entity_id);
         let name = entity.and_then(|e| e.name(host));
-        let plain_name = name.as_deref().map(clean_zone_text);
+        let plain_name = name.as_deref().map(hud_parsing::borrow_clean_zone_text);
         // Clear inherited outlines as well: NPCs must not keep a team outline.
         if player_outline::is_npc(event.kind, plain_name.as_deref()) {
             *event.outline = None;
