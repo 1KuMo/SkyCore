@@ -53,6 +53,11 @@ impl State {
         }
         {
             let config = self.config.get_or_init(|| load_config(host));
+            ability_overlays::scope(
+                host.local_player()
+                    .and_then(|p| p.level(host))
+                    .filter(|_| config.ability_overlays.tracks_gyro()),
+            );
             let clear = self.zone.lock().unwrap().in_catacombs
                 && !self.dungeon_splits.lock().unwrap().in_boss();
             blood_camp::scope(

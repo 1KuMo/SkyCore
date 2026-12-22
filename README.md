@@ -30,7 +30,8 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Visual filtering | Configurable particles, lightning bolts and sky flashes, fire overlay, falling-block models and Detexturify item models |
 | F8 interface | Movable Stella-style category panels, live settings, HUD dragging, resizing and snapping |
 | Party Finder | Highlights listings missing the class selected at Catacombs Gate; missing classes in tooltips |
-| Party roster | Top-right member list; open chat for **List**, **Leave**, **Disband**, **Promote** and **Kick** |
+| Party roster | Noamm-style role glyphs, rank colors, connection dots and pending invites; open chat for **List**, **Leave**, **Disband**, **Promote** and **Kick** |
+| Ability previews | Etherwarp target outline and Odin-style Gyrokinetic Wand range cylinder, configurable in F8 → Visuals |
 | Profile Viewer | `/pv [username]` opens the NEU-themed viewer with clickable profiles and tabs, without a personal API key |
 | SkySoft HUD | Hotbar, armor, resource bars, movable HP text, server metrics and local clock, steady hearts and experimental pet rendering |
 | Chat | Ctrl+F search, 10,000-message session history by default, duplicate compaction, timestamps, copy, animations and channel tabs |
@@ -152,6 +153,10 @@ The **F8 → Chat & Profiles** panel controls `/pv`, chat search, session histor
 Power, Catacombs completions by floor, and the same upright enchantment colors
 as your own SkyBlock tooltips. The roster is under **F8 → Party & Masks →
 Party Roster HUD**. Disband and Kick require a second click on the same action.
+
+The Odin terminal's **Normal Scale** is temporary and independent of Minecraft's
+GUI scale. **Custom Terminal Interface** hides inventory shortcut buttons until
+the terminal closes.
 
 Toggle or move the FPS, ping, TPS and local clock blocks under **F8 →
 HUD & Layout → SkySoft Server Info / SkySoft Local Clock**.

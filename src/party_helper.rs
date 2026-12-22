@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub roster_hud: bool,
+    pub roster_invites: bool,
     pub roster_offset_x: f32,
     pub roster_offset_y: f32,
     pub enabled: bool,
@@ -29,6 +30,7 @@ impl Settings {
         let b = |k: &str, d| v[k].as_bool().unwrap_or(d);
         Self {
             roster_hud: b("roster_hud", true),
+            roster_invites: b("roster_invites", true),
             roster_offset_x: v["roster_offset_x"]
                 .as_f64()
                 .filter(|n| n.is_finite())
@@ -85,6 +87,9 @@ struct Tracker {
     level: Option<LevelRef>,
     local: String,
     members: BTreeSet<String>,
+    appearance: BTreeMap<String, MemberAppearance>,
+    roster_order: Vec<String>,
+    invites: BTreeMap<String, (String, Instant)>,
     leader: Option<String>,
     moderators: BTreeSet<String>,
     known: bool,
@@ -101,6 +106,36 @@ struct Tracker {
     hud_buttons: Vec<([f32; 4], HudAction)>,
     hud_pending: Option<HudAction>,
     hud_confirm: Option<(HudAction, Instant)>,
+}
+
+#[derive(Default)]
+struct MemberAppearance {
+    name: String,
+    rank: Vec<(String, Option<String>)>,
+    online: Option<bool>,
+}
+
+// Keep the colors of the actual rank (including individual MVP+ pluses)
+// and status dot. Strip legacy codes the same way as the roster parser.
+fn styled_lines(message: &Text) -> Vec<Vec<(char, Option<&str>)>> {
+    let mut pending = vec![(message, None)];
+    let mut lines = vec![Vec::new()];
+    while let Some((text, parent_color)) = pending.pop() {
+        let color = text.style.color.as_deref().or(parent_color);
+        for child in text.children.iter().rev() {
+            pending.push((child, color));
+        }
+        if let mod_api::text::TextContent::Literal(value) = &text.content {
+            for ch in crate::clean_zone_text(value).chars() {
+                if ch == '\n' {
+                    lines.push(Vec::new());
+                } else {
+                    lines.last_mut().unwrap().push((ch, color));
+                }
+            }
+        }
+    }
+    lines
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -225,6 +260,9 @@ impl Tracker {
     fn clear_party(&mut self) {
         self.former.extend(self.members.iter().cloned());
         self.members.clear();
+        self.appearance.clear();
+        self.roster_order.clear();
+        self.invites.clear();
         self.leader = None;
         self.moderators.clear();
         self.known = false;
@@ -238,6 +276,100 @@ impl Tracker {
         self.hud_pending = None;
         self.hud_confirm = None;
     }
+
+    fn observe_appearance(&mut self, line: &str, styled: &[(char, Option<&str>)], now: Instant) {
+        if let Some(match_) = captures(r"^Party (?:Leader|Moderators|Members): (.+)$", line) {
+            if self.listing.is_none() {
+                return;
+            }
+            let entries = match_[0].trim();
+            let offset = line.find(": ").unwrap_or(0) + 2;
+            let mut start = line[..offset].chars().count();
+            for entry in entries.split_inclusive(['●', '○']) {
+                let end = start + entry.chars().count();
+                if let Some(parts) = captures(
+                    r"^\s*(?:(\[[^]]+]) )?([A-Za-z0-9_]{1,16})\s*([●○])?\s*$",
+                    entry,
+                ) {
+                    let name = &parts[1];
+                    let mut rank: Vec<(String, Option<String>)> = Vec::new();
+                    if let Some(at) = entry.find('[') {
+                        let at = start + entry[..at].chars().count();
+                        for &(ch, color) in &styled[at..at + parts[0].chars().count()] {
+                            if let Some((run, previous)) = rank.last_mut()
+                                && previous.as_deref() == color
+                            {
+                                run.push(ch);
+                            } else {
+                                rank.push((ch.to_string(), color.map(str::to_owned)));
+                            }
+                        }
+                    }
+                    let online = match parts[2].as_str() {
+                        "○" => Some(false),
+                        "●" => Some(!styled[end - 1].1.is_some_and(|c| {
+                            matches!(
+                                c,
+                                "red" | "dark_red" | "#FF5555" | "#ff5555" | "#AA0000" | "#aa0000"
+                            )
+                        })),
+                        _ => None,
+                    };
+                    let key = name.to_ascii_lowercase();
+                    if !self.roster_order.contains(&key) {
+                        self.roster_order.push(key.clone());
+                    }
+                    self.appearance.insert(
+                        key,
+                        MemberAppearance {
+                            name: name.clone(),
+                            rank,
+                            online,
+                        },
+                    );
+                }
+                start = end;
+            }
+            return;
+        }
+        if let Some(c) = captures(
+            concat!(
+                r"^(?:\[[^]]+] )?([A-Za-z0-9_]{1,16}) invited (?:\[[^]]+] )?",
+                r"([A-Za-z0-9_]{1,16}) to the party! They have (\d+) seconds to accept\.$",
+            ),
+            line,
+        ) {
+            if c[0].eq_ignore_ascii_case(&self.local)
+                || self.members.contains(&c[0].to_ascii_lowercase())
+            {
+                self.invites.insert(
+                    c[1].to_ascii_lowercase(),
+                    (
+                        c[1].clone(),
+                        now + Duration::from_secs(c[2].parse::<u64>().unwrap_or(0).min(300)),
+                    ),
+                );
+            }
+            return;
+        }
+        if let Some(c) = captures(
+            r"^The party invite to (?:\[[^]]+] )?([A-Za-z0-9_]{1,16}) has expired\.?$",
+            line,
+        ) {
+            self.invites.remove(&c[0].to_ascii_lowercase());
+        } else if let Some(c) = captures(
+            r"^(?:The party leader,? )?(?:\[[^]]+] )?([A-Za-z0-9_]{1,16}) (has disconnected, they have \d+ minutes? to rejoin before .+|has rejoined\.)$",
+            line,
+        ) {
+            let key = c[0].to_ascii_lowercase();
+            if self.members.contains(&key) {
+                let member = self.appearance.entry(key).or_default();
+                member.name.clone_from(&c[0]);
+                member.online = Some(c[1] == "has rejoined.");
+            }
+        }
+    }
+
     fn observe(&mut self, line: &str, settings: &Settings, now: Instant) {
         if self
             .listing
@@ -278,6 +410,7 @@ impl Tracker {
         if let Some(c) = captures(r"^Party Members \(([0-9]+)\)$", line) {
             let count = c[0].parse().unwrap_or(0);
             self.known = false;
+            self.roster_order.clear();
             self.listing = (1..=100).contains(&count).then(|| Listing {
                 at: now,
                 count,
@@ -302,6 +435,9 @@ impl Tracker {
                     && l.members.contains(&self.local)
                 {
                     self.members = l.members.clone();
+                    self.appearance
+                        .retain(|name, _| self.members.contains(name));
+                    self.invites.retain(|name, _| !self.members.contains(name));
                     self.leader = l.leader.clone();
                     self.moderators = l.moderators.clone();
                     self.known = true;
@@ -312,7 +448,17 @@ impl Tracker {
         }
         if let Some(c)=captures(r"^(?:\[[^]]+] )?([A-Za-z0-9_]{1,16}) joined the party\.$",line)
             .or_else(||captures(r"^Party Finder > (?:\[[^]]+] )?([A-Za-z0-9_]{1,16}) joined the (?:dungeon )?group! \(.+\)$",line)){
-            self.members.insert(c[0].to_ascii_lowercase());
+            let name = c[0].to_ascii_lowercase();
+            self.invites.remove(&name);
+            if !self.roster_order.contains(&name) {
+                self.roster_order.push(name.clone());
+            }
+            self.appearance.insert(name.clone(), MemberAppearance {
+                name: c[0].clone(),
+                online: Some(true),
+                ..MemberAppearance::default()
+            });
+            self.members.insert(name);
             if !self.known { self.roster_requested = false; }
             return;
         }
@@ -322,6 +468,8 @@ impl Tracker {
         ) {
             let name = c[0].to_ascii_lowercase();
             self.members.remove(&name);
+            self.appearance.remove(&name);
+            self.roster_order.retain(|entry| entry != &name);
             self.moderators.remove(&name);
             self.downtime.remove(&name);
             if self.leader.as_deref() == Some(&name) {
@@ -504,13 +652,23 @@ pub fn scope(level: Option<LevelRef>, local: String) {
     t.level = level;
     t.local = local;
 }
-pub fn chat(line: &str, in_dungeon: bool, settings: &Settings) {
+pub fn chat(message: &Text, line: &str, in_dungeon: bool, settings: &Settings) {
     let mut t = state().lock().unwrap();
     let now = Instant::now();
     if t.level.is_none() {
         return;
     }
-    t.observe(line, settings, now);
+    if line.starts_with("Party ") || line.contains("\nParty ") {
+        for (plain, styled) in line.lines().zip(styled_lines(message)) {
+            if plain.chars().eq(styled.iter().map(|(ch, _)| *ch)) {
+                t.observe_appearance(plain, &styled, now);
+            }
+            t.observe(plain.trim(), settings, now);
+        }
+    } else {
+        t.observe_appearance(line, &[], now);
+        t.observe(line, settings, now);
+    }
     if in_dungeon && let Some((floor, master)) = end_floor(line) {
         t.ended(floor, master, settings, now);
     }
@@ -519,6 +677,7 @@ pub fn tick(host: &mut dyn ClientHost, settings: &Settings) {
     let now = Instant::now();
     let (commands, feedback) = {
         let mut t = state().lock().unwrap();
+        t.invites.retain(|_, (_, until)| now < *until);
         t.reinvites
             .retain(|_, at| now.duration_since(*at) < Duration::from_secs(300));
         if !settings.enabled || !settings.commands {
@@ -641,6 +800,10 @@ pub(super) fn roster_hud(
     if !settings.roster_hud || party.level.is_none() || (!interactive && !party.known) {
         return;
     }
+    if !interactive {
+        draw_roster(draw, settings, &party);
+        return;
+    }
     let screen = draw.size();
     let width = 193.0;
     if screen[0] < width + 10.0 || screen[1] < 84.0 {
@@ -719,13 +882,6 @@ pub(super) fn roster_hud(
                 HudAction::Page(page + 1),
             ));
         }
-    } else {
-        draw.text(
-            "Open chat for party controls",
-            [x + 5.0, bottom + 2.0],
-            0xffb5b5b5,
-            false,
-        );
     }
     for (rect, label, action) in controls {
         if !matches!(action, HudAction::Page(_)) && action.command(&party).is_none() {
@@ -744,6 +900,102 @@ pub(super) fn roster_hud(
         );
         party.hud_buttons.push((rect, action));
     }
+}
+
+fn draw_roster(draw: &mut dyn mod_api::DrawContext, settings: &Settings, party: &Tracker) {
+    use mod_api::GuiDraw;
+
+    let mut members: Vec<_> = party.members.iter().collect();
+    members.sort_by_key(|name| {
+        (
+            party.leader.as_ref() != Some(*name),
+            !party.moderators.contains(*name),
+            party
+                .roster_order
+                .iter()
+                .position(|entry| entry == *name)
+                .unwrap_or(usize::MAX),
+        )
+    });
+    let mut title = Text::literal("Party");
+    title.style.color = Some("light_purple".into());
+    title.style.bold = Some(true);
+    let mut count = Text::literal(format!(" ({})", members.len()));
+    count.style.color = Some("gray".into());
+    count.style.bold = Some(false);
+    let title = Text::literal("").append(title).append(count);
+    let mut width = draw.text_width(&title.plain()) + 5.0;
+    let mut rows = Vec::new();
+    for name in members {
+        let (icon, color) = if party.leader.as_ref() == Some(name) {
+            ("👑", 0xffffaa00)
+        } else if party.moderators.contains(name) {
+            ("♦", 0xffffff55)
+        } else {
+            ("•", 0xffaaaaaa)
+        };
+        let mut line = Text::literal("");
+        line.style.color = Some("gray".into());
+        if let Some(member) = party.appearance.get(name) {
+            for (text, color) in &member.rank {
+                let mut part = Text::literal(text);
+                part.style.color.clone_from(color);
+                line.children.push(part);
+            }
+            let prefix = if member.rank.is_empty() { "" } else { " " };
+            let mut label = Text::literal(format!("{prefix}{}", member.name));
+            label.style.color = member.rank.last().and_then(|(_, color)| color.clone());
+            line.children.push(label);
+            if let Some(online) = member.online {
+                let mut dot = Text::literal(" ●");
+                dot.style.color = Some(if online { "green" } else { "red" }.into());
+                line.children.push(dot);
+            }
+        } else {
+            line.children.push(Text::literal(name));
+        }
+        rows.push((icon, color, line));
+    }
+    if settings.roster_invites {
+        for (name, _) in party.invites.values() {
+            let mut line = Text::literal(name);
+            line.style.color = Some("gray".into());
+            let mut invited = Text::literal(" (invited)");
+            invited.style.color = Some("dark_gray".into());
+            line.children.push(invited);
+            rows.push(("»", 0xff555555, line));
+        }
+    }
+    let icon_width = rows
+        .iter()
+        .map(|(icon, _, _)| draw.text_width(icon))
+        .fold(0.0, f32::max);
+    let column = icon_width as i32 + 3;
+    for (_, _, row) in &rows {
+        width = width.max(column as f32 + draw.text_width(&row.plain()));
+    }
+    let [screen_width, screen_height] = draw.size();
+    let x = (screen_width - width - settings.roster_offset_x).max(0.0) as i32;
+    let y = settings.roster_offset_y as i32;
+    let mut commands = Vec::with_capacity(rows.len() + 1);
+    let text = |value, x, y| GuiDraw::Text {
+        text: value,
+        x,
+        y,
+        color: 0xffffffff,
+        shadow: true,
+    };
+    commands.push(text(title, x, y));
+    for (i, (icon, color, row)) in rows.into_iter().enumerate() {
+        let row_y = y + 11 + i as i32 * 9;
+        if row_y as f32 + 9.0 > screen_height {
+            break;
+        }
+        let icon_x = x + (icon_width - draw.text_width(icon)) as i32 / 2;
+        draw.text(icon, [icon_x as f32, row_y as f32], color, true);
+        commands.push(text(row, x + column, row_y));
+    }
+    let _ = draw.gui_paint(&commands);
 }
 #[cfg(test)]
 mod tests {

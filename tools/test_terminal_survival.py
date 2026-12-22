@@ -33,6 +33,12 @@ p.add_argument('--chat-motion', action='store_true',
 p.add_argument('--chat-tabs', action='store_true',help='Exercise channel tabs and manual outgoing routing')
 p.add_argument('--chat-search', action='store_true', help='Verify Ctrl+F filters rendered history; use with --settings')
 p.add_argument('--party-roster', action='store_true', help='Verify manually selected party roster commands')
+p.add_argument('--gui-scale', type=int, choices=[1, 2, 3, 4], default=3,
+    help='Saved Minecraft GUI scale, independent of the Odin terminal scale (3)')
+p.add_argument('--custom-terminal', action='store_true',
+    help='Exercise the custom grid and verify that configured inventory buttons stay hidden')
+p.add_argument('--ability-overlays', action='store_true',
+    help='Exercise Etherwarp and Gyro with synthetic held-item data')
 p.add_argument('--tab-position', choices=['ABOVE','UNDER','RIGHT'],default='ABOVE',
     help='Disposable tab position for the chat-tabs test')
 a=p.parse_args()
@@ -49,11 +55,12 @@ for k,v in {'HORIZON_HOME':'home','HORIZON_LAUNCHER_HOME':'launcher',
     (root/v).mkdir(mode=0o700);env[k]=str(root/v)
 serverdir=root/'server';serverdir.mkdir()
 clientdir=root/'client';clientdir.mkdir()
+options='tutorialStep:none\n'
 if a.lava_pack:
     (clientdir/'resourcepacks').mkdir()
     shutil.copy2(a.lava_pack,clientdir/'resourcepacks'/a.lava_pack.name)
-    (clientdir/'options.txt').write_text('resourcePacks:'+json.dumps(
-        ['vanilla','file/'+a.lava_pack.name])+'\n')
+    options+='resourcePacks:'+json.dumps(['vanilla','file/'+a.lava_pack.name])+'\n'
+(clientdir/'options.txt').write_text(options)
 (serverdir/'.local/horizon-client').mkdir(parents=True)
 (serverdir/'.local/horizon-client/26.3').symlink_to(a.resources.resolve(),target_is_directory=True)
 shutil.copytree(a.world,serverdir/'TerminalFixture')
@@ -63,9 +70,15 @@ shutil.copytree(a.world,serverdir/'TerminalFixture')
     'enforce-whitelist=false\nforce-gamemode=true\ngamemode=survival\n'
     'level-name=TerminalFixture\nview-distance=2\nsimulation-distance=2\nspawn-protection=0\n')
 (clientdir/'horizon-mods.txt').write_text('mod.skyblock_core:true\n')
+if a.custom_terminal:
+    configdir=clientdir/'horizon-mod-data/skyblock_core/skyblock_core'
+    configdir.mkdir(parents=True,exist_ok=True)
+    (configdir/'inventory_buttons.json').write_text(json.dumps({
+        'enabled':True, 'buttons':[{'x':-28,'y':20,'icon':'minecraft:gold_ingot',
+        'command':'terminal-fixture-button','requiredKey':-1}]}))
 if a.pet or a.skysoft_layout or a.copy_keyboard or a.history_limit or a.chat_motion or a.chat_tabs:
     configdir=clientdir/'horizon-mod-data/skyblock_core/skyblock_core'
-    configdir.mkdir(parents=True)
+    configdir.mkdir(parents=True,exist_ok=True)
     config=json.loads((pathlib.Path(__file__).resolve().parents[1]/'data/skyblock_core/skysoft_hud.json').read_text())
     config['enabled']=a.skysoft_layout
     config['petEnabled']=a.skysoft_layout  # Other tests use the independent F8 gate.
@@ -89,6 +102,16 @@ if a.pet or a.skysoft_layout or a.copy_keyboard or a.history_limit or a.chat_mot
         if a.history_limit:
             main['chat_tools']['history_limit']=a.history_limit
         (configdir/'config.json').write_text(json.dumps(main))
+if a.custom_terminal:
+    cfg=configdir/'config.json'
+    main=json.loads((cfg if cfg.exists() else pathlib.Path(__file__).resolve().parents[1]
+        /'data/skyblock_core/config.json').read_text(encoding='utf-8'))
+    main['terminals']['render_type']='CUSTOM_GUI'
+    main['terminals']['scale']=2
+    main['terminals']['slot_gap']=2
+    main['terminals']['maximize']=False
+    main['inventory_buttons']['enabled']=True
+    cfg.write_text(json.dumps(main))
 if a.settings or a.pet or a.skysoft_layout:
     # Pinned horizon-ctl cannot synthesize F7..F10. Test the registered F8 action
     # through its normal user-rebinding path, in this disposable instance only.
@@ -284,9 +307,7 @@ try:
     ctl('launch','--game',str(a.build/'horizon-client'),'--server','127.0.0.1:28540',
         '--name','TerminalTester','--control','--resources',str(a.resources),
         '--game-dir',str(clientdir),'--width','1280','--height','800','--render-distance','2','--wait')
-    # Match the saved ODIN normal scale. Options are written only in this
-    # disposable client directory, never in the user's running instance.
-    ctl('options-set','guiScale','3')
+    ctl('options-set','guiScale',str(a.gui_scale))
     proxy.capture=True;proxy.header()
     console('tp TerminalTester 0 81 0','say terminal-tp')
     ctl('wait-for','chat','terminal-tp','--timeout','15');ctl('wait','40')
@@ -296,6 +317,32 @@ try:
         'tp TerminalTester 0 81 0','gamemode survival TerminalTester','say terminal-ready')
     ctl('wait-for','chat','terminal-ready','--timeout','15');ctl('wait','20')
     assert ctl('state')['gamemode']=='survival'
+    if a.ability_overlays:
+        from PIL import Image
+        console('tp TerminalTester 0.5 81 0.5 0 0',
+            'setblock 0 82 12 minecraft:stone','say overlay-ready')
+        ctl('wait-for','chat','overlay-ready','--timeout','15')
+        ctl('look','0','0')
+        ctl('screenshot',str(root/'ability-empty.png'))
+        console('item replace entity TerminalTester weapon.mainhand with minecraft:diamond_shovel[minecraft:custom_data={id:"ETHERWARP_CONDUIT"}]',
+            'say etherwarp-ready')
+        ctl('wait-for','chat','etherwarp-ready','--timeout','15');ctl('wait','6')
+        ctl('screenshot',str(root/'etherwarp.png'))
+        console('item replace entity TerminalTester weapon.mainhand with minecraft:blaze_rod[minecraft:custom_data={id:"GYROKINETIC_WAND"}]',
+            'say gyro-ready')
+        ctl('wait-for','chat','gyro-ready','--timeout','15');ctl('wait','6')
+        ctl('screenshot',str(root/'gyro.png'))
+        def overlay_pixels(path, blue):
+            image=Image.open(path).convert('RGB')
+            w,h=image.size
+            pixels=image.crop((w//4,h//4,w*3//4,h*2//3)).getdata()
+            return sum((r,g,b)==(0,134,255) if blue else (b>g+25 and r>g+25)
+                for r,g,b in pixels)
+        assert overlay_pixels(root/'etherwarp.png',True)>overlay_pixels(root/'ability-empty.png',True)+25
+        assert overlay_pixels(root/'gyro.png',False)>overlay_pixels(root/'ability-empty.png',False)+25
+        console('setblock 0 82 12 minecraft:air','item replace entity TerminalTester weapon.mainhand with minecraft:air',
+            'tp TerminalTester 0 81 0','say overlay-done')
+        ctl('wait-for','chat','overlay-done','--timeout','15')
     if a.visuals:
         console(
             'setblock 0 81 2 minecraft:air',
@@ -307,7 +354,7 @@ try:
         image_path=root/'detexturify.png'
         ctl('screenshot',str(image_path))
         w,h=ctl('status')['renderer']['size']
-        scale=min(3,max(1,min(w//320,h//240)))
+        scale=min(a.gui_scale,max(1,min(w//320,h//240)))
         gw,gh=math.ceil(w/scale),math.ceil(h/scale)
         ox,oy=(gw-176)//2,(gh-168)//2
         image=Image.open(image_path).convert('RGB')
@@ -338,18 +385,55 @@ try:
             'setblock 0 81 2 minecraft:chest{CustomName:{text:"Click in order!"},Items:[{Slot:11b,id:"minecraft:red_stained_glass_pane",count:1},{Slot:12b,id:"minecraft:red_stained_glass_pane",count:2}]}',
             'say terminal-restored')
         ctl('wait-for','chat','terminal-restored','--timeout','15');ctl('wait','10')
+    if a.custom_terminal:
+        console('setblock -2 81 2 minecraft:chest','say button-fixture-ready')
+        ctl('wait-for','chat','button-fixture-ready','--timeout','15')
+        ctl('interact','-2','81','2');ctl('wait','20')
+        ctl('screenshot',str(root/'ordinary-chest.png'))
+        ctl('close')
     ctl('interact','0','81','2');ctl('wait','20')
     ctl('screenshot',str(root/'before.png'))
     assert not proxy.clicks,proxy.clicks
     status=ctl('status');w,h=status['renderer']['size']
-    # Vanilla normal terminal scale 3, subject to the 320x240 minimum.
-    scale=min(3,max(1,min(w//320,h//240)))
+    limit=max(1,min(w//320,h//240))
+    saved_scale=min(a.gui_scale,limit)
+    scale=saved_scale if a.custom_terminal else min(3,limit)
     gw,gh=math.ceil(w/scale),math.ceil(h/scale)
-    x=(gw-176)//2+8+2*18+8
-    y=(gh-168)//2+18+18+8
-    ctl('click-at',str(x+18),str(y));ctl('wait','2')
+    sample_inset=5
+    if a.custom_terminal:
+        x,y=(gw-256)/2+24,(gh-100)/2+24
+        step=52
+        sample_inset=12
+        from PIL import Image
+        ox,oy=(gw-176)//2,(gh-168)//2
+        point=((ox-28)*scale,(oy+21)*scale)
+        ordinary=Image.open(root/'ordinary-chest.png').convert('RGB')
+        custom=Image.open(root/'before.png').convert('RGB')
+        button_color=((-9737365)&0xffffff).to_bytes(3,'big')
+        assert ordinary.getpixel(point)==tuple(button_color),'fixture inventory button did not render'
+        assert custom.getpixel(point)!=ordinary.getpixel(point),'inventory button visible in custom terminal'
+        # A regular chest/inventory button at this position would issue a
+        # command. Check both the old hitbox and the visible custom slots.
+        proxy.chat_inputs.clear()
+        proxy.capture_chat_inputs=True
+        ctl('click-at',str((gw-176)//2-19),str((gh-168)//2+29));ctl('wait','2')
+        assert not proxy.chat_inputs,proxy.chat_inputs
+        proxy.capture_chat_inputs=False
+    else:
+        x=(gw-176)//2+8+2*18+8
+        y=(gh-168)//2+18+18+8
+        step=18
+    from PIL import Image
+    color=Image.open(root/'before.png').convert('RGB').getpixel(
+        (int((x-sample_inset)*scale),int((y-sample_inset)*scale)))
+    assert color==(85,255,85),('painted first slot must match click coordinates',color)
+    # click-at converts its arguments using the saved scale, then dispatches
+    # the physical pointer event. Convert from the painted terminal scale.
+    def terminal_click(x,y):
+        ctl('click-at',str(x*scale/saved_scale),str(y*scale/saved_scale))
+    terminal_click(x+step,y);ctl('wait','2')
     assert not proxy.clicks,('wrong Numbers click sent',proxy.clicks)
-    ctl('click-at',str(x),str(y));ctl('wait','2')
+    terminal_click(x,y);ctl('wait','2')
     if a.expect_refused:
         assert not proxy.clicks,proxy.clicks
     else:
@@ -358,6 +442,8 @@ try:
     print(json.dumps({'survival':True,'clicks':proxy.clicks,'no_automatic_clicks':True,
         'wrong_click_blocked':True,'expected_old_refusal':a.expect_refused,'root':str(root)},indent=2),flush=True)
     (root/'results.json').write_text(json.dumps(proxy.clicks,indent=2))
+    assert f'guiScale:{a.gui_scale}' in (clientdir/'options.txt').read_text().splitlines()
+    gw=math.ceil(w/saved_scale)
     if a.pet:
         from PIL import Image,ImageChops
         ctl('close')
@@ -374,7 +460,7 @@ try:
         assert (255,170,0) in colors and (85,255,255) in colors,'Pet name or XP text is missing'
         # The independent F8 pet gate applies without restarting or hiding the
         # vanilla hotbar. No need to turn on the unfinished player HUD.
-        gui_scale=min(3,max(1,min(w//320,h//240)))
+        gui_scale=saved_scale
         factor=max(0.5,min(w/1920,h/1080))/gui_scale
         def toggle_pet():
             ctl('key','f6','tap');ctl('wait','60')
@@ -426,7 +512,7 @@ try:
         ctl('screenshot',str(root/'skysoft-layout-before.png'))
         ctl('key','f6','tap');ctl('wait','60')
         w,h=ctl('status')['renderer']['size']
-        gui_scale=min(3,max(1,min(w//320,h//240)))
+        gui_scale=saved_scale
         factor=max(0.5,min(w/1920,h/1080))/gui_scale
         gw,gh=math.ceil(w/gui_scale),math.ceil(h/gui_scale)
         logical_w=gw/factor
@@ -523,7 +609,7 @@ try:
         ctl('close');ctl('key','f6','tap');ctl('wait','60')
         from PIL import Image
         w,h=ctl('status')['renderer']['size']
-        gui_scale=min(3,max(1,min(w//320,h//240)))
+        gui_scale=saved_scale
         ui_scale=max(0.5,min(w/1920,h/1080))
         factor=ui_scale/gui_scale
         gw,gh=math.ceil(w/gui_scale),math.ceil(h/gui_scale)
@@ -868,6 +954,24 @@ try:
             'chat_tabs':a.chat_tabs,'tab_position':a.tab_position}),flush=True)
     if a.party_roster:
         ctl('close')
+        # The local offline server's secure-chat toast covers the top right
+        # for 10 seconds after login.
+        ctl('wait','220')
+        from PIL import Image
+        proxy.chat('Party Members (2)')
+        proxy.chat('Party Leader: TerminalTester ●')
+        proxy.chat_component(root_compound([
+            nbt_s('text','Party Members: '),
+            nbt_list('extra',10,[
+                compound_payload([nbt_s('text','[VIP] FixtureGuest '),nbt_s('color','green')]),
+                compound_payload([nbt_s('text','●'),nbt_s('color','red')]),
+            ]),
+        ]))
+        proxy.chat('TerminalTester invited PendingGuest to the party! They have 60 seconds to accept.')
+        ctl('wait','8')
+        ctl('screenshot',str(root/'party-hud.png'))
+        pixels=set(Image.open(root/'party-hud.png').convert('RGB').crop((w*2//3,0,w,h//5)).getdata())
+        assert {(255,85,255),(85,255,85),(255,85,85),(85,85,85)} <= pixels, 'Party HUD colors missing'
         # A partial /p list must not authorize any destructive action.
         proxy.chat('Party Members (2)')
         proxy.chat('Party Leader: TerminalTester ●')

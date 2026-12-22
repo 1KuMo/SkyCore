@@ -42,6 +42,9 @@ impl State {
         let r2 = config.waypoints.radius * config.waypoints.radius;
         let mut lines = Vec::new();
         let mut quads = Vec::new();
+        if self.in_skyblock.load(Ordering::Relaxed) {
+            ability_overlays::draw(host, &config.ability_overlays, &mut lines, &mut quads);
+        }
         if in_catacombs {
             if config.boss_overlays.hud.terracottas
                 && terracotta_timer::in_arena(pos)

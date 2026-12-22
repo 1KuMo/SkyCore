@@ -87,6 +87,11 @@ in [licenses/noamm/NOTICE.md](licenses/noamm/NOTICE.md). SkySoft inventory
 buttons and public icon models are covered by its existing LGPL notices.
 No personal account head name is published in the example button preset.
 
+The passive Party HUD and Etherwarp overlay also reference NoammAddons'
+`PartyHUD`, `PartyUtils`, `Etherwarp` and `EtherwarpHelper`. The Gyrokinetic Wand
+overlay references Odin Fabric 0.3.6 `GyroWand` and its targeting traversal;
+see the same Noamm and Odin notices for the respective provenance.
+
 Party Finder uses public name lookup at `api.minecraftservices.com` and public
 Hypixel profile responses at `api.odtheking.com`, without a personal API key.
 Fetched profiles are not written to disk or bundled in the repository.

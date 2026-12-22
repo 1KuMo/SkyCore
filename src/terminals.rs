@@ -520,20 +520,31 @@ impl Solver {
             let [x, y, w, h] = screen.rect;
             draw.fill([x + 7.0, y + 16.0, w - 14.0, h - 112.0], 0xff1a1a1a);
             let menu = self.menu.unwrap();
-            let boxes = menu.slot_boxes(host).unwrap_or_default();
             let roles = menu.slot_kinds(host).unwrap_or_default();
-            for (slot, rect) in boxes.iter().enumerate() {
-                if let Some(rect) = rect {
-                    if !matches!(roles.get(slot), Some(mod_api::MenuSlotKind::Player(_))) {
-                        self.boxes.push((slot, *rect));
-                    }
-                }
+            // These are generic nine-column containers. The SDK's slot_boxes
+            // builds a separate batch at the saved GUI scale; use the panel
+            // being painted instead, for both hints and manual hit tests.
+            if !screen
+                .menu
+                .is_some_and(|id| id.starts_with("minecraft:generic_9x"))
+            {
+                return;
             }
-            for (slot, color, label) in marks {
-                if let Some(Some(rect)) = boxes.get(slot) {
-                    draw.fill(*rect, color);
+            for (slot, role) in roles.iter().enumerate() {
+                if matches!(role, mod_api::MenuSlotKind::Player(_)) {
+                    break;
+                }
+                let rect = [
+                    x + 8.0 + (slot % 9) as f32 * 18.0,
+                    y + 18.0 + (slot / 9) as f32 * 18.0,
+                    16.0,
+                    16.0,
+                ];
+                self.boxes.push((slot, rect));
+                if let Some((_, color, label)) = marks.iter().find(|mark| mark.0 == slot) {
+                    draw.fill(rect, *color);
                     if let Some(label) = label {
-                        slot_text(draw, &label, *rect, 1.0);
+                        slot_text(draw, label, rect, 1.0);
                     }
                 }
             }

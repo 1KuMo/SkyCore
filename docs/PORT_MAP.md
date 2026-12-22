@@ -318,11 +318,13 @@ visuel limité documenté le 16 décembre ci-dessous.
   2×5 Numbers, 3×5 Panes, 3×3 Rubix, 4×7 Select, 3×7 Starts With,
   5×7 Melody ; slots 24 px, gap 2, padding 2, centrage et arrondi 5,
   scale 2 / Melody 1.5. Pas de titre ou d'icône ajouté.
-- `src/mixins/terminal_{scale,batch_scale}.rs` applique temporairement l'échelle
+- `src/mixins/terminal_{scale,hud_scale}.rs` applique temporairement l'échelle
   normale 3 aux métriques GUI et au batch rendu. Aucun changement de
   `options.txt`, des préférences sauvegardées ou du moteur de référence.
   Le remplacement direct de `Settings.gui_scale_inputs` a été refusé par le
   prébuild ; les helpers ciblent uniquement les wrappers de la crate jeu.
+  Les zones cliquables et les cases colorées d'ODIN partagent le rectangle du
+  coffre affiché. CUSTOM_GUI masque les boutons d'inventaire et leurs clics.
 - Clics **uniquement manuels** : même conversion Odin en bouton milieu/CLONE,
   sauf clic droit Rubix en PICKUP droit ; protection initiale 500 ms ;
   Numbers accepte uniquement le prochain, Rubix seulement le bon sens,
@@ -1668,3 +1670,35 @@ et les performances sous Windows restent à mesurer.
 - `boss_overlays` ajoute les boîtes, titres, santé et tracers passifs pour
   Professor, Livid, Maxor, Storm, Goldor, Necron et Wither King quand leur
   entité expose un nom dans Horizon. L'overlay reste désactivable séparément.
+
+## Terminal, Party HUD et aperçus d'aptitudes — 22 décembre
+
+- **Odin** : l'échelle effective s'applique lors de la réinitialisation du
+  batch de rendu et à la conversion du pointeur. Les cases 16×16 sont
+  définies par rapport au coffre affiché et servent également aux clics.
+  **Custom Terminal Interface** masque les raccourcis d'inventaire au rendu
+  et sur la pression/relâche de la souris. L'échelle enregistrée de Minecraft
+  ne change pas.
+- **Party HUD (NoammAddons 1.3.7-legit)** : titre `Party` rose et gras,
+  colonne de glyphes or/jaune/gris, préfixes de rang du chat, points de
+  connexion et invitations en attente. L'espacement est de 9 px, plus 2 px
+  après le titre. Les commandes manuelles de SkyCore restent dans le chat.
+  Le HUD des membres ne reproduit pas toutes les commandes du module distinct
+  `Party Helper` de NoammAddons.
+- **Etherwarp (NoammAddons)** : aperçu passif du premier bloc visé et
+  vérification de l'espace au-dessus, jusqu'à 57 blocs plus les tuners.
+  AOTE/AOTV requièrent un Etherwarp Merger et l'accroupissement ; le Conduit
+  se suffit à lui-même. Horizon utilise les boîtes de collision du bloc
+  et un contour bleu/rouge.
+- **Gyro Wand (Odin Fabric 0.3.6)** : recherche jusqu'à 25 blocs et cylindre
+  violet de rayon 10 blocs, 0,3 bloc de haut et 64 segments. Le rouge suit
+  une rafale Witch observée et le délai de base de 30 s. La réduction selon
+  la composition de classes du donjon n'est pas reprise.
+- **Validation** : 291 tests Rust réussis, deux ignorés ; `cargo check`
+  Windows MSVC réussi. En client natif Linux isolé, le clic manuel atteint
+  la case colorée en ODIN avec GUI 2 et GUI 3, et en CUSTOM_GUI avec GUI 2.
+  Le bouton témoin est visible dans un coffre ordinaire et absent du
+  terminal custom ; son ancien emplacement ne déclenche aucune commande.
+  Le HUD de party et les aperçus Etherwarp/Gyro ont été vus avec les données
+  de test. Les actions manuelles du panneau et leurs confirmations ont
+  été vérifiées dans le chat. Ces essais n'utilisent pas Hypixel.

@@ -120,6 +120,7 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
     config.party_finder_classes =
         party_finder_classes::Settings::load(&value["party_finder_classes"]);
     config.party_helper = party_helper::Settings::load(&value["party_helper"]);
+    config.ability_overlays = ability_overlays::Settings::load(&value["ability_overlays"]);
     config.stop_heart_bobbing = value["skysoft_hearts"]["stop_bobbing"]
         .as_bool()
         .unwrap_or(true);

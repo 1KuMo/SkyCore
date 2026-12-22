@@ -104,6 +104,7 @@ pub use terracotta_timer::{
     clear_terracotta_timer, observe_terracotta_pot, observes_terracotta_timer,
     terracotta_server_ping,
 };
+mod ability_overlays;
 mod boss_overlays;
 mod dragons;
 pub use dragons::{
@@ -632,6 +633,7 @@ struct Config {
     fairy_entrance: FairyEntranceSettings,
     dungeon_hud: DungeonHudSettings,
     boss_overlays: boss_overlays::Settings,
+    ability_overlays: ability_overlays::Settings,
     map_style: DungeonMapStyle,
     core_aliases: HashMap<i32, String>,
 }
@@ -698,6 +700,7 @@ impl Default for Config {
             fairy_entrance: FairyEntranceSettings::default(),
             dungeon_hud: DungeonHudSettings::default(),
             boss_overlays: boss_overlays::Settings::default(),
+            ability_overlays: ability_overlays::Settings::default(),
             map_style: DungeonMapStyle::default(),
             core_aliases: HashMap::new(),
         }
@@ -1324,6 +1327,10 @@ impl State {
                         || self.config.get().is_none_or(|c| c.terminals.melody)
                 })
             })
+    }
+
+    fn custom_terminal_active(&self, host: &dyn ClientHost) -> bool {
+        self.config.get().is_some_and(|c| c.terminals.custom_gui) && self.terminal_active(host)
     }
 
     fn leap_active(&self, host: &dyn ClientHost) -> bool {
@@ -2385,6 +2392,9 @@ impl Hooks for State {
             }
             return Flow::Cancel;
         }
+        if self.custom_terminal_active(host) {
+            return Flow::Continue;
+        }
         if self.in_skyblock.load(Ordering::Relaxed) {
             let config = self.config.get_or_init(|| load_config(host));
             let storage_screen = config.storage_previews
@@ -2600,6 +2610,9 @@ impl Hooks for State {
             self.settings.lock().unwrap().mouse_released(host);
             return Flow::Cancel;
         }
+        if self.custom_terminal_active(host) {
+            return Flow::Continue;
+        }
         if self.in_skyblock.load(Ordering::Relaxed) {
             let config = self.config.get_or_init(|| load_config(host));
             let storage_screen = config.storage_previews
@@ -2779,6 +2792,9 @@ impl Hooks for State {
                 event.screen.mouse,
                 &economy.market,
             );
+            return;
+        }
+        if self.custom_terminal_active(host) {
             return;
         }
         if self.in_skyblock.load(Ordering::Relaxed) {
@@ -3063,7 +3079,7 @@ impl Hooks for State {
                 let local = client_local_name(host).unwrap_or_default();
                 party_finder::chat(host, &line, &config.party_finder, &local);
                 let dungeon = self.zone.lock().unwrap().in_catacombs;
-                party_helper::chat(&line, dungeon, &config.party_helper);
+                party_helper::chat(&event.message, &line, dungeon, &config.party_helper);
                 if dungeon {
                     dungeon_score::chat(&line, &local);
                     self.dragons
@@ -3436,6 +3452,14 @@ impl Hooks for State {
         let defaults = Filters::default();
         let filters = filters.unwrap_or(&defaults);
         let matches = mod_api::__private::particle_name(event.options.ty).is_some_and(|name| {
+            if name == "minecraft:witch"
+                && event.velocity == [0.0; 3]
+                && config
+                    .as_ref()
+                    .is_some_and(|c| c.ability_overlays.tracks_gyro())
+            {
+                ability_overlays::witch_particle(event.position[1]);
+            }
             particle_matches(name, filters)
                 || drop_particle_matches(
                     name,

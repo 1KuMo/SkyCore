@@ -326,6 +326,26 @@ pub fn panels() -> Vec<Panel> {
             groups: vec![
                 group("Lava to Water", Some("/visuals/lava_to_water"), vec![]),
                 group(
+                    "Etherwarp Overlay",
+                    Some("/ability_overlays/etherwarp"),
+                    vec![
+                        toggle(
+                            "Show Failed Target",
+                            "/ability_overlays/etherwarp_show_fail",
+                        ),
+                        toggle("Full Block", "/ability_overlays/etherwarp_full_block"),
+                        toggle("Through Walls", "/ability_overlays/etherwarp_through_walls"),
+                    ],
+                ),
+                group(
+                    "Gyro Wand",
+                    Some("/ability_overlays/gyro"),
+                    vec![
+                        toggle("Show Cooldown", "/ability_overlays/gyro_cooldown"),
+                        toggle("Depth Check", "/ability_overlays/gyro_depth"),
+                    ],
+                ),
+                group(
                     "Render Filters",
                     None,
                     vec![
@@ -565,6 +585,7 @@ pub fn panels() -> Vec<Panel> {
             "Party Roster HUD",
             Some("/party_helper/roster_hud"),
             vec![
+                toggle("Show Pending Invites", "/party_helper/roster_invites"),
                 slider(
                     "Right Margin",
                     "/party_helper/roster_offset_x",

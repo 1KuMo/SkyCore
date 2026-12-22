@@ -1,11 +1,21 @@
 {
   "visuals": {"lava_to_water": false},
+  "ability_overlays": {
+    "etherwarp": true,
+    "etherwarp_show_fail": true,
+    "etherwarp_full_block": false,
+    "etherwarp_through_walls": false,
+    "gyro": true,
+    "gyro_cooldown": true,
+    "gyro_depth": true
+  },
   "zoom": {"enabled": true, "factor": 4.0},
   "performance": {"uncapped_menus": true},
   "chat_tools": {"search": true, "history_limit": 10000},
   "profile_viewer": {"enabled": true},
   "party_helper": {
     "roster_hud": true,
+    "roster_invites": true,
     "roster_offset_x": 8,
     "roster_offset_y": 12,
     "enabled": true,

@@ -30,6 +30,11 @@ records file.
 `src/terracotta_timer.rs` adapts `TerracottaTimer` from the same commit, with
 server block updates and fixed-size 3D text in Horizon.
 
+`src/ability_overlays.rs` adapts `features/impl/render/GyroWand.kt` and
+the voxel targeting behavior of `Etherwarp.kt` from the same commit, using
+Horizon world geometry for the 64-segment cylinder and the observed Witch
+particle burst to color the cooldown.
+
 Modifications: native Rust Horizon API rendering, owned component trees,
 bounded network worker/memory cache and strict handling of missing observations.
 Auto-kick remains disabled as in the selected preset. The mask HUD sends no
