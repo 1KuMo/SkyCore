@@ -46,7 +46,7 @@ struct HudSpec {
     fallback: [f32; 3],
     gate: &'static str,
 }
-const HUDS: [HudSpec; 17] = [
+const HUDS: [HudSpec; 19] = [
     HudSpec {
         label: "Dungeon Score / Crypts",
         section: "dungeon_hud",
@@ -117,6 +117,16 @@ const HUDS: [HudSpec; 17] = [
         size: [60.0, 42.0],
         fallback: [671.0, 359.0, 2.3000026],
         gate: "/mask_hud/enabled",
+    },
+    HudSpec {
+        scale: "",
+        gate: "/party_helper/roster_hud",
+        ..skysoft_spec("SkySoft Party Display", "skysoft_layout/party_display")
+    },
+    HudSpec {
+        scale: "",
+        gate: "/party_finder/helper_hud",
+        ..skysoft_spec("Party Finder Helper", "skysoft_layout/party_finder_helper")
     },
 ];
 const fn skysoft_spec(label: &'static str, section: &'static str) -> HudSpec {
@@ -759,6 +769,9 @@ impl Screen {
             }
             if let Some(Target::Hud(i)) = self.hovered(mouse) {
                 let h = HUDS[i];
+                if h.scale.is_empty() {
+                    return;
+                }
                 let path = format!("/{}/{}", h.section, h.scale);
                 let s = (number(&self.value, &path, h.fallback[2])
                     + if amount > 0.0 { 0.1 } else { -0.1 })
@@ -1246,6 +1259,12 @@ impl Screen {
         self.hit(edit, paint.clip, Target::Editor);
     }
     fn render_editor(&mut self, paint: &mut Paint) {
+        let move_only = self.editor_filter.is_some_and(|key| {
+            matches!(
+                key,
+                crate::skysoft_layout::PARTY_DISPLAY | crate::skysoft_layout::PARTY_FINDER
+            )
+        });
         paint.scale = 1.0;
         paint.clip = Rect(0.0, 0.0, self.size[0], self.size[1]);
         self.hits.clear();
@@ -1268,7 +1287,7 @@ impl Screen {
             }) {
                 continue;
             }
-            if !self.boolean(HUDS[i].gate) {
+            if !move_only && !self.boolean(HUDS[i].gate) {
                 continue;
             }
             let r = self.hud_rect(i);
@@ -1287,7 +1306,11 @@ impl Screen {
             self.hit(r, paint.clip, Target::Hud(i));
         }
         paint.native_text(
-            "Drag elements. Scroll to resize. ESC to exit.",
+            if move_only {
+                "Drag the HUD to move it. ESC to exit."
+            } else {
+                "Drag elements. Scroll to resize. ESC to exit."
+            },
             [10.0, 10.0],
             0xffffffff,
         );

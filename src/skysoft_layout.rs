@@ -3,6 +3,9 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
+pub(super) const PARTY_DISPLAY: &str = "party_display";
+pub(super) const PARTY_FINDER: &str = "party_finder_helper";
+
 #[derive(Clone, Copy)]
 struct Geometry {
     at: [f32; 2],
@@ -41,6 +44,35 @@ fn resolve(c: &Value, g: Geometry) -> ([f32; 2], f32) {
         [number(c, "x", g.at[0]), number(c, "y", g.at[1])],
         g.scale * number(c, "scale", 1.0).clamp(0.2, 5.0),
     )
+}
+fn fixed_position(c: &Value, g: Geometry) -> [f32; 2] {
+    let (at, _) = resolve(c, g);
+    std::array::from_fn(|axis| at[axis].clamp(0.0, (g.screen[axis] - g.size[axis]).max(0.0)))
+}
+
+pub(super) fn place_fixed(
+    key: &'static str,
+    screen: [f32; 2],
+    size: [f32; 2],
+    at: [f32; 2],
+) -> [f32; 2] {
+    let mut layout = state().lock().unwrap();
+    let geometry = Geometry {
+        at,
+        size,
+        scale: 1.0,
+        screen,
+    };
+    remember(&mut layout, key, geometry);
+    fixed_position(&layout.settings[key], geometry)
+}
+
+fn remember(layout: &mut Layout, key: &str, geometry: Geometry) {
+    if let Some(previous) = layout.geometry.get_mut(key) {
+        *previous = geometry;
+    } else {
+        layout.geometry.insert(key.into(), geometry);
+    }
 }
 /// Called after SkySoft's anchor/bottom-reservation corrections, so an edited
 /// position means precisely the same top-left point in the renderer and editor.
@@ -81,16 +113,35 @@ fn apply(
         screen,
     };
     if track {
-        if let Some(previous) = layout.geometry.get_mut(key) {
-            *previous = geometry;
-        } else {
-            layout.geometry.insert(key.into(), geometry);
-        }
+        remember(&mut layout, key, geometry);
     }
     resolve(&layout.settings[key], geometry)
 }
 pub fn editor_rect(key: &str, value: &Value, screen: [f32; 2]) -> [f32; 4] {
-    let (at, size, scale) = crate::skysoft_hud::layout_default(key, screen);
+    let fixed = match key {
+        PARTY_DISPLAY => {
+            let settings = crate::party_helper::Settings::load(&value["party_helper"]);
+            let padding = if settings.roster_background {
+                10.0
+            } else {
+                0.0
+            };
+            Some((
+                [114.0 + padding, 45.0 + padding],
+                settings.roster_offset_x,
+                settings.roster_offset_y,
+            ))
+        }
+        PARTY_FINDER => {
+            let settings = crate::party_finder::Settings::load(&value["party_finder"]);
+            Some(([132.0, 41.0], settings.helper_right, settings.helper_top))
+        }
+        _ => None,
+    };
+    let (at, size, scale) = fixed.map_or_else(
+        || crate::skysoft_hud::layout_default(key, screen),
+        |(size, right, top)| ([screen[0] - right - size[0], top], size, 1.0),
+    );
     let fallback = Geometry {
         at,
         size,
@@ -104,7 +155,12 @@ pub fn editor_rect(key: &str, value: &Value, screen: [f32; 2]) -> [f32; 4] {
         .copied()
         .filter(|g| g.screen == screen)
         .unwrap_or(fallback);
-    let (at, scale) = resolve(&value["skysoft_layout"][key], geometry);
+    let settings = &value["skysoft_layout"][key];
+    let (at, scale) = if fixed.is_some() {
+        (fixed_position(settings, geometry), 1.0)
+    } else {
+        resolve(settings, geometry)
+    };
     [
         at[0],
         at[1],

@@ -429,7 +429,8 @@ pub(crate) fn display_hud(
     if rows.is_empty() {
         return 4.0;
     }
-    let [screen_width, screen_height] = draw.size().map(|n| n as i32);
+    let viewport = draw.size();
+    let [screen_width, screen_height] = viewport.map(|n| n as i32);
     let mut paint = Paint {
         draw,
         mouse: screen
@@ -440,15 +441,30 @@ pub(crate) fn display_hud(
     };
     let width = 14 + paint.width("WWWWWWWWWWWWWWWW") + paint.width("✓");
     let padding = if settings.roster_background { 5 } else { 0 };
-    let x = (screen_width - width - 2 * padding - settings.roster_offset_x as i32).max(0);
-    let y = settings.roster_offset_y as i32;
-    let left = x + padding;
-    let top = y + padding;
     let actions = if screen.is_some() {
         1 + i32::from(party.is_leader())
     } else {
         0
     };
+    let size = [
+        (width + 2 * padding) as f32,
+        ((rows.len() as i32 + actions) * 11 + 12 + 2 * padding) as f32,
+    ];
+    let [x, y] = crate::skysoft_layout::place_fixed(
+        crate::skysoft_layout::PARTY_DISPLAY,
+        viewport,
+        [
+            size[0],
+            size[1].min((viewport[1] - settings.roster_offset_y).max(12.0)),
+        ],
+        [
+            viewport[0] - size[0] - settings.roster_offset_x,
+            settings.roster_offset_y,
+        ],
+    )
+    .map(|n| n as i32);
+    let left = x + padding;
+    let top = y + padding;
     let row_count = rows
         .len()
         .min(((screen_height - top - 12) / 11 - actions).max(0) as usize);
@@ -591,5 +607,10 @@ pub(crate) fn display_hud(
         party.display.panel = panel_rect;
         party.display.hits = paint.hits;
     }
-    (top + 12 + 11 * (row_count as i32 + actions) + padding + 4) as f32
+    let right_region = screen.map_or(viewport[0] / 2.0, |screen| screen.rect[0] + screen.rect[2]);
+    if x as f32 + size[0] > right_region {
+        (top + 12 + 11 * (row_count as i32 + actions) + padding + 4) as f32
+    } else {
+        4.0
+    }
 }

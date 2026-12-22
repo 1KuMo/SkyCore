@@ -660,6 +660,7 @@ pub(super) fn helper_hud(
     settings: &Settings,
     roster_bottom: f32,
     listings: Option<(Option<crate::leap::Role>, usize, usize)>,
+    screen: Option<&mod_api::ScreenView<'_>>,
 ) -> f32 {
     if !settings.enabled || !settings.helper_hud {
         return roster_bottom;
@@ -696,16 +697,28 @@ pub(super) fn helper_hud(
         .fold(0.0, f32::max)
         + 10.0;
     let height = rows.len() as f32 * 11.0 + 8.0;
-    let y = settings.helper_top.max(roster_bottom);
-    if width > screen_width || y + height > screen_height {
+    if width > screen_width || height > screen_height {
         return roster_bottom;
     }
-    let x = (screen_width - width - settings.helper_right).max(0.0);
+    let [x, y] = crate::skysoft_layout::place_fixed(
+        crate::skysoft_layout::PARTY_FINDER,
+        [screen_width, screen_height],
+        [width, height],
+        [
+            screen_width - width - settings.helper_right,
+            settings.helper_top.max(roster_bottom),
+        ],
+    );
     draw.fill([x, y, width, height], 0xc0181818);
     for (index, (row, color)) in rows.into_iter().enumerate() {
         draw.text(&row, [x + 5.0, y + 4.0 + index as f32 * 11.0], color, true);
     }
-    y + height + 4.0
+    let right_region = screen.map_or(screen_width / 2.0, |screen| screen.rect[0] + screen.rect[2]);
+    if x + width > right_region {
+        roster_bottom.max(y + height + 4.0)
+    } else {
+        roster_bottom
+    }
 }
 #[cfg(test)]
 mod tests {

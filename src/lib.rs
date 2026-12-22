@@ -2809,6 +2809,7 @@ impl Hooks for State {
                 &config.party_finder,
                 bottom,
                 self.finder_classes.lock().unwrap().listings(host),
+                Some(event.screen),
             )
         } else {
             4.0
@@ -3004,7 +3005,7 @@ impl Hooks for State {
         skysoft_hud::render(host, event.draw, config.skysoft_information);
         if host.playing() {
             let bottom = party_helper::display_hud(event.draw, &config.party_helper, None);
-            party_finder::helper_hud(event.draw, &config.party_finder, bottom, None);
+            party_finder::helper_hud(event.draw, &config.party_finder, bottom, None, None);
         }
         mask_hud::render(host, event.draw, &config.masks);
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;

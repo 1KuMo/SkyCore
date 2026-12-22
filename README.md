@@ -162,6 +162,9 @@ SkySoft Party Display**. While an inventory is open, click a member for
 Management shortcuts only accept your own chat messages by default; enable
 **Allow Member Management Commands** to accept requests from the confirmed
 party roster. The **Odin Party Finder** section controls the top-right Helper HUD.
+To reposition either panel, use **Move Party HUD** under **SkySoft Party
+Display** or **Move Finder HUD** under **Odin Party Finder**, then drag its
+preview. The positions are saved separately.
 
 The Odin terminal's **Normal Scale** is temporary and independent of Minecraft's
 GUI scale. **Custom Terminal Interface** hides inventory shortcut buttons until

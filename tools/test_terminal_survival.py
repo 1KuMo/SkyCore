@@ -132,7 +132,7 @@ if a.party_shortcuts:
         /'data/skyblock_core/config.json').read_text(encoding='utf-8'))
     main['party_finder'].update(stats_display=False,send_kick_line=False)
     cfg.write_text(json.dumps(main))
-if a.settings or a.pet or a.skysoft_layout:
+if a.settings or a.pet or a.skysoft_layout or a.party_shortcuts:
     # Pinned horizon-ctl cannot synthesize F7..F10. Test the registered F8 action
     # through its normal user-rebinding path, in this disposable instance only.
     with (clientdir/'horizon-mods.txt').open('a') as keys:
@@ -1036,6 +1036,40 @@ try:
         pixels=set(Image.open(root/'party-finder-helper.png').convert('RGB')
             .crop((w*2//3,0,w,h//2)).getdata())
         assert {(255,224,102),(85,255,255)} <= pixels,'Party Finder Helper title or join row missing'
+        ctl('key','f6','tap');ctl('wait','60')
+        factor=max(0.5,min(w/1920,h/1080))/saved_scale
+        ui_width,ui_height=math.ceil(w/saved_scale)/factor,math.ceil(h/saved_scale)/factor
+        cfg=clientdir/'horizon-mod-data/skyblock_core/skyblock_core/config.json'
+        for label,key,target in [
+                ('Move Party HUD','party_display',(34,122)),
+                ('Move Finder HUD','party_finder_helper',(165,122))]:
+            ctl('click-at',str((ui_width/2-100)*factor),str((ui_height-80)*factor))
+            ctl('key','ctrl','down');ctl('key','a','tap');ctl('key','ctrl','up')
+            ctl('type',label);ctl('wait','12')
+            ctl('click-at',str(60*factor),str(165*factor),'right');ctl('wait','8')
+            ctl('click-at',str(85*factor),str(207*factor));ctl('wait','8')
+            editor=root/f'{key}-editor.png'
+            ctl('screenshot',str(editor))
+            image=Image.open(editor).convert('RGB')
+            border=(100,100,120)
+            # The scoped drag editor renders only the selected rectangle.
+            origin=next(((x,y) for y in range(35*saved_scale,180*saved_scale)
+                for x in range(w*2//3,w-32) if image.getpixel((x,y))==border
+                and image.getpixel((x+30,y))==border),None)
+            assert origin, f'{label} did not open its drag editor'
+            start=[int(n/saved_scale)+6 for n in origin]
+            ctl('drag-at',str(start[0]),str(start[1]),str(target[0]+6),str(target[1]+6))
+            ctl('wait','8')
+            saved=json.loads(cfg.read_text())['skysoft_layout'][key]
+            assert abs(saved['x']-target[0])<=2 and abs(saved['y']-target[1])<=2,saved
+            ctl('key','escape','tap');ctl('wait','8')
+        ctl('key','f6','tap');ctl('wait','8')
+        proxy.chat('Party Finder > FixtureMoved joined the dungeon group! (Mage Level 50)')
+        ctl('wait','12');ctl('screenshot',str(root/'party-huds-moved.png'))
+        moved=Image.open(root/'party-huds-moved.png').convert('RGB')
+        for (x,y),color in [((34,122),(255,255,85)),((165,122),(255,224,102))]:
+            crop=moved.crop(((x-3)*saved_scale,(y-2)*saved_scale,(x+130)*saved_scale,(y+15)*saved_scale))
+            assert color in set(crop.getdata()),f'HUD did not move to {(x,y)}'
         print(json.dumps({'party_shortcuts':True,'party_finder_helper':True}),flush=True)
     if a.party_roster:
         ctl('close')

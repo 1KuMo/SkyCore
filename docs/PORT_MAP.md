@@ -1746,3 +1746,7 @@ parité pixel par pixel avec Prism n'a pas été mesurée.
   et les stats déjà récupérées par Odin. Dans la liste du Finder, il affiche
   le nombre d'annonces visibles et les groupes qui manquent de la classe
   sélectionnée lorsque le lore l'établit. Réglages dans F8 → Party & Masks.
+- **Déplacement des HUD** : **Move Party HUD** et **Move Finder HUD** ouvrent
+  l'éditeur F8 même sans groupe ou menu actif. Le glisser-déposer sauvegarde
+  des positions indépendantes ; les marges existantes règlent le placement
+  par défaut. Les clics du Party Display suivent sa nouvelle position.
