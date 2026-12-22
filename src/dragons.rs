@@ -68,16 +68,24 @@ type Level = mod_api::LevelRef;
 enum Observation {
     Flames(usize, Instant),
     Spawn(u32, Option<usize>),
-    Health(u32, f32),
+    Death(u32),
+    Removed(u32),
     Spray(u32),
     StatueGone(usize),
+}
+
+#[derive(Clone, Copy)]
+struct LiveDragon {
+    pos: [f64; 3],
+    statue: Option<usize>,
+    hp: Option<f32>,
 }
 
 #[derive(Default)]
 struct Packets {
     level: Option<Level>,
     events: Vec<(u64, Observation)>,
-    positions: HashMap<u32, [f64; 3]>,
+    live: BTreeMap<u32, LiveDragon>,
 }
 
 impl Packets {
@@ -100,17 +108,6 @@ impl Packets {
 static PACKETS: OnceLock<Mutex<Packets>> = OnceLock::new();
 static TITLE: Mutex<Option<(Level, &'static str, u32)>> = Mutex::new(None);
 static TRACKING: AtomicBool = AtomicBool::new(false);
-thread_local! {
-    static MESH_START: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-pub fn start_m7_dragon_outline(first: usize) {
-    MESH_START.set(first);
-}
-
-pub fn m7_dragon_outline_start() -> usize {
-    MESH_START.get()
-}
 
 fn packets() -> &'static Mutex<Packets> {
     PACKETS.get_or_init(|| Mutex::new(Packets::default()))
@@ -149,11 +146,16 @@ pub fn observe_m7_dragon_spawn(level: Level, id: u32, pos: [f64; 3]) {
     if pos.iter().all(|coordinate| coordinate.is_finite()) {
         let mut packets = packets().lock().unwrap();
         packets.select_level(level);
-        if packets.positions.len() >= 16 {
-            return;
-        }
-        packets.positions.insert(id, pos);
-        packets.push(Observation::Spawn(id, spawn_statue(pos)));
+        let statue = spawn_statue(pos);
+        packets.live.insert(
+            id,
+            LiveDragon {
+                pos,
+                statue,
+                hp: None,
+            },
+        );
+        packets.push(Observation::Spawn(id, statue));
     }
 }
 
@@ -162,25 +164,31 @@ pub fn observe_m7_dragon_health(level: Level, id: u32, hp: f32) {
         return;
     }
     let mut packets = packets().lock().unwrap();
-    if packets.level == Some(level) && packets.positions.contains_key(&id) {
-        packets.push(Observation::Health(id, hp));
+    if packets.level == Some(level)
+        && let Some(dragon) = packets.live.get_mut(&id)
+    {
+        let died = hp <= 0.0 && dragon.hp.is_none_or(|old| old > 0.0);
+        dragon.hp = Some(hp);
+        if died {
+            packets.push(Observation::Death(id));
+        }
     }
 }
 
 pub fn observe_m7_dragon_position(level: Level, id: u32, pos: [f64; 3]) {
     let mut packets = packets().lock().unwrap();
     if packets.level == Some(level)
-        && let Some(previous) = packets.positions.get_mut(&id)
+        && let Some(dragon) = packets.live.get_mut(&id)
         && pos.iter().all(|coordinate| coordinate.is_finite())
     {
-        *previous = pos;
+        dragon.pos = pos;
     }
 }
 
 pub fn remove_m7_dragon_entity(level: Level, id: u32) {
     let mut packets = packets().lock().unwrap();
-    if packets.level == Some(level) {
-        packets.positions.remove(&id);
+    if packets.level == Some(level) && packets.live.remove(&id).is_some() {
+        packets.push(Observation::Removed(id));
     }
 }
 
@@ -219,7 +227,7 @@ pub fn reset_m7_dragon_packets() {
 
 pub fn observe_m7_dragon_spray(level: Level, entity: u32) {
     let mut packets = packets().lock().unwrap();
-    if packets.level == Some(level) && !packets.positions.is_empty() {
+    if packets.level == Some(level) && !packets.live.is_empty() {
         packets.push(Observation::Spray(entity));
     }
 }
@@ -360,7 +368,6 @@ pub(super) struct Tracker {
     last_death: Option<usize>,
     sequence: u64,
     bests: Option<BTreeMap<String, f32>>,
-    health: HashMap<u32, f32>,
     epoch: u64,
 }
 
@@ -418,20 +425,19 @@ impl Tracker {
                 Observation::Spawn(id, Some(i)) => {
                     let dragon = &mut self.dragons[i];
                     dragon.entity = Some(id);
-                    self.health.remove(&id);
                     self.set_alive(host, settings, i, tick);
                 }
-                Observation::Spawn(id, None) => {
-                    self.health.remove(&id);
+                Observation::Death(id) => {
+                    if let Some(i) = self.dragon_index(id) {
+                        self.finish(host, settings, i, Some(tick));
+                    }
                 }
-                Observation::Health(id, hp) => {
-                    if hp <= 0.0 {
-                        self.health.remove(&id);
-                        if let Some(i) = self.dragon_index(id) {
-                            self.finish(host, settings, i, Some(tick));
-                        }
-                    } else {
-                        self.health.insert(id, hp);
+                Observation::Removed(id) => {
+                    if let Some(i) = self.dragon_index(id) {
+                        let dragon = &mut self.dragons[i];
+                        dragon.entity = None;
+                        dragon.signal = None;
+                        dragon.spawned = None;
                     }
                 }
                 Observation::StatueGone(i) => {
@@ -439,12 +445,9 @@ impl Tracker {
                     self.finish(host, settings, i, None);
                 }
                 Observation::Spray(id) => self.spray(host, settings, id, tick),
-                Observation::Flames(..) => {}
+                Observation::Flames(..) | Observation::Spawn(_, None) => {}
             }
         }
-        let packets = packets().lock().unwrap();
-        self.health
-            .retain(|id, _| packets.positions.contains_key(id));
     }
 
     fn dragon_index(&self, id: u32) -> Option<usize> {
@@ -480,13 +483,16 @@ impl Tracker {
         else {
             return;
         };
-        let positions = &packets().lock().unwrap().positions;
+        let packets = packets().lock().unwrap();
         for (dragon, statue) in self.dragons.iter_mut().zip(&STATUES) {
             if let Some((at, pos)) = dragon
                 .spawned
-                .zip(dragon.entity.and_then(|id| positions.get(&id)))
+                .zip(dragon.entity.and_then(|id| packets.live.get(&id)))
                 && !dragon.sprayed
-                && (0..3).map(|i| (pos[i] - stand_pos[i]).powi(2)).sum::<f64>() <= 64.0
+                && (0..3)
+                    .map(|i| (pos.pos[i] - stand_pos[i]).powi(2))
+                    .sum::<f64>()
+                    <= 64.0
             {
                 dragon.sprayed = true;
                 if settings.announce_spray {
@@ -520,9 +526,7 @@ impl Tracker {
         if dragon.signal.take().is_none() && dragon.entity.is_none() {
             return;
         }
-        if let Some(id) = dragon.entity.take() {
-            packets().lock().unwrap().positions.remove(&id);
-        }
+        dragon.entity = None;
         self.last_death = Some(i);
         if let Some((tick, at)) = death_tick.zip(spawned)
             && settings.announce_lifetime
@@ -592,11 +596,12 @@ impl Tracker {
     }
 
     pub(super) fn outline(&self, level: Level, id: u32) -> Option<u32> {
-        if self.level != Some(level) {
+        let packets = packets().lock().unwrap();
+        if self.level != Some(level) || packets.level != Some(level) {
             return None;
         }
-        self.dragon_index(id)
-            .map(|i| STATUES[i].color & 0x00ff_ffff)
+        let dragon = packets.live.get(&id)?;
+        dragon.alive().then(|| dragon.color() & 0x00ff_ffff)
     }
 
     fn priority(&self) -> Option<usize> {
@@ -606,6 +611,16 @@ impl Tracker {
             .filter_map(|(i, dragon)| dragon.signal.map(|(_, order, _)| (order, i)))
             .min()
             .map(|(_, i)| i)
+    }
+}
+
+impl LiveDragon {
+    fn alive(self) -> bool {
+        self.hp.is_none_or(|hp| hp > 0.0)
+    }
+
+    fn color(self) -> u32 {
+        self.statue.map_or(0xffffffff, |i| STATUES[i].color)
     }
 }
 
@@ -672,8 +687,12 @@ pub(super) fn render(
     }
     if settings.health {
         let packets = packets().lock().unwrap();
-        for (&id, &hp) in &tracker.health {
-            let Some(pos) = host
+        for (&id, dragon) in packets
+            .live
+            .iter()
+            .filter(|(_, dragon)| packets.level == tracker.level && dragon.alive())
+        {
+            let mut pos = host
                 .entity(id)
                 .filter(|entity| {
                     entity
@@ -681,11 +700,13 @@ pub(super) fn render(
                         .is_some_and(|kind| kind.id(host) == "minecraft:ender_dragon")
                 })
                 .and_then(|entity| entity.position(host))
-                .or_else(|| packets.positions.get(&id).copied())
-            else {
-                continue;
-            };
-            let (text, color) = health_label(hp);
+                .unwrap_or(dragon.pos);
+            pos[1] += 3.0;
+            let name = dragon.statue.map_or("Dragon", |i| STATUES[i].name);
+            let (hp, color) = dragon
+                .hp
+                .map_or_else(|| ("?".into(), dragon.color()), health_label);
+            let text = format!("{name}: {hp}");
             let _ =
                 draw.text(&WorldText::new(pos, text, color, WorldDepth::ThroughWalls).scale(5.0));
         }

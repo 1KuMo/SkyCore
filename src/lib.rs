@@ -108,11 +108,10 @@ mod ability_overlays;
 mod boss_overlays;
 mod dragons;
 pub use dragons::{
-    m7_dragon_outline_start, m7_dragon_server_ping, m7_dragon_statue_at, observe_m7_dragon_health,
+    m7_dragon_server_ping, m7_dragon_statue_at, observe_m7_dragon_health,
     observe_m7_dragon_particles, observe_m7_dragon_position, observe_m7_dragon_spawn,
     observe_m7_dragon_spray, observe_m7_dragon_statue_gone, observing_m7_dragons,
-    remove_m7_dragon_entity, reset_m7_dragon_packets, start_m7_dragon_outline,
-    take_m7_dragon_title,
+    remove_m7_dragon_entity, reset_m7_dragon_packets, take_m7_dragon_title,
 };
 mod dungeon_score;
 mod dungeon_splits;

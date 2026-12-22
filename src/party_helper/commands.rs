@@ -59,7 +59,7 @@ impl SettingsFlags {
                 .map(|(_, _, key)| key)
                 .filter(|key| value[*key].as_bool().unwrap_or(true))
                 .collect(),
-            remote_management: value["remote_management"].as_bool().unwrap_or(false),
+            remote_management: value["remote_management"].as_bool().unwrap_or(true),
             coordinates: value["coords"].as_bool().unwrap_or(false),
         }
     }
@@ -190,6 +190,11 @@ mod tests {
     #[test]
     fn noamm_floor_aliases_and_unambiguous_names() {
         let settings = SettingsFlags::load(&Value::Null);
+        assert!(settings.remote_management);
+        assert!(
+            !SettingsFlags::load(&serde_json::json!({"remote_management": false}))
+                .remote_management
+        );
         assert_eq!(
             floor(&settings, "f7", None).as_deref(),
             Some("/joininstance CATACOMBS_FLOOR_SEVEN")

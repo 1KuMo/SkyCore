@@ -1585,8 +1585,10 @@ et les performances sous Windows restent à mesurer.
   contour et les annonces locales. Le décompte suit les pings non nuls,
   plafonné à 20 TPS pour les paquets reçus en rafale, et l'annonce de spawn
   attend le paquet d'apparition. Les records sont conservés par instance.
-  Horizon ne dessine qu'un modèle de dragon à la fois ; SkyCore peut suivre
-  les PV des autres dragons par paquet. Licence : `licenses/odin/`.
+  Les dragons distants coexistent par identifiant : chacun réutilise le
+  modèle Horizon et reçoit son propre contour et ses PV. La couleur vient
+  de sa statue d'apparition ; les PV restent inconnus avant la métadonnée
+  du serveur. Licence : `licenses/odin/`.
 - `/pv [pseudo]` reprend le thème NEU de SkyBlockPv 1.10.1 : fenêtre floutée,
   onglets à icônes, menus de profil et de recherche, encadrés Info, Skills,
   Slayer et Essence et aperçu du skin en 3D. Les données publiques viennent

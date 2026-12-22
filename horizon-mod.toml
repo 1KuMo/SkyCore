@@ -81,20 +81,130 @@ bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
 
 [[native.mixin]]
 id = "m7_dragon_outline"
-target = "horizon_client::game::dragon::Game<'_>::dragon_fireball_geometry"
-kind = "HEAD"
+target = "horizon_client::game::dragon::Game<'_>::dragon_geometry"
+kind = "OVERWRITE"
+fingerprint = "22b21ae67370aff984c29e987446345259aeb8c638216f75fb6861878226d813"
 helper = "src/mixins/m7_dragon_outline.rs"
 bindings = [
     { name = "game", ty = "&Game<'_>", value = "&*self" },
-    { name = "out", ty = "&Vec<Vertex>", value = "&*out" },
+    { name = "camera", ty = "glam::DVec3", value = "camera" },
+    { name = "alpha", ty = "f64", value = "alpha" },
+    { name = "out", ty = "&mut Vec<Vertex>", value = "&mut *out" },
+    { name = "additive", ty = "&mut Vec<Vertex>", value = "&mut *additive" },
+]
+
+[[native.module]]
+id = "remote_dragon_geometry"
+file = "crates/horizon-client/src/game/mobs/dragon.rs"
+name = "skycore_dragon_geometry"
+source = "src/mixins/remote_dragon_geometry.rs"
+
+[[native.module]]
+id = "remote_dragons"
+file = "crates/horizon-client/src/game/mobs/dragon.rs"
+name = "skycore_remote_dragons"
+source = "src/mixins/remote_dragons.rs"
+
+[[native.module]]
+id = "remote_dragon_removal"
+file = "crates/horizon-client/src/game/modding/native_entity_refs/dragon_parts_table.rs"
+name = "skycore_dragon_removal"
+source = "src/mixins/remote_dragon_removal.rs"
+
+[[native.mixin]]
+id = "remote_dragon_spawn"
+target = "horizon_client::game::dragon::Game<'_>::spawn_remote_dragon"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_spawn.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+    { name = "position", ty = "[f64; 3]", value = "position" },
+    { name = "yaw", ty = "f32", value = "yaw" },
 ]
 
 [[native.mixin]]
-id = "m7_dragon_outline_start"
-target = "horizon_client::game::dragon::Game<'_>::dragon_geometry"
+id = "remote_dragon_remove"
+target = "horizon_client::game::dragon::Game<'_>::remove_remote_dragon"
 kind = "HEAD"
-helper = "src/mixins/m7_dragon_outline_start.rs"
-bindings = [{ name = "out", ty = "&Vec<Vertex>", value = "&*out" }]
+cancellable = true
+helper = "src/mixins/remote_dragon_remove.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_query"
+target = "horizon_client::game::native_entity_refs::dragon_query::Game<'_>::append_dragon_query_ids"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_query.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "bounds", ty = "Aabb", value = "bounds" },
+    { name = "parts", ty = "bool", value = "parts" },
+    { name = "ids", ty = "&mut Vec<u32>", value = "&mut *ids" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_metadata"
+target = "horizon_client::game::dragon::Game<'_>::remote_dragon_data"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_metadata.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+    { name = "values", ty = "&[(u8, i32, Value)]", value = "values" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_velocity"
+target = "horizon_client::game::dragon::Game<'_>::remote_dragon_motion"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_velocity.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+    { name = "velocity", ty = "[f64; 3]", value = "velocity" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_hurt"
+target = "horizon_client::game::dragon::Game<'_>::remote_dragon_hurt"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_hurt.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_movement"
+target = "horizon_client::game::remote::entities::Game<'_>::move_entity_body"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_movement.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+    { name = "path", ty = "&Option<Path>", value = "&path" },
+    { name = "rotation", ty = "Option<(f32, f32)>", value = "rotation" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_tick"
+target = "horizon_client::game::remote::Game<'_>::tick_remote_entities"
+kind = "HEAD"
+helper = "src/mixins/remote_dragon_tick.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "running", ty = "bool", value = "running" },
+]
 
 [[native.mixin]]
 id = "server_absorption_hud"

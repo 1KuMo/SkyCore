@@ -21,7 +21,7 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Dungeon assistance | Blood Camp markers and timer, Mage Beam particle restoration, manual class-ability trigger, M4 Thorn Mob Counter (25-ring F4 with Include F4) and F6/M6 Terracotta Timer |
 | F7/M7 terminals | Starts With, Select All Colors, Numbers, Panes, Rubix and Melody, with an optional Odin-style GUI; Custom Terminal Interface supports Maximum custom terminals and a 1–3× zoom factor, with hitboxes derived from the same grid as the drawing |
 | F7/M7 devices | Simon Says, Arrow Align and Arrows Device / I4 |
-| Run information | Dungeon splits, live Skyblocker score/rank, Thorn counter, per-pot Terracotta respawn timers in F6/M6, and M7 dragon spawn timers |
+| Run information | Dungeon splits, live Skyblocker score/rank, Thorn counter, per-pot Terracotta respawn timers in F6/M6, and simultaneous M7 dragon models, outlines, health labels and spawn timers |
 | Inventory | Local Item List with search, Info / Recipes / Uses, favorites, slot protection and bindings |
 | Inventory usability | Scrollable text tooltips, enchantment tier/chroma colors, cached Ender Chest/backpack hover previews and manual BIN-price clipboard suggestions |
 | Spirit Leap | Skyblocker-style map and class menu with manual head/keyboard selection |
@@ -159,9 +159,10 @@ SkySoft Party Display**. While an inventory is open, click a member for
 
 **F8 → Party & Masks → Party Chat Shortcuts** has individual switches for
 `!f7`, `!m7`, `!t5`, `!w`, `!inv`, `!k`, `!pt`, `!ai` and metrics.
-Management shortcuts only accept your own chat messages by default; enable
-**Allow Member Management Commands** to accept requests from the confirmed
-party roster. The **Odin Party Finder** section controls the top-right Helper HUD.
+**Allow Member Management Commands** is on by default and accepts requests
+from the confirmed party roster when your local party role permits the action.
+Existing saved preferences are preserved. The **Odin Party Finder** section
+controls the top-right Helper HUD.
 To reposition either panel, use **Move Party HUD** under **SkySoft Party
 Display** or **Move Finder HUD** under **Odin Party Finder**, then drag its
 preview. The positions are saved separately.

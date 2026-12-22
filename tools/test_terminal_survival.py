@@ -6,6 +6,7 @@ The supplied world is copied, never opened in place.
 """
 import argparse, asyncio, ctypes, json, math, os, pathlib, select, shutil
 import re, signal, struct, subprocess, tempfile, threading, zlib
+from statistics import median
 import sys
 
 p=argparse.ArgumentParser()
@@ -35,6 +36,8 @@ p.add_argument('--chat-search', action='store_true', help='Verify Ctrl+F filters
 p.add_argument('--party-roster', action='store_true', help='Verify manually selected party roster commands')
 p.add_argument('--party-shortcuts', action='store_true',
     help='Verify Noamm-style party chat commands and the Party Finder Helper HUD')
+p.add_argument('--m7-dragons', action='store_true',
+    help='Verify simultaneous remote dragons, independent health, and removal in an M7 fixture')
 p.add_argument('--gui-scale', type=int, choices=[1, 2, 3, 4], default=3,
     help='Saved Minecraft GUI scale, independent of the Odin terminal scale (3)')
 p.add_argument('--custom-terminal', action='store_true',
@@ -278,12 +281,8 @@ class Proxy:
                     w.write(prefix+data);await w.drain()
             except (asyncio.IncompleteReadError,ConnectionError):w.close()
         await asyncio.gather(transfer(cr,sw,True),transfer(sr,cw))
-    def header(self):
-        async def send():
-            data=vi(125)+nbt('SKYBLOCK\nArea: Catacombs')+nbt('')
-            data=vi(0)+data
-            self.writer.write(vi(len(data))+data);await self.writer.drain()
-        asyncio.run_coroutine_threadsafe(send(),self.loop).result(10)
+    def header(self, area='Catacombs'):
+        self.inject(vi(125)+nbt('SKYBLOCK\nArea: '+area)+nbt(''))
     def inject(self, packet):
         async def send():
             data=vi(0)+packet
@@ -295,6 +294,17 @@ class Proxy:
         self.inject(vi(124)+component+b'\0')
     def ping(self, ident=1):
         self.inject(vi(62)+struct.pack('>i',ident))
+    def dragon(self, ident, position):
+        registry=json.loads((a.resources/'registries.json').read_text())
+        kind=registry['minecraft:entity_type']['entries']['minecraft:ender_dragon']['protocol_id']
+        self.inject(vi(1)+vi(ident)+ident.to_bytes(16,'big')+vi(kind)
+            +struct.pack('>3d',*position)+b'\0\0\0\0\0')
+    def dragon_health(self, ident, hp):
+        self.inject(vi(101)+vi(ident)+bytes([9,3])+struct.pack('>f',hp)+b'\xff')
+    def move_dragon(self, ident, position):
+        self.inject(vi(35)+vi(ident)+vi(0)+struct.pack('>3d2f?',*position,0,0,False))
+    def remove_entity(self, ident):
+        self.inject(vi(78)+vi(1)+vi(ident))
     def pet_rows(self,rows):
         packet=vi(71)+bytes([1|8|32|64])+vi(len(rows))
         for i,text in enumerate(rows):
@@ -997,18 +1007,18 @@ try:
         ctl('wait','6')
         proxy.chat_inputs.clear()
         proxy.capture_chat_inputs=True
-        proxy.chat('Party > FixtureOne: !k FixtureTwo')
+        proxy.chat('Party > Stranger: !k FixtureTwo')
         proxy.chat('Guild > TerminalTester: !f7')
         proxy.chat('Party > TerminalTester: !k Fixture')
         ctl('wait','6')
         assert not proxy.chat_inputs,proxy.chat_inputs
-        proxy.chat('Party > TerminalTester: !f7')
+        proxy.chat('Party > [VIP] FixtureOne: !f7')
         ctl('wait','25')
-        proxy.chat('Party > TerminalTester: !k FixtureTwo')
+        proxy.chat('Party > FixtureOne: !k FixtureTwo')
         ctl('wait','25')
         proxy.chat('Party > TerminalTester: !m 7')
         ctl('wait','25')
-        proxy.chat('Party > TerminalTester: !t5')
+        proxy.chat('Party > FixtureTwo: !t5')
         ctl('wait','25')
         assert proxy.chat_inputs==[
             ('command','joininstance CATACOMBS_FLOOR_SEVEN'),
@@ -1195,6 +1205,58 @@ try:
             'inventory_unchanged':True,'screens_do_not_queue_ability':True,
             'mage_beam_fireworks_restored':True,'flames_still_hidden':True,
             'blood_fixture':str(root/'blood-helper.png')},indent=2),flush=True)
+    if a.m7_dragons:
+        ctl('close')
+        console('forceload add 0 48 47 111','gamemode creative TerminalTester',
+            'tp TerminalTester 1 19 77 -90 0','say dragon-fixture-position')
+        ctl('wait-for','chat','dragon-fixture-position','--timeout','15')
+        ctl('wait','20')
+        console('fill 0 10 54 46 25 78 air','fill 0 10 79 46 25 103 air',
+            'fill 0 26 54 46 34 78 air','fill 0 26 79 46 34 103 air',
+            'fill 0 18 73 4 18 81 stone','say dragon-fixture-ready')
+        ctl('wait-for','chat','dragon-fixture-ready','--timeout','15')
+        proxy.header('The Catacombs (M7)')
+        ctl('wait','30')
+        ctl('screenshot',str(root/'dragons-empty.png'))
+        proxy.dragon(8060,(28.5,17.0,66.5))
+        proxy.dragon(8080,(28.5,17.0,87.5))
+        ctl('wait','12')
+        ctl('screenshot',str(root/'dragons-spawn.png'))
+        proxy.dragon_health(8060,900e6)
+        proxy.dragon_health(8080,300e6)
+        ctl('wait','16')
+        ctl('screenshot',str(root/'dragons-both.png'))
+        proxy.move_dragon(8080,(28.5,22.0,87.5))
+        ctl('wait','12')
+        ctl('screenshot',str(root/'dragons-moved.png'))
+        proxy.remove_entity(8060)
+        ctl('wait','12')
+        ctl('screenshot',str(root/'dragons-one.png'))
+        from PIL import Image
+        empty,spawn,both,one,moved=(Image.open(root/f'dragons-{part}.png').convert('RGB')
+            for part in ('empty','spawn','both','one','moved'))
+        # Facing east, the red dragon (north) is left of the green dragon.
+        left=(w//5,h*3//8,w//2,h*2//3)
+        right=(w//2,h*3//8,w*5//6,h*2//3)
+        # The outline pass uses several shades of each color; match hue and
+        # coverage rather than requiring undimmed pixels on every frame.
+        red=lambda r,g,b: r>=125 and abs(g-b)<=4 and abs(r-3*g)<=5
+        green=lambda r,g,b: g>=125 and abs(r-b)<=4 and abs(g-3*r)<=5
+        orange=lambda r,g,b: r>=145 and abs(2*r-3*g)<=7 and b<=3
+        def color_rows(frame, area, matches):
+            x1,y1,x2,_=area
+            return [y1+i//(x2-x1) for i,pixel in enumerate(frame.crop(area).get_flattened_data())
+                if matches(*pixel)]
+        for area,outline,hp in [(left,red,green),(right,green,orange)]:
+            assert len(color_rows(spawn,area,outline))>100, 'Outline is missing at spawn'
+            assert len(color_rows(both,area,outline))>100, 'Outline is missing after health update'
+            assert len(color_rows(both,area,hp))>100, 'Dragon health label is missing'
+        for color in (red,green):
+            assert len(color_rows(one,left,color))<=len(color_rows(empty,left,color))+10, 'Removed dragon still drawn'
+        assert len(color_rows(one,right,orange))>100, 'Surviving dragon lost its health label'
+        for color in (orange,green):
+            assert median(color_rows(moved,right,color))<median(color_rows(both,right,color))-15, 'Dragon or health label did not move'
+        print(json.dumps({'m7_dragons':True,'independent_health_and_removal':True}),flush=True)
     if a.lava_pack:
         ctl('close')
         console('setblock 2 80 0 minecraft:lava','say lava-ready')

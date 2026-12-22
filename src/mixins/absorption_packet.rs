@@ -26,7 +26,8 @@ fn observe(game: &Game<'_>, packet: &C) {
         {
             skyblock_core::observe_m7_dragon_spawn(level, p.id as u32, p.position);
         }
-        C::RemoveEntities(p) if skyblock_core::observing_m7_dragons() => {
+        C::AddEntity(p) => skyblock_core::remove_m7_dragon_entity(level, p.id as u32),
+        C::RemoveEntities(p) => {
             for &id in &p.ids {
                 skyblock_core::remove_m7_dragon_entity(level, id as u32);
             }

@@ -34,7 +34,7 @@
       "tps": true,
       "fps": true,
       "time": true,
-      "remote_management": false,
+      "remote_management": true,
       "coords": false
     },
     "leader_only": false,
