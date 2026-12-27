@@ -1,6 +1,6 @@
 # Architecture
 
-SkyCore is a client-side Rust mod for Minecraft 26.3 and Horizon `7ec3f5b`.
+SkyCore is a client-side Rust mod for Minecraft 26.4.1 and Horizon `050b304`.
 [`INSTALL.md`](INSTALL.md) covers setup, [`PORT_MAP.md`](PORT_MAP.md) records
 feature behavior and provenance, and [`OPTIMIZATION_TRACKER.md`](OPTIMIZATION_TRACKER.md)
 records the current validation and native build.

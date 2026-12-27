@@ -1,5 +1,19 @@
 # SkyCore — tracker d’optimisation
 
+## Migration Horizon 26.4.1 — 27 décembre 2026
+
+- SDK `050b304`, catalogue `4b21053`, Rust 1.99.1. Le SDK précédent n’est plus
+  proposé par la liste officielle pour les nouveaux builds.
+- Build natif Linux `native-050b304-8d5536757a5d` : `skyblock_core` chargé et
+  aucun mod omis. Démarrage en monde local isolé et ouverture du menu F8 réussis.
+- 290 tests Rust réussis, deux ignorés ; formatage et contrôle du dépôt réussis.
+  Les quatre tests du cache de diagnostic retiré ont été supprimés avec lui :
+  Horizon construit désormais le diagnostic d’objet en cas de crash.
+- Les hooks du HUD, des cartes, du pointeur et des terminaux ont été adaptés.
+  Horizon gère désormais la présence simultanée de plusieurs dragons ;
+  SkyCore conserve le rendu des contours M7. Hypixel et Windows restent à
+  valider avec ce build.
+
 ## Reprise immédiate
 
 - **Point d’entrée actuel** : ce tracker et son journal G1–G8. `docs/HANDOFF_SOL.md` et `docs/AUDIT_PREP.md` décrivent le plan Item List d’origine ; leurs numéros de ligne et leur ordre de reprise S1–S7 sont historiques.

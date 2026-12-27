@@ -21,7 +21,7 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Dungeon assistance | Blood Camp markers and timer, Mage Beam particle restoration, manual class-ability trigger, M4 Thorn Mob Counter (25-ring F4 with Include F4) and F6/M6 Terracotta Timer |
 | F7/M7 terminals | Starts With, Select All Colors, Numbers, Panes, Rubix and Melody, with an optional Odin-style GUI; Custom Terminal Interface supports Maximum custom terminals and a 1–3× zoom factor, with hitboxes derived from the same grid as the drawing |
 | F7/M7 devices | Simon Says, Arrow Align and Arrows Device / I4 |
-| Run information | Dungeon splits, live Skyblocker score/rank, Thorn counter, per-pot Terracotta respawn timers in F6/M6, and simultaneous M7 dragon models, outlines, health labels and spawn timers |
+| Run information | Dungeon splits, Noamm/Stella live score with 270/300 alerts, Thorn counter, F6/M6 Terracotta timers, and simultaneous M7 dragon outlines, health labels and spawn timers |
 | Inventory | Local Item List with search, Info / Recipes / Uses, favorites, slot protection and bindings |
 | Inventory usability | Scrollable text tooltips, enchantment tier/chroma colors, cached Ender Chest/backpack hover previews and manual BIN-price clipboard suggestions |
 | Spirit Leap | Skyblocker-style map and class menu with manual head/keyboard selection |
@@ -36,7 +36,7 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Profile Viewer | `/pv [username]` opens the NEU-themed viewer with clickable profiles and tabs, without a personal API key |
 | SkySoft HUD | Hotbar, armor, resource bars, movable HP text, server metrics and local clock, steady hearts and experimental pet rendering |
 | Chat | Ctrl+F search, 10,000-message session history by default, duplicate compaction, timestamps, copy, animations and channel tabs |
-| Experimental, pending live validation | Absorption HUD mirror, live Skyblocker score, Leap overlay, uncapped menus, Slime pivot fix, completed-arrow guard, Odin mask HUD, inventory-button editor, Party Finder stats, selected Noamm party/requeue actions |
+| Experimental, pending live validation | Absorption HUD mirror, live dungeon score, Leap overlay, uncapped menus, Slime pivot fix, completed-arrow guard, Odin mask HUD, inventory-button editor, Party Finder stats, selected Noamm party/requeue actions |
 
 These are ports/adaptations of selected behaviors, **not complete replacements for every feature of the original mods**. Terminal hints work on the real server slots; an optional Odin-style GUI and scale override are visual only, and a click is sent only for an explicit manual gesture. Sources and credits: [THIRD_PARTY.md](THIRD_PARTY.md).
 
@@ -44,9 +44,9 @@ These are ports/adaptations of selected behaviors, **not complete replacements f
 
 | Component | Pinned / tested |
 | --- | --- |
-| Minecraft | **26.3** |
-| Horizon engine / SDK | [`7ec3f5b46c2cd06bff377e8080bffef3e7edff19`](https://github.com/horizon-rust/horizon/commit/7ec3f5b46c2cd06bff377e8080bffef3e7edff19) |
-| Native internals catalog | `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` |
+| Minecraft | **26.4.1** |
+| Horizon engine / SDK | [`050b30414bdb49c022cc73e0bcdee6af25f6ea6a`](https://github.com/horizon-rust/horizon/commit/050b30414bdb49c022cc73e0bcdee6af25f6ea6a) |
+| Native internals catalog | `4b21053b491513f3991272cca1898e39889de06c` |
 | Development Rust | **1.99.1**, matching the tested native toolchain |
 | Runtime platform tested | Linux x86-64 |
 | Windows | Not validated; see [Windows portability](docs/WINDOWS_PORTABILITY.md) |
@@ -59,14 +59,16 @@ You need a legitimate Minecraft: Java Edition account, the **Horizon launcher**,
 
 ### 1. Prepare Horizon
 
-Install the launcher from [Horizon](https://github.com/horizon-rust/horizon), sign in, and prepare its Minecraft resources using its normal setup.
+Install the current launcher from [Horizon](https://github.com/horizon-rust/horizon) (0.2.142 for this guide) and sign in.
 
-The tested base identifies itself as **Nightly 2026-12-13 · 7ec3f5b**. At the time this guide was written, upstream's `nightly` release pointed to that commit:
+Use the exact base **Nightly 2026-12-27 · 050b304**, then prepare its Minecraft 26.4.1 resources. If `skyblock` already exists, skip the `instance create` line:
 
 ```bash
-horizon-launcher install nightly
+horizon-launcher install nightly-2026-12-27-050b304
+horizon-launcher prepare --version nightly-2026-12-27-050b304
 horizon-launcher versions --installed
 horizon-launcher instance create skyblock
+horizon-launcher instance version skyblock nightly-2026-12-27-050b304
 ```
 
 **`nightly` is a moving alias, not a reproducibility pin.** Verify that the installed base matches the full commit above. If it has moved, stop: obtain the matching official base/SDK or wait for a tested SkyCore compatibility update. Do not edit the manifest to a newer hash just to make a build start.
@@ -104,7 +106,7 @@ If the launcher is not on your `PATH`, add `--launcher /path/to/horizon-launcher
 Use the **exact native version printed by your build**, for example:
 
 ```bash
-horizon-launcher play --instance skyblock --version native-7ec3f5b-YOUR_BUILD_ID
+horizon-launcher play --instance skyblock --version native-050b304-YOUR_BUILD_ID
 ```
 
 `YOUR_BUILD_ID` is a placeholder, not a downloadable release. Starting the base Nightly instead will not load the compiled mod.

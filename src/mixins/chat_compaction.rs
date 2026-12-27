@@ -1,6 +1,6 @@
 fn compact_chat(chat: &mut Chat, message: &mut Message) {
-    // The pinned native prebuild does not apply the startup capacity query
-    // reliably. Extend before insertion too; never shrink another mod's limit.
+    // Instance data is read in-world. Extend the capacity on insertion without
+    // lowering a limit requested by another mod.
     let requested = skyblock_core::current_chat_history_limit();
     if (requested as usize) > chat.history_capacity() {
         chat.configure_history_capacity(requested);

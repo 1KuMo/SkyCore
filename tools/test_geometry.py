@@ -5,10 +5,10 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+import tomllib
 from bootstrap_sdk import link_directory
 
 
-REVISION = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"
 REPO = Path(__file__).resolve().parents[1]
 API = Path("crates") / "horizon-mod-api"
 
@@ -47,7 +47,15 @@ def main():
     parser.add_argument("sdk", nargs="?", type=Path, help="path to the pinned horizon-mod-api crate")
     args = parser.parse_args()
     try:
-        crate = args.sdk or launcher_home() / "native" / "source" / REVISION / API
+        crate = args.sdk
+        if crate is None:
+            local = REPO / ".horizon" / "sdk" / "api" / API
+            if local.is_dir():
+                crate = local
+            else:
+                with (REPO / "horizon-mod.toml").open("rb") as manifest:
+                    revision = tomllib.load(manifest)["native"]["horizon"]
+                crate = launcher_home() / "native" / "source" / revision / API
         provision_sdk(crate)
         # A failed lock check is actionable; never overwrite a dirty lockfile.
         return subprocess.run(

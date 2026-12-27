@@ -25,7 +25,8 @@ The human installation procedure is
 - Keep setup changes within the scope approved by the user.
 - Do not overwrite a user configuration. Make a timestamped backup before a
   requested edit and show the path.
-- Do not substitute a different Horizon SDK/nightly for `7ec3f5b`.
+- Do not substitute a different Horizon SDK/nightly for `050b304` without
+  an approved compatibility update.
 - Report native build, selection and in-game loading as separate checks.
 - Never add automatic combat, movement, aiming, terminal clicking or invented
   puzzle answers. Keep manual/passive behavior explicit.
@@ -44,7 +45,7 @@ OBJECTIVE
 =========
 Prepare the existing checkout, or clone https://github.com/1KuMo/SkyCore if
 the user has no checkout, then verify the Horizon instance `skyblock` and run
-the official native build for Horizon revision `7ec3f5b` / Minecraft 26.3.
+the official native build for Horizon revision `050b304` / Minecraft 26.4.1.
 Finish only after checking the build exit code, the native build manifest and
 the selected version. Report all unverified steps honestly.
 
@@ -116,8 +117,8 @@ PHASE 1 — DETECT TOOLS AND CHOOSE THE REPAIR TREE
 =================================================
 Required for all OSes:
   - Git
-  - official Horizon launcher compatible with `7ec3f5b`
-  - a `skyblock` instance using Minecraft 26.3
+  - official Horizon launcher that can install `nightly-2026-12-27-050b304`
+  - a `skyblock` instance prepared for Minecraft 26.4.1
 
 Linux:
   - If Git is absent, ask the user to run:
@@ -145,9 +146,10 @@ Windows:
     Horizon Windows launcher and place its executable on PATH, or provide its
     absolute `.exe` path. Never download an unverified launcher.
 
-Run the launcher version command and capture stdout/stderr. If the output does
-not identify `7ec3f5b`, stop. Do not edit manifests or use `--update` to force
-a different base.
+Run `<LAUNCHER> --version` to identify the launcher. Inspect
+`<LAUNCHER> versions --installed` separately for the required game base
+`nightly-2026-12-27-050b304`. If it is missing, use the install and prepare
+commands in INSTALL.md with the user's approval.
 
 PHASE 2 — VERIFY THE INSTANCE WITHOUT OVERWRITING IT
 ====================================================
@@ -157,7 +159,7 @@ Run:
 Require an exact instance named `skyblock`.
   - If it exists, record its output and continue.
   - If it does not exist, stop and ask the user to create/select `skyblock`
-    in the Horizon UI with Minecraft 26.3. Do not create it automatically:
+    in the Horizon UI with Minecraft 26.4.1. Do not create it automatically:
     an instance may contain worlds and settings.
   - If the user confirms an empty instance may be created, first run
     `<LAUNCHER> instance create --help`, verify the installed CLI accepts the
@@ -233,7 +235,7 @@ PHASE 5 — VERIFY THE PRODUCED BUILD
 ===================================
 A successful command must have all of these:
   1. exit code 0;
-  2. output naming a native build based on `native-7ec3f5b-...`;
+  2. output naming a native build based on `native-050b304-...`;
   3. a managed build manifest (`native-mods.json`) naming `skyblock_core`;
   4. the `skyblock` instance selected for that exact build.
 

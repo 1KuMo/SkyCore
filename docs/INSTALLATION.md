@@ -11,7 +11,7 @@ native trait/type identities and internal mixin declarations are tied to that bu
 ### Prerequisites
 
 - A legitimate Minecraft: Java Edition account, signed in through Horizon.
-- Horizon launcher and prepared Minecraft 26.3 resources.
+- Current Horizon launcher (0.2.142 for this guide) and prepared Minecraft 26.4.1 resources.
 - Matching Horizon base and official native prebuild for the pinned commit.
 - Linux x86-64 is the only SkyCore runtime platform currently tested.
 - Native compiler/linker and OpenSSL headers; on Arch Linux install
@@ -28,6 +28,14 @@ or administrator-run game is part of the installation.
 
 ## Build, then play
 
+With an existing `SkyCore` instance, install, prepare and select the base:
+
+```bash
+horizon-launcher install nightly-2026-12-27-050b304
+horizon-launcher prepare --version nightly-2026-12-27-050b304
+horizon-launcher instance version SkyCore nightly-2026-12-27-050b304
+```
+
 ```bash
 python3 tools/build_native.py --instance SkyCore --trust-native-code
 ```
@@ -41,7 +49,7 @@ horizon-launcher native-build . --instance SkyCore --trust-native-code
 Read the native ID printed by that invocation:
 
 ```bash
-horizon-launcher play --instance SkyCore --version native-7ec3f5b-YOUR_BUILD_ID
+horizon-launcher play --instance SkyCore --version native-050b304-YOUR_BUILD_ID
 ```
 
 Do not copy the hash from someone else's machine. Build IDs are launcher-generated,

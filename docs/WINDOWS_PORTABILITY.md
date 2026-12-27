@@ -86,7 +86,7 @@ The beginner procedure is [`INSTALL.md`](INSTALL.md), the agent prompt is
 [`README.md`](../README.md).
 
 **Windows is not a supported or validated target yet.** The reference target
-is Minecraft 26.3, Horizon revision `7ec3f5b`, on Linux x86-64. The runtime
+is Minecraft 26.4.1, Horizon revision `050b304`, on Linux x86-64. The runtime
 mostly uses Horizon's `ConfigPath` and compile-time bundled resources, but
 there are platform-specific clock APIs and a Linux-only graphical harness.
 
@@ -215,7 +215,7 @@ py -3 .\tools\test_geometry.py
 The default is the pinned SDK under `%APPDATA%\horizon-launcher` (or
 `HORIZON_LAUNCHER_HOME`). If the launcher data was moved, pass the actual
 `crates\horizon-mod-api` directory as the first argument. Verify that the
-explicit path points to revision `7ec3f5b` before using it. Linux callers can
+launcher can select `nightly-2026-12-27-050b304` before using it. Linux callers can
 continue using `bash tools/test_geometry.sh` with the same optional argument.
 Neither command fetches the SDK or substitutes for `native-build`.
 

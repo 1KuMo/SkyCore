@@ -30,8 +30,8 @@ Use [`README.md`](../README.md) as the public entry point,
 
 ## Compatibility and build evidence
 
-- [ ] State the supported target as Minecraft 26.3 and Horizon revision
-  `7ec3f5b`.
+- [ ] State the supported target as Minecraft 26.4.1 and Horizon revision
+  `050b304`.
 - [ ] Record the exact native build command and whether it was actually run.
 - [ ] Separate unit-test, native-build, isolated-client and live-Hypixel
   evidence. A historical result must not be presented as current proof.

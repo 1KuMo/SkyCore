@@ -9,8 +9,8 @@ work or grant rights to Minecraft, Hypixel, or downloaded game assets.
 
 | Component | Use | License / attribution |
 | --- | --- | --- |
-| [Horizon](https://github.com/horizon-rust/horizon) | Native engine, mod API, pinned SDK | Follow Horizon's repository license and notices. SkyCore targets commit [`7ec3f5b46c2cd06bff377e8080bffef3e7edff19`](https://github.com/horizon-rust/horizon/commit/7ec3f5b46c2cd06bff377e8080bffef3e7edff19). Horizon is not bundled here. |
-| Horizon dragons | `src/mixins/remote_dragon_geometry.rs` and `src/mixins/remote_dragons.rs` adapt the pinned SDK’s dragon renderer, part layout and remote animation for simultaneous dragons | LGPL-3.0-or-later; see [Horizon’s license](https://github.com/horizon-rust/horizon/blob/7ec3f5b46c2cd06bff377e8080bffef3e7edff19/LICENSE) and the bundled [LGPL text](licenses/skyblocker/LICENSE). |
+| [Horizon](https://github.com/horizon-rust/horizon) | Native engine, mod API, pinned SDK | Follow Horizon's repository license and notices. SkyCore targets commit [`050b30414bdb49c022cc73e0bcdee6af25f6ea6a`](https://github.com/horizon-rust/horizon/commit/050b30414bdb49c022cc73e0bcdee6af25f6ea6a). Horizon is not bundled here. |
+| Horizon dragons | Horizon 26.4.1 handles simultaneous dragons directly. `src/mixins/m7_dragon_outline.rs` adapts its per-dragon geometry to add the M7 outline. | LGPL-3.0-or-later; see [Horizon’s license](https://github.com/horizon-rust/horizon/blob/050b30414bdb49c022cc73e0bcdee6af25f6ea6a/LICENSE) and the bundled [LGPL text](licenses/skyblocker/LICENSE). |
 | [Odin](https://github.com/odtheking/Odin) | Dungeon room, terminal, device and inventory behavior references | BSD-3-Clause; see the upstream [license](https://github.com/odtheking/Odin/blob/main/LICENSE). |
 | [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) | Room, puzzle and waypoint behavior references, live dungeon score and Leap overlay adaptations, and selected data | LGPL-3.0-or-later; see [licenses/skyblocker/NOTICE.md](licenses/skyblocker/NOTICE.md) and the upstream repository. |
 | [Skysoft](https://github.com/1KuMo/Skysoft) | Item List, protection, valuation, chat, HUD and pet adaptations | The 0.1.33 adaptations retain LGPL-3.0-only and the separately applicable LGPL-2.1-only notices. See [licenses/skysoft/NOTICE.md](licenses/skysoft/NOTICE.md). No JAR is bundled. |
@@ -26,12 +26,9 @@ These are references and adaptations, not copied JARs. Any substantially
 derived or separately distributed component must continue to carry the
 applicable upstream notice and license.
 
-The item crash-detail cache wraps Horizon's pinned
-`game/interface/item_draw.rs::item_crash_details` contract: its three report
-keys and full component Debug text are preserved, with a bounded cache for
-unchanged component Arcs. The cache implementation is original SkyCore code;
-no Horizon source workspace or binary is bundled. See
-[the performance notes](docs/INVENTORY_PERFORMANCE.md).
+Horizon 26.4.1 records item crash details on demand when a crash occurs.
+The [historical performance notes](docs/INVENTORY_PERFORMANCE.md) cover
+SkyCore's earlier cache. No Horizon source workspace or binary is bundled.
 
 ## Bundled data
 

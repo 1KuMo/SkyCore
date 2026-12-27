@@ -8,7 +8,8 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 static CONFIG: OnceLock<Value> = OnceLock::new();
-static CHAT_HISTORY_LIMIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(10_000);
+// Zero keeps Horizon's default until instance configuration is readable in-world.
+static CHAT_HISTORY_LIMIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static CHAT_TOOLS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(u8::MAX);
 pub(super) const CHAT_TABS: u8 = 1 << 0;
 const CHAT_TIMESTAMPS: u8 = 1 << 1;

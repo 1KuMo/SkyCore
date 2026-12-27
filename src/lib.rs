@@ -125,7 +125,6 @@ mod enchant_palette;
 mod inventory;
 mod inventory_perf;
 mod item_browser;
-pub mod item_crash_cache;
 mod item_tooltips;
 pub mod lava_to_water;
 mod leap;
@@ -2020,15 +2019,6 @@ fn vanilla_key_matches(host: &dyn ClientHost, mapping: &str, key: &str) -> bool 
 
 #[mod_api::horizon_mod]
 impl Hooks for State {
-    fn chat_history_capacity(
-        &self,
-        host: &dyn ClientHost,
-        event: &mut mod_api::ChatHistoryCapacityEvent,
-    ) -> Option<u32> {
-        self.config.get_or_init(|| load_config(host));
-        Some(event.vanilla.max(skysoft_hud::current_chat_history_limit()))
-    }
-
     fn input_key(&self, host: &mut dyn ClientHost, event: &mut mod_api::InputKeyEvent<'_>) {
         if event.action != mod_api::KeyAction::Press || !host.playing() {
             return;

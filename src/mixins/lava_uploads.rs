@@ -45,6 +45,7 @@ fn present(
             game.streaming.biome_zoom,
             game.streaming.biome_blend,
             [*cx, *cz, center.min_y() + *sy * 16],
+            &[],
         )
         .with_colormaps(tables);
         let old = std::mem::take(&mut mesh.solid);

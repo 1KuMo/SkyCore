@@ -8,8 +8,9 @@ fn snapshot_chat_copy(game: &Game<'_>) {
     skyblock_core::chat_tab_keyboard_ready(screen.value().is_empty() && !screen.suggestions_visible());
     let chat = &game.ui.chat;
     skyblock_core::chat_tab_geometry(screen.height,chat.options.width_px(),chat.options.height_px(true));
+    let (x, y) = game.cursor.input();
     let Some(row) = skyblock_core::chat_copy_hovered_row(
-        [game.cursor.0, game.cursor.1], screen.height as f32, chat.options.scale,
+        [x, y], screen.height as f32, chat.options.scale,
         chat.options.width_px(), chat.options.line_height(), chat.lines_per_page(true), chat.scroll,
     ) else { return; };
     let Some(line) = chat.lines.get(row) else { return; };

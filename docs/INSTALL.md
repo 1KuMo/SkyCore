@@ -7,8 +7,8 @@ launcher user. Read the source and dependencies before granting trust.
 
 Target documented by this repository:
 
-- Minecraft **26.3**;
-- Horizon revision **`7ec3f5b`**;
+- Minecraft **26.4.1**;
+- Horizon revision **`050b304`**, base **`nightly-2026-12-27-050b304`**;
 - instance name **`skyblock`**;
 - Linux x86-64 is the reference environment;
 - Windows is not yet validated; follow the Windows steps only as an
@@ -27,7 +27,7 @@ setup, use [`AGENT_SETUP.md`](AGENT_SETUP.md). Before publication, review
 
 | Item | Linux | Windows |
 | --- | --- | --- |
-| Horizon launcher | Installed at the pinned revision | Official Windows launcher installed at the pinned revision |
+| Horizon launcher | Current official launcher (0.2.142 for this guide) | Current official Windows launcher |
 | Git | Git package | Git for Windows |
 | Native compiler | Linux compiler/linker and launcher-managed toolchain | Visual Studio Build Tools 2022, Desktop C++ workload and Windows SDK; the launcher may also use its managed GNU tools |
 | Rust/Cargo | Launcher-managed Rust for the official build; Rustup optional for local checks | Launcher-managed Rust for the official build; Rustup/MSVC optional for local checks |
@@ -79,8 +79,8 @@ HORIZON_LAUNCHER="$(command -v horizon-launcher)"
 "$HORIZON_LAUNCHER" --version
 ```
 
-The output must identify a build compatible with Horizon `7ec3f5b`. Do not
-continue with a different nightly just because it has a similar name.
+This prints the launcher version. Use the exact base tag in the next step;
+`nightly` alone is a moving alias.
 
 ### Step 4: verify the instance
 
@@ -90,8 +90,17 @@ continue with a different nightly just because it has a similar name.
 
 Expected: an instance named exactly `skyblock` is listed. If it is missing,
 stop and create/select that instance in the Horizon launcher UI, install its
-Minecraft 26.3 base, and run `instance list` again. Do not create a new
+Minecraft 26.4.1 base, and run `instance list` again. Do not create a new
 instance automatically if the user may already have worlds or settings.
+
+For a fresh base or an upgrade from Minecraft 26.3:
+
+```bash
+base=nightly-2026-12-27-050b304
+"$HORIZON_LAUNCHER" install "$base"
+"$HORIZON_LAUNCHER" prepare --version "$base"
+"$HORIZON_LAUNCHER" instance version skyblock "$base"
+```
 
 ### Step 5: prepare the checkout
 
@@ -133,11 +142,11 @@ tracked files.
 From the repository root, use:
 
 ```bash
-"$HORIZON_LAUNCHER" native-build "$PWD" --instance skyblock --trust-native-code
+python3 tools/build_native.py --launcher "$HORIZON_LAUNCHER" --instance skyblock --trust-native-code
 ```
 
 Expected: the command ends with exit status 0, reports a native build tag
-based on `native-7ec3f5b-...`, and selects/installs that build for `skyblock`.
+based on `native-050b304-...`, and selects/installs that build for `skyblock`.
 The first build may download a managed toolchain and take substantial disk
 space and time. `--trust-native-code` is a deliberate security decision.
 
@@ -152,7 +161,7 @@ find "${HORIZON_LAUNCHER_HOME:-$HOME/.local/share/horizon-launcher}/versions" \
   -print
 ```
 
-Expected: a directory for the new `native-7ec3f5b-...` build and a manifest
+Expected: a directory for the new `native-050b304-...` build and a manifest
 showing `skyblock_core`. If the launcher data folder was moved, use that
 folder instead of `$HOME/.local/share/horizon-launcher`.
 
@@ -249,9 +258,7 @@ $Launcher = 'C:\Path\To\horizon-launcher.exe'
 & $Launcher --version
 ```
 
-Expected: the launcher reports a build compatible with `7ec3f5b`. The
-`horizon-launcher-7ec3f5b.exe` name is an example, not a guaranteed download
-filename.
+This prints the launcher version. Use the exact base tag in the next step.
 
 ### Step 4: verify the instance
 
@@ -260,8 +267,17 @@ filename.
 ```
 
 Expected: an instance named exactly `skyblock`. If absent, create/select it
-through the Horizon UI, install its Minecraft 26.3 base, then rerun the
+through the Horizon UI, install its Minecraft 26.4.1 base, then rerun the
 command. Do not overwrite an existing instance directory.
+
+```powershell
+$Base = 'nightly-2026-12-27-050b304'
+& $Launcher install $Base
+if ($LASTEXITCODE -ne 0) { throw 'Horizon install failed' }
+& $Launcher prepare --version $Base
+if ($LASTEXITCODE -ne 0) { throw 'Minecraft resource preparation failed' }
+& $Launcher instance version skyblock $Base
+```
 
 ### Step 5: set a short, ASCII checkout path
 
@@ -294,12 +310,11 @@ save JSON through a legacy PowerShell 5 default encoding.
 ### Step 7: run the official native build
 
 ```powershell
-$Repo = (Resolve-Path .).Path
-& $Launcher native-build $Repo --instance skyblock --trust-native-code
+py -3 tools/build_native.py --launcher $Launcher --instance skyblock --trust-native-code
 if ($LASTEXITCODE -ne 0) { throw "native-build failed with exit code $LASTEXITCODE" }
 ```
 
-Expected: exit code 0, a `native-7ec3f5b-...` tag in the output, and a selected
+Expected: exit code 0, a `native-050b304-...` tag in the output, and a selected
 build for `skyblock`. This step may be blocked because Windows support for the
 exact Horizon revision has not been established. If it fails, save the full
 terminal output and do not alter the manifest to chase a different SDK.
@@ -372,8 +387,8 @@ Do not say “installed” until every applicable check is true:
 | 1. Git is missing | `git: command not found` or `Get-Command` fails | Linux: `sudo apt-get install -y git`; Windows: `winget install --id Git.Git -e`, reopen the terminal |
 | 2. Compiler/MSVC is missing | `link.exe not found`, `cl.exe` errors or Windows linker failure | Install `Microsoft.VisualStudio.2022.BuildTools`, select Desktop C++, MSVC and Windows SDK, reopen PowerShell; verify with `rustc -Vv` |
 | 3. Rust target is missing | `can't find crate`, wrong host/target from local Cargo | `rustup toolchain install stable-x86_64-pc-windows-msvc; rustup default stable-x86_64-pc-windows-msvc; rustup target add x86_64-pc-windows-msvc` |
-| 4. Wrong Horizon hash | build says SDK/base mismatch or output is not `native-7ec3f5b-...` | Install/select the official `7ec3f5b` base in Horizon; rerun `instance list`; do not edit the manifest |
-| 5. `skyblock` is missing | `instance list` has no exact `skyblock` entry | Create/select an instance named `skyblock` in the Horizon UI with Minecraft 26.3; rerun `instance list`; preserve existing worlds |
+| 4. Wrong Horizon hash | build says SDK/base mismatch or output is not `native-050b304-...` | Install, prepare and select `nightly-2026-12-27-050b304`; rerun `instance list` |
+| 5. `skyblock` is missing | `instance list` has no exact `skyblock` entry | Create/select an instance named `skyblock` in the Horizon UI with Minecraft 26.4.1; rerun `instance list`; preserve existing worlds |
 | 6. SDK path is missing | Cargo cannot open `.horizon/sdk/api/.../Cargo.toml` | Rerun `native-build` for the exact instance; `tools/test_geometry.ps1` is the Windows geometry runner |
 | 7. Native build fails | nonzero exit from `native-build` | Save complete output, check hash/toolchain/path length, run `cargo metadata --format-version 1` only if the SDK exists, and stop before editing dependencies |
 | 8. CRLF/encoding breaks a file | TOML/JSON parse errors or noisy full-file diff | `git config core.autocrlf false; git config core.eol lf`; restore only the affected user-owned file from its backup, then edit as UTF-8 LF |
