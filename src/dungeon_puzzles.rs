@@ -563,12 +563,12 @@ pub(super) fn invalidate_boulder_scope(
 
 // Odin Colors constants used by BeamsSolver, in order.
 const BEAMS_COLORS: [u32; 8] = [
-    0xffff_aa00, // MINECRAFT_GOLD
+    0xffaa_0000, // MINECRAFT_DARK_RED
     0xff55_ff55, // MINECRAFT_GREEN
     0xffff_55ff, // MINECRAFT_LIGHT_PURPLE
     0xff00_aaaa, // MINECRAFT_DARK_AQUA
     0xffff_ff55, // MINECRAFT_YELLOW
-    0xffaa_0000, // MINECRAFT_DARK_RED
+    0xffff_aa00, // MINECRAFT_GOLD
     0xffff_ffff, // WHITE
     0xffaa_00aa, // MINECRAFT_DARK_PURPLE
 ];

@@ -46,7 +46,8 @@ the installed reference's `fabric.mod.json`. Its license is retained here.
 
 Upstream: https://github.com/SkyblockerMod/Skyblocker
 
-Adapted behavior:
+Initial adaptation (the live formula has since been replaced by the two modes
+documented in [`docs/SCORE_AND_ARROW_GUARD.md`](../../docs/SCORE_AND_ARROW_GUARD.md)):
 
 - floor-specific secret percentages and time allowances;
 - completed-room projection from received clear percentage;

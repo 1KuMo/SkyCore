@@ -12,7 +12,6 @@ const MAP_HEAD_RADIUS: f32 = 8.0;
 #[derive(Clone)]
 pub(super) struct Intent {
     name: String,
-    slot: usize,
     level: mod_api::LevelRef,
     at: Instant,
 }
@@ -21,7 +20,6 @@ impl Intent {
         target.status.is_none().then_some(())?;
         Some(Self {
             name: target.name.clone(),
-            slot: target.slot,
             level: dungeon_map_level(host)?,
             at: Instant::now(),
         })
@@ -32,15 +30,12 @@ impl Intent {
         {
             return None;
         }
-        validated_slot(targets, &self.name, self.slot)
+        validated_slot(targets, &self.name)
     }
 }
-fn validated_slot(targets: &[leap::Target], name: &str, slot: usize) -> Option<usize> {
-    let matches = targets
-        .iter()
-        .filter(|t| t.name.eq_ignore_ascii_case(name))
-        .collect::<Vec<_>>();
-    (matches.len() == 1 && matches[0].slot == slot && matches[0].status.is_none()).then_some(slot)
+fn validated_slot(targets: &[leap::Target], name: &str) -> Option<usize> {
+    let target = leap::target_named(targets, name)?;
+    target.status.is_none().then_some(target.slot)
 }
 enum Area {
     Button([f32; 4]),
@@ -56,20 +51,25 @@ impl Area {
 }
 pub(super) struct View {
     menu: mod_api::MenuRef,
-    at: Instant,
     hits: Vec<(Area, Intent)>,
     keys: [Option<Intent>; 4],
 }
 impl View {
+    pub fn is_for(&self, menu: mod_api::MenuRef) -> bool {
+        self.menu == menu
+    }
+
     pub fn key(&self, menu: mod_api::MenuRef, index: usize) -> Option<Intent> {
-        if menu != self.menu || self.at.elapsed() > Duration::from_millis(250) {
+        if !self.is_for(menu) {
             return None;
         }
-        self.keys.get(index)?.clone()
+        let mut intent = self.keys.get(index)?.clone()?;
+        intent.at = Instant::now();
+        Some(intent)
     }
 
     pub fn click(&self, menu: mod_api::MenuRef, mouse: [f32; 2]) -> Option<Intent> {
-        if menu != self.menu || self.at.elapsed() > Duration::from_millis(250) {
+        if !self.is_for(menu) {
             return None;
         }
         let matches = self
@@ -77,7 +77,11 @@ impl View {
             .iter()
             .filter(|(area, _)| area.hit(mouse))
             .collect::<Vec<_>>();
-        (matches.len() == 1).then(|| matches[0].1.clone())
+        (matches.len() == 1).then(|| {
+            let mut intent = matches[0].1.clone();
+            intent.at = Instant::now();
+            intent
+        })
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -210,7 +214,7 @@ pub(super) fn render(
     targets: &[leap::Target],
     context: &map_style::MapHudContext,
     image: Option<&DungeonMapImage>,
-) -> View {
+) -> Option<View> {
     let layout = layout(size, scale, show_map);
     let mut paints = Vec::new();
     let mut hits = Vec::new();
@@ -405,19 +409,27 @@ pub(super) fn render(
             );
         }
     }
-    let _ = draw.gui_paint(&paints);
-    View {
-        menu,
-        at: Instant::now(),
-        hits,
-        keys,
+    if keys.iter().all(Option::is_none) {
+        return None;
     }
+    paints.insert(
+        0,
+        GuiDraw::Fill {
+            x0: 0,
+            y0: 0,
+            x1: size[0] as i32,
+            y1: size[1] as i32,
+            color: 0x88000000,
+        },
+    );
+    draw.gui_paint(&paints).ok()?;
+    Some(View { menu, hits, keys })
 }
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn map_clicks_resolve_names_not_classes_and_never_redirect_changed_slots() {
+    fn clicks_resolve_the_same_player_after_a_slot_change() {
         let mut targets = vec![
             leap::Target {
                 name: "First".into(),
@@ -432,17 +444,20 @@ mod tests {
                 slot: 14,
             },
         ];
-        assert_eq!(validated_slot(&targets, "second", 14), Some(14));
-        assert_eq!(validated_slot(&targets, "Second", 12), None);
+        assert_eq!(validated_slot(&targets, "second"), Some(14));
+        let incomplete = [Some("First".into()), None, None, None];
+        assert!(!leap::overlay_ready(&targets, &incomplete));
+        let complete = [Some("First".into()), Some("Second".into()), None, None];
+        assert!(leap::overlay_ready(&targets, &complete));
         targets[1].slot = 15;
-        assert_eq!(validated_slot(&targets, "Second", 14), None);
+        assert_eq!(validated_slot(&targets, "Second"), Some(15));
         targets[1].status = Some("dead");
-        assert_eq!(validated_slot(&targets, "Second", 15), None);
+        assert_eq!(validated_slot(&targets, "Second"), None);
         targets[1].status = Some("offline");
-        assert_eq!(validated_slot(&targets, "Second", 15), None);
+        assert_eq!(validated_slot(&targets, "Second"), None);
         targets[1].status = None;
         targets[0].name = "Second".into();
-        assert_eq!(validated_slot(&targets, "Second", 15), None);
+        assert_eq!(validated_slot(&targets, "Second"), None);
     }
     #[test]
     fn skyblocker_scale_12_layout_centers_map_gap_and_unscaled_button_spacing() {

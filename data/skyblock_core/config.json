@@ -209,7 +209,11 @@
     "y": 8,
     "scale": 1.0,
     "score": true,
-    "crypts": true
+    "crypts": true,
+    "stella_formula": false,
+    "alert_270": true,
+    "alert_300": true,
+    "alert_sound": true
   },
   "boss_overlays": {
     "enabled": true,
@@ -262,6 +266,7 @@
     "boulder": true,
     "creeper_beams": true,
     "quiz": true,
+    "draft_reminder": true,
     "ice_fill": true,
     "ice_path": false,
     "water_board": true,

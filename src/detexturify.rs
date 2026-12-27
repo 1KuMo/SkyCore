@@ -22,12 +22,15 @@ pub fn model(
     cooldown: bool,
 ) -> Option<&'static str> {
     let settings = SETTINGS.get().unwrap_or(&Value::Null);
-    if settings["enabled"].as_bool() == Some(false) || !current.starts_with("hypixel_skyblock:") {
+    if settings["enabled"].as_bool() == Some(false) {
         return None;
     }
     let id = canonical_id(id);
     if let Some(replacement) = settings["replacements"][id.as_ref()].as_str() {
-        return Some(replacement);
+        return (replacement != current).then_some(replacement);
+    }
+    if !current.starts_with("hypixel_skyblock:") {
+        return None;
     }
     if settings["keep_custom"]
         .as_array()

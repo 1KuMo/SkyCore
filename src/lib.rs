@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! SkyBlock Core: client-side visual helpers for Horizon.
+mod architect_draft;
 mod auction_clipboard;
 mod bin_price;
 mod bindings;
@@ -626,6 +627,7 @@ struct Config {
     puzzle_boulder: bool,
     puzzle_creeper_beams: bool,
     puzzle_quiz: bool,
+    draft_reminder: bool,
     puzzle_ice_fill: bool,
     puzzle_ice_path: bool,
     // Reserved until Horizon exposes the missing client-side evidence.
@@ -696,6 +698,7 @@ impl Default for Config {
             puzzle_boulder: true,
             puzzle_creeper_beams: true,
             puzzle_quiz: true,
+            draft_reminder: true,
             puzzle_ice_fill: true,
             puzzle_ice_path: false,
             puzzle_water_board: true,
@@ -713,7 +716,9 @@ impl Default for Config {
             boss_overlays: boss_overlays::Settings::default(),
             ability_overlays: ability_overlays::Settings::default(),
             map_style: DungeonMapStyle::default(),
-            core_aliases: HashMap::new(),
+            // Odin 0.4.2's unambiguous new Ice Fill signature. Its other new
+            // signature is also listed for Withermancer and must not override it.
+            core_aliases: HashMap::from([(-1936614296, "Ice Fill".to_owned())]),
         }
     }
 }
@@ -1205,6 +1210,7 @@ struct State {
     leap_party: Mutex<leap::Party>,
     leap_pending: Mutex<Option<(mod_api::MenuRef, Option<leap_ui::Intent>)>>,
     leap_view: Mutex<Option<leap_ui::View>>,
+    leap_native_menu: Mutex<Option<mod_api::MenuRef>>,
     in_skyblock: AtomicBool,
     visible: Mutex<bool>,
     hud: Mutex<HudState>,
@@ -1237,6 +1243,7 @@ struct State {
     beams: Mutex<BeamsState>,
     tic_tac_toe: Mutex<TicTacToeState>,
     quiz: Mutex<QuizState>,
+    draft_reminder: Mutex<architect_draft::Reminder>,
     ice_fill: Mutex<IceSolverState>,
     ice_path: Mutex<IceSolverState>,
     teleport_maze: Mutex<TeleportMazeState>,
@@ -1271,6 +1278,7 @@ impl Default for State {
             leap_party: Mutex::new(leap::Party::default()),
             leap_pending: Mutex::new(None),
             leap_view: Mutex::new(None),
+            leap_native_menu: Mutex::new(None),
             in_skyblock: AtomicBool::new(false),
             visible: Mutex::new(true),
             hud: Mutex::new(HudState::default()),
@@ -1303,6 +1311,7 @@ impl Default for State {
             beams: Mutex::new(BeamsState::default()),
             tic_tac_toe: Mutex::new(TicTacToeState::default()),
             quiz: Mutex::new(QuizState::default()),
+            draft_reminder: Mutex::new(architect_draft::Reminder::default()),
             ice_fill: Mutex::new(IceSolverState::default()),
             ice_path: Mutex::new(IceSolverState::default()),
             teleport_maze: Mutex::new(TeleportMazeState::default()),
@@ -1334,14 +1343,28 @@ impl State {
         self.config.get().is_some_and(|c| c.terminals.custom_gui) && self.terminal_active(host)
     }
 
-    fn leap_active(&self, host: &dyn ClientHost) -> bool {
+    fn spirit_leap_open(&self, host: &dyn ClientHost) -> bool {
+        host.screen_title()
+            .is_some_and(|s| clean_zone_text(&s).trim() == "Spirit Leap")
+            && host.screen_menu().is_some()
+    }
+
+    fn leap_menu_open(&self, host: &dyn ClientHost) -> bool {
         self.zone.lock().unwrap().in_catacombs
             && self.config.get().is_none_or(|c| c.leap_menu)
-            && host
-                .screen_title()
-                .is_some_and(|s| clean_zone_text(&s).trim() == "Spirit Leap")
-            && host.screen_menu().is_some()
+            && self.spirit_leap_open(host)
             && self.leap_party.lock().unwrap().own.is_some()
+    }
+
+    fn leap_active(&self, host: &dyn ClientHost) -> bool {
+        self.leap_menu_open(host)
+            && host.screen_menu().is_some_and(|menu| {
+                self.leap_view
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .is_some_and(|view| view.is_for(menu))
+            })
     }
 
     fn leap_intent(&self, host: &dyn ClientHost, index: usize) -> Option<leap_ui::Intent> {
@@ -1354,22 +1377,23 @@ impl State {
             return;
         };
         let slot = {
-            let mut party = self.leap_party.lock().unwrap();
-            party.observe(host);
-            if !party.own_alive {
-                return;
-            }
-            let targets = party.targets(host, menu);
-            intent.slot(host, &targets)
+            let party = self.leap_party.lock().unwrap();
+            party
+                .targets(host, menu)
+                .and_then(|targets| intent.slot(host, &targets))
         };
-        if let Some(slot) = slot {
-            let _ = menu.click(
+        let submitted = slot.is_some_and(|slot| {
+            menu.click(
                 host,
                 &[mod_api::MenuClick::Pickup {
                     slot: Some(slot),
                     button: mod_api::MouseButton::Left,
                 }],
-            );
+            )
+        });
+        if !submitted {
+            *self.leap_native_menu.lock().unwrap() = Some(menu);
+            *self.leap_view.lock().unwrap() = None;
         }
     }
 
@@ -2160,18 +2184,28 @@ impl Hooks for State {
             );
             return Flow::Cancel;
         }
-        if !self.leap_active(host) {
+        if !self.leap_menu_open(host) {
+            *self.leap_view.lock().unwrap() = None;
             return Flow::Continue;
         }
         let Some(menu) = host.screen_menu() else {
             return Flow::Continue;
         };
+        if *self.leap_native_menu.lock().unwrap() == Some(menu) {
+            return Flow::Continue;
+        }
         let size = event.draw.size();
         let config = self.config.get_or_init(|| load_config(host));
         let scale = config.leap_scale;
         let party = self.leap_party.lock().unwrap();
-        let targets = party.targets(host, menu);
-        event.draw.fill([0.0, 0.0, size[0], size[1]], 0x88000000);
+        let assigned = party.assigned_names();
+        let Some(targets) = party
+            .targets(host, menu)
+            .filter(|targets| leap::overlay_ready(targets, &assigned))
+        else {
+            *self.leap_view.lock().unwrap() = None;
+            return Flow::Continue;
+        };
         let show_map = config.leap_map && !self.dungeon_splits.lock().unwrap().in_boss();
         let image = self.map_image.lock().unwrap();
         let context = self.map_context.lock().unwrap();
@@ -2184,13 +2218,18 @@ impl Hooks for State {
             scale,
             show_map,
             party.own,
-            &party.assigned_names(),
+            &assigned,
             &targets,
             &context,
             image.as_ref(),
         );
-        *self.leap_view.lock().unwrap() = Some(view);
-        Flow::Cancel
+        let rendered = view.is_some();
+        *self.leap_view.lock().unwrap() = view;
+        if rendered {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
     }
 
     fn screen_key_pressed_pre(
@@ -2975,6 +3014,7 @@ impl Hooks for State {
         self.inventory.lock().unwrap().reset_input();
         *self.leap_pending.lock().unwrap() = None;
         *self.leap_view.lock().unwrap() = None;
+        *self.leap_native_menu.lock().unwrap() = None;
     }
 
     fn gui_layer_pre(
@@ -3110,7 +3150,7 @@ impl Hooks for State {
                 let dungeon = self.zone.lock().unwrap().in_catacombs;
                 party_helper::chat(host, &event.message, &line, dungeon, &config.party_helper);
                 if dungeon {
-                    dungeon_score::chat(&line, &local);
+                    dungeon_score::chat(&line);
                     self.dragons
                         .lock()
                         .unwrap()
@@ -3168,11 +3208,19 @@ impl Hooks for State {
         }
         if event.system
             && !event.overlay
-            && self.config.get().is_none_or(|config| config.puzzle_quiz)
             && self.zone.lock().unwrap().in_catacombs
             && let Some(level) = dungeon_map_level(host)
         {
-            self.quiz.lock().unwrap().observe(level, &line);
+            let config = self.config.get_or_init(|| load_config(host));
+            if config.puzzle_quiz {
+                self.quiz.lock().unwrap().observe(level, &line);
+            }
+            if config.draft_reminder && !self.dungeon_splits.lock().unwrap().in_boss() {
+                self.draft_reminder
+                    .lock()
+                    .unwrap()
+                    .observe(host, level, &line);
+            }
         }
         let lower = line.to_ascii_lowercase();
         if self
@@ -3380,6 +3428,9 @@ impl Hooks for State {
         }
         if self.leap_active(host) {
             return Flow::Cancel;
+        }
+        if self.spirit_leap_open(host) {
+            return Flow::Continue;
         }
         if self.in_skyblock.load(Ordering::Relaxed) {
             let config = self.config.get_or_init(|| load_config(host));

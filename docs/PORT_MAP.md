@@ -11,6 +11,20 @@ de référence. Les notes datées ci-dessous décrivent leurs propres snapshots 
 | Water Board | Origine centre→coin corrigée, pattern/gates et ordre des leviers couverts hors jeu. L’assistant s’abstient sans lecture fiable ; timings à vérifier en jeu. |
 | Ice Fill | Trois grilles fixes Skyblocker, reconnaissance corrigée pour le core avec barrière, tracés rouges indépendants. Tests de chemin et de géométrie ; confirmation en jeu à faire. |
 
+## Revue des mises à jour — 27 décembre 2026
+
+| Référence vérifiée | Impact sur les fonctionnalités portées |
+|---|---|
+| NoammAddons 1.3.8 | Table Quiz identique à la branche `data`. Les nouveaux modes Java d’affichage de la réponse sont différents du HUD natif. Score et alertes adaptés ; une question dans le chat sur le Mimic ne vaut pas une confirmation de mort. Le correctif d’auto-kick ne concerne pas le Party Finder passif. |
+| Stella 1.0.8 | Mode Score avec bonus Chauve-souris et lecture des checkmarks de la carte. La migration du moteur graphique Java n’est pas nécessaire au F8 natif. |
+| Skyblocker 6.12.0-beta.3 (26.2) | Le Quiz a déjà Golemforge, et les noms « Pipes » et « Pirate » sont déjà dans la base. Spirit Leap garde les positions fixes et rend la main au menu serveur si le remplacement ne peut pas fonctionner. |
+| Odin 0.4.2 (0.3.6 dans l’instance 26.2) | Positions et couleurs Creeper Beams actualisées. Signature Ice Fill `-1936614296` ajoutée ; `1140917779` est partagé avec Withermancer dans Odin et reste ambigu pour Ice Fill. Les changements Java de GUI et de tick ne se transposent pas directement aux hooks Horizon. |
+| SkyHanni 9.10.0 / SkySoft 0.1.33 | Les 155 seuils d’enchantement sont identiques au dernier `Enchants.json` public de SkyHanni. SkySoft 0.1.33 reste la version publique 26.2 de référence. |
+| Detexturify 0.1.6 / Enhanced Storage 2.1.1 / SkyBlockPv 1.10.2 | Modèles explicites sur les têtes corrigés ; catalogue de 5 012 entrées identique. Les 33 ressources d’Enhanced Storage et les 47 de SkyBlockPv reprises sont identiques à celles des JARs récents. Les nouvelles options d’agencement et intégrations Fabric d’Enhanced Storage restent propres à ce mod. |
+
+Revue des notes, des diffs pertinents et des données, sans compilation ni
+essai Hypixel. Horizon reste épinglé à la révision du SDK du projet.
+
 ## Absorption Hyperion — état du lot initial
 
 L'affichage des cœurs du HUD SkySoft conserve la dernière quantité

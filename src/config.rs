@@ -279,6 +279,7 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
         config.puzzle_boulder = bool_field(o, "boulder", true);
         config.puzzle_creeper_beams = bool_field(o, "creeper_beams", true);
         config.puzzle_quiz = bool_field(o, "quiz", true);
+        config.draft_reminder = bool_field(o, "draft_reminder", true);
         config.puzzle_ice_fill = bool_field(o, "ice_fill", true);
         config.puzzle_ice_path = bool_field(o, "ice_path", false);
         config.puzzle_water_board = bool_field(o, "water_board", true);

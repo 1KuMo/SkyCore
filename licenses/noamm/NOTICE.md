@@ -10,6 +10,12 @@ translates the room-center offsets for Horizon. The existing
 data download's `quizSolutions.json` at version
 `c38cfdc366007d47de7b5dded99b7b56964d6705`.
 
+`src/architect_draft.rs` uses the ArchitectDraft failure message formats from
+the same revision. The Noamm calculation and alerts in `src/dungeon_score.rs`
+follow `utils/dungeons/map/handlers/ScoreTracker.kt` and
+`features/impl/dungeon/ScoreCalculator.kt` at NoammAddons 1.3.8,
+revision `b87501e977f35c384ff4ec01ed39f5dee377f931` (GPL-3.0).
+
 `src/party_helper.rs` adapts the installed NoammAddons 1.3.7-legit
 `AutoRequeue`, selected `PartyHelper` actions, `PartyUtils` observations,
 and `DungeonListener`'s run-completion header.

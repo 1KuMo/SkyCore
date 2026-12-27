@@ -5,10 +5,12 @@ downloaded 2026-12-18 (5,012 entries). It maps SkyBlock item IDs to their
 pre-resource-pack Minecraft models and optional head profile properties.
 No Mojang assets or decompiled source are included.
 
-Reference behavior: installed Detexturify 0.1.5+26.2 by Starred
+Reference behavior: Detexturify 0.1.6+26.2 by Starred
 (declared license: BSD 3-Clause). The Rust implementation is visual-only:
-only `hypixel_skyblock:*` models with known IDs are restored. Unknown models
-keep the server fallback, and local resource pack/CIT rendering remains active.
+automatic restoration is limited to `hypixel_skyblock:*` models with known
+IDs. Explicit item-ID replacements also work on heads with a vanilla model.
+Unknown models keep the server fallback, and local resource pack/CIT
+rendering remains active.
 
 Optional config: `detexturify.enabled` (default true), `keep_custom` (array
 of SkyBlock IDs), `replacements` (ID-to-model map). Restart after changes.

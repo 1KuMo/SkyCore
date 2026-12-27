@@ -13,13 +13,16 @@ Score : 287 (S)
 Crypts : 4
 ```
 
-F8 → **HUD & Layout → Dungeon Score (Skyblocker)** has separate Score and
+F8 → **HUD & Layout → Dungeon Score** has separate Score and
 Crypts toggles, scale and the existing Move / Resize editor. Crypts is the
 actual count, not the score bonus capped at five. Placement no longer moves
 with the height of Dungeon Splits. Existing `dungeon_hud` coordinates are
 retained for compatibility; its old secrets/devices/phase options are ignored.
 
-The score follows Skyblocker 6.12's formulas, grade colors and thresholds.
+The score uses the NoammAddons 1.3.8 formula by default, with a Stella 1.0.8
+mode. Both modes show optional on-screen alerts with local sounds at 270 and
+300. Stella mode reads puzzle and Blood checkmarks from the received map when
+available.
 It is recalculated from received tab/sidebar snapshots throughout the run,
 not inferred from a one-off chat score or a remembered maximum rank. A death
 can lower both score and rank. Missing required inputs display `—`.
@@ -34,14 +37,12 @@ tab and sidebar, strips `§` formatting codes and matches colored/spaced labels
 present and the duration is valid; otherwise the exact Mort message remains the
 start source. `live_dungeon_score:` is written to `room_debug.log`.
 
-The score timer starts on Mort's exact “You should find it useful if you get
-lost.” message, matching Skyblocker's `DUNGEON_STARTED` (not its earlier map
-message, which the split tracker uses). Public mayor/legendary Spirit queries are bounded, asynchronous,
-do not require an API key, and do not persist profiles. If those lookups fail,
-their bonus remains zero, which can underestimate score. Mimic death observes
-the received entity-death event for a baby zombie without armor, or reference
-chat messages; Prince/Bat messages and 100% Mimic-floor secrets are also used.
-The Java cross-mod SecretSync transport is not included.
+The player-facing timer uses the received duration when available, with a
+local clock starting at Mort's “You should find it useful if you get lost.”
+as a fallback. The public mayor query is bounded and asynchronous; a failed
+lookup may leave the Paul bonus out. Mimic death uses received entity deaths
+and party notices, with Prince/Bat bonuses based on chat. The score remains an
+estimate until Hypixel sends `Team Score`.
 
 ## Arrow Align protection
 

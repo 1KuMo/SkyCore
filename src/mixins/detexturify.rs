@@ -20,13 +20,10 @@ fn restore(
     }
 
     fn models(extra: &StackData) -> Option<(String, [Option<&'static str>; 2])> {
-        let Tag::String(current) = extra.other("minecraft:item_model")? else {
-            return None;
+        let current = match extra.other("minecraft:item_model") {
+            Some(Tag::String(current)) => current.to_string_lossy(),
+            _ => Default::default(),
         };
-        let current = current.to_string_lossy();
-        if !current.starts_with("hypixel_skyblock:") {
-            return None;
-        }
         let data = extra.other("minecraft:custom_data")?;
         let Tag::String(id) = data.get("id")? else {
             return None;

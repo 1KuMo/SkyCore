@@ -18,7 +18,10 @@ announcements=false. The installed Odin and Noamm Leap overlays were disabled.
   direction tick, and reciprocal button/head hover highlighting.
 - Clicking a head resolves that player's actual current Spirit Leap menu slot,
   including when multiple players share a class. A click is not a class-based
-  guess. Dead, offline, duplicate-name or changed-slot targets are not clicked.
+  guess. Dead, offline and duplicate-name targets are not clicked. If a
+  unique, available target moves, the click follows that player's current slot.
+- Keep the server's original menu usable while the custom view cannot show
+  every available target, including when the Tab roster is incomplete.
 - Send one Pickup click only for a manual mouse/key gesture. Revalidate menu,
   world, target, status and a 250-ms expiry before dispatch. Escape/Inventory
   close the server menu. No `/pc` announcements.

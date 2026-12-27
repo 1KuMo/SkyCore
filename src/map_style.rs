@@ -152,6 +152,24 @@ pub(super) fn entrance_on_map(pixels: &[u8]) -> Option<([i32; 2], i32)> {
     None
 }
 
+pub(super) fn score_marks(pixels: &[u8], ([x, y], size): ([i32; 2], i32)) -> (bool, u32) {
+    let step = (size + 4) as usize;
+    let mut blood_clear = false;
+    let mut unfinished_puzzles = 0;
+    for z in (y.rem_euclid(step as i32)..128).step_by(step) {
+        for x in (x.rem_euclid(step as i32)..128).step_by(step) {
+            let center = pixel(pixels, x + size / 2 - 1, z + size / 2 + 1);
+            let room = pixel(pixels, x + size / 2 + 5, z + size / 2 + 5);
+            match room {
+                Some(18) => blood_clear |= center == Some(30),
+                Some(66) if !matches!(center, Some(30 | 34)) => unfinished_puzzles += 1,
+                _ => {}
+            }
+        }
+    }
+    (blood_clear, unfinished_puzzles)
+}
+
 fn party_line(line: &str) -> Option<(String, u32, bool)> {
     let (level, rest) = line.strip_prefix('[')?.split_once(']')?;
     if level.is_empty() || !level.bytes().all(|byte| byte.is_ascii_digit()) {

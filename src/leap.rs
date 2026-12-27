@@ -96,7 +96,6 @@ pub struct Party {
     members: HashMap<String, Member>,
     local: String,
     pub own: Option<Role>,
-    pub own_alive: bool,
 }
 
 impl Party {
@@ -125,16 +124,9 @@ impl Party {
             .flatten()
     }
 
-    pub fn observe(&mut self, host: &dyn ClientHost) {
-        let local = crate::client_local_name(host).unwrap_or_default();
-        let tab = host.client_session().client_tab_list();
-        self.observe_tab(&local, tab.as_ref());
-    }
-
     pub fn observe_tab(&mut self, local: &str, tab: Option<&mod_api::ClientTabList>) {
         self.local.clear();
         self.local.push_str(local);
-        self.own_alive = false;
         for member in self.members.values_mut() {
             member.online = false;
         }
@@ -163,7 +155,6 @@ impl Party {
                 }
                 if name == local {
                     self.own = member.role;
-                    self.own_alive = member.alive;
                 }
             }
         }
@@ -184,15 +175,15 @@ impl Party {
             member.ghost = Some(Instant::now());
         }
     }
-    pub fn targets(&self, host: &dyn ClientHost, menu: MenuRef) -> Vec<Target> {
+    pub fn targets(&self, host: &dyn ClientHost, menu: MenuRef) -> Option<Vec<Target>> {
         let own = crate::client_local_name(host).unwrap_or_default();
-        let roles = menu.slot_kinds(host).unwrap_or_default();
+        let roles = menu.slot_kinds(host)?;
         let mut targets = Vec::new();
         for (index, kind) in roles.iter().enumerate() {
             if matches!(kind, mod_api::MenuSlotKind::Player(_)) {
                 continue;
             }
-            let Some(Some(stack)) = menu.slot(host, index) else {
+            let Some(stack) = menu.slot(host, index)? else {
                 continue;
             };
             if mod_api::__private::item_key_id(stack.item()).as_deref()
@@ -201,39 +192,35 @@ impl Party {
                 continue;
             }
             let name = super::clean_zone_text(&stack.display_name_plain(host).unwrap_or_default());
-            if name == own {
+            let name = name.trim();
+            if name.eq_ignore_ascii_case(&own) {
                 continue;
             }
-            let Some(member) = self.members.get(&name) else {
-                continue;
-            };
-            let Some(role) = member.role else {
-                continue;
-            };
-            let status = if member.alive {
-                lore_status(
-                    member.online,
-                    stack.lore(host).into_iter().map(|line| line.plain()),
-                )
-            } else {
-                Some("dead")
-            };
+            let mut matching = self
+                .members
+                .iter()
+                .filter(|(known, _)| known.eq_ignore_ascii_case(name));
+            let (name, member) = matching.next()?;
+            if matching.next().is_some() {
+                return None;
+            }
+            let role = member.role?;
+            // The currently open server menu is authoritative for availability.
+            // A delayed or temporarily missing Tab row must not veto a head.
+            let status = lore_status(stack.lore(host).into_iter().map(|line| line.plain()));
             targets.push(Target {
-                name,
+                name: name.clone(),
                 role,
                 status,
                 slot: index,
             });
         }
-        targets
+        Some(targets)
     }
 }
 
-fn lore_status(
-    online: bool,
-    lore: impl IntoIterator<Item = impl AsRef<str>>,
-) -> Option<&'static str> {
-    let mut status = (!online).then_some("offline");
+fn lore_status(lore: impl IntoIterator<Item = impl AsRef<str>>) -> Option<&'static str> {
+    let mut status = None;
     for line in lore {
         let has = |needle: &[u8]| {
             line.as_ref()
@@ -264,6 +251,18 @@ pub fn target_named<'a>(targets: &'a [Target], name: &str) -> Option<&'a Target>
     matching.next().is_none().then_some(target)
 }
 
+pub fn overlay_ready(targets: &[Target], assigned: &[Option<String>; 4]) -> bool {
+    targets.iter().any(|target| target.status.is_none())
+        && targets.iter().all(|target| {
+            target.status.is_some()
+                || (assigned
+                    .iter()
+                    .flatten()
+                    .any(|name| name.eq_ignore_ascii_case(&target.name))
+                    && target_named(targets, &target.name).is_some())
+        })
+}
+
 pub fn hit([x, y, w, h]: [f32; 4], [mx, my]: [f32; 2]) -> bool {
     mx >= x && mx < x + w && my >= y && my < y + h
 }
@@ -274,15 +273,15 @@ mod tests {
 
     #[test]
     fn lore_status_is_line_local_and_dead_takes_precedence() {
-        assert_eq!(lore_status(true, ["DE", "AD", "Off", "line"]), None);
-        assert_eq!(lore_status(false, ["Mage"]), Some("offline"));
-        assert_eq!(lore_status(true, ["Status: oFFLiNe"]), Some("offline"));
+        assert_eq!(lore_status(["DE", "AD", "Off", "line"]), None);
+        assert_eq!(lore_status(["Mage"]), None);
+        assert_eq!(lore_status(["Status: oFFLiNe"]), Some("offline"));
         let lore = ["Offline", "Status: DeAd"]
             .into_iter()
             .chain(std::iter::from_fn(|| -> Option<&str> {
                 panic!("read past a definitive status")
             }));
-        assert_eq!(lore_status(true, lore), Some("dead"));
+        assert_eq!(lore_status(lore), Some("dead"));
     }
     #[test]
     fn outlines_require_an_online_living_party_member_with_a_known_role() {

@@ -10,6 +10,10 @@ The following modified Rust modules adapt Stella **1.0.7** by **Eclipse / NEXD_*
   and `LuminaSvg` resource baking.
 
 Source project: <https://github.com/Eclipse-5214/stella>.
+The optional Stella score calculation, map checkmarks and alert sound in
+`src/dungeon_score.rs` and `src/map_style.rs` follow Stella 1.0.8
+(`bfa205aba18dcc7aa69c2dc285e79920cd3c0e19`), specifically `DungeonScore`,
+`MapScanner`, `MapUtils` and `ScoreAlerts`, under the same license.
 Reference inspected: user's installed `stella-1.0.7+26.2.jar`, decompiled
 with CFR 0.152. Its `fabric.mod.json` declares **LGPL-3.0-or-later**.
 The licence is retained here; the GPL-3.0 text it incorporates is in

@@ -78,9 +78,9 @@ impl State {
         }
         self.inventory.lock().unwrap().flush_messages(host);
         let pending = self.leap_pending.lock().unwrap().take();
-        if let Some((menu, index)) = pending {
-            if host.screen_menu() == Some(menu) && self.leap_active(host) {
-                if let Some(intent) = index {
+        if let Some((menu, action)) = pending {
+            if host.screen_menu() == Some(menu) && self.leap_menu_open(host) {
+                if let Some(intent) = action {
                     self.leap_click(host, &intent);
                 } else {
                     let _ = menu.close(host);
@@ -207,13 +207,7 @@ impl State {
             skyblock && config.item_protection,
             in_catacombs,
         );
-        if in_catacombs {
-            if self.leap_active(host) && !self.leap_party.lock().unwrap().own_alive {
-                if let Some(menu) = host.screen_menu() {
-                    let _ = menu.close(host);
-                }
-            }
-        } else {
+        if !in_catacombs {
             *self.leap_party.lock().unwrap() = leap::Party::default();
         }
         if !skyblock || host.screen_menu().is_none() {
@@ -269,41 +263,49 @@ impl State {
             None
         };
         terracotta_timer::scope(terracotta_scope);
-        dungeon_score::tick(
+        if dungeon_score::tick(
             host.local_player()
                 .and_then(|p| p.level(host))
                 .filter(|_| in_catacombs),
             &tab_zone,
             self.dungeon_splits.lock().unwrap().in_boss(),
             &config.dungeon_hud,
-        );
+        ) {
+            dungeon_score::play_alert(host, &config.dungeon_hud);
+        }
         if in_catacombs
-            && (config.dungeon_minimap || config.leap_map)
+            && (config.dungeon_minimap || config.leap_map || config.dungeon_hud.needs_map())
             && due_after(&self.last_map_update, Duration::from_millis(300))
         {
             let id = dungeon_map_id(host);
             let data = received_dungeon_map(host, id)
                 .filter(|snapshot| snapshot.data.colors.len() == 128 * 128);
-            let mut cached = self.map_image.lock().unwrap();
-            match data {
-                Some(snapshot) => {
-                    let map = snapshot.data;
-                    let entrance = map_style::entrance_on_map(&map.colors);
+            let image = data.and_then(|snapshot| {
+                let map = snapshot.data;
+                let entrance = map_style::entrance_on_map(&map.colors);
+                if config.dungeon_hud.needs_map()
+                    && let Some(level) = dungeon_map_level(host)
+                    && let Some(entrance) = entrance
+                {
+                    dungeon_score::map_marks(level, map_style::score_marks(&map.colors, entrance));
+                }
+                if config.dungeon_minimap || config.leap_map {
                     let (display, labels) = self
                         .map_context
                         .lock()
                         .unwrap()
                         .render_pixels_and_labels(host, &map.colors, entrance, &config.map_style);
                     let runs = dungeon_map_runs(&display);
-                    *cached = Some(DungeonMapImage {
+                    return Some(DungeonMapImage {
                         entrance,
                         runs,
                         markers: snapshot.markers,
                         labels,
                     });
                 }
-                None => *cached = None,
-            }
+                None
+            });
+            *self.map_image.lock().unwrap() = image;
         }
         if in_catacombs {
             self.hud

@@ -746,16 +746,16 @@ fn boulder_and_beams_states_invalidate_on_room_and_scope_changes() {
 
 #[test]
 fn beams_cycle_colors_and_validate_both_sea_lantern_endpoints() {
-    assert_eq!(beam_color(0), 0xffffaa00);
+    assert_eq!(beam_color(0), 0xffaa0000);
     assert_eq!(beam_color(1), 0xff55ff55);
     assert_eq!(beam_color(2), 0xffff55ff);
     assert_eq!(beam_color(3), 0xff00aaaa);
     assert_eq!(beam_color(4), 0xffffff55);
-    assert_eq!(beam_color(5), 0xffaa0000);
+    assert_eq!(beam_color(5), 0xffffaa00);
     assert_eq!(beam_color(6), 0xffffffff);
     assert_eq!(beam_color(7), 0xffaa00aa);
-    assert_eq!(beam_color(8), 0xffffaa00);
-    assert_eq!(beam_color(13), 0xffaa0000);
+    assert_eq!(beam_color(8), 0xffaa0000);
+    assert_eq!(beam_color(13), 0xffffaa00);
 
     let mut projection = test_room_projection("Creeper Beams", 0);
     projection.pivot_x = 0;
