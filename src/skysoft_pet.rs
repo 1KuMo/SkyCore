@@ -4,10 +4,79 @@
 //! PetStoragePetItems.isExactPetExpText (Skysoft 0.1.33).
 //! A rounded widget value is NOT exact pet XP, and a skin marker is NOT a
 //! skin identity. Keep both distinctions until repository/storage resolution.
-use mod_api::{ClientHost, ItemStack, Text, text::TextContent};
+use mod_api::{ClientHost, DrawContext, ItemStack, MenuSlotKind, Text, text::TextContent};
 use serde_json::Value;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
+
+fn pet_menu_title(title: &str) -> bool {
+    static PATTERN: OnceLock<regex::Regex> = OnceLock::new();
+    title.contains("Pets")
+        && PATTERN
+            .get_or_init(|| {
+                regex::Regex::new(
+                    r#"^(?:\([0-9]+/[0-9]+\) )?Pets(?:: ".*")?(?: \([0-9]+/[0-9]+\))?$"#,
+                )
+                .unwrap()
+            })
+            .is_match(title)
+}
+
+fn pet_menu_slots() -> impl Iterator<Item = usize> {
+    (10..44).filter(|index| !matches!(index % 9, 0 | 8))
+}
+
+fn active_pet_stack(host: &dyn ClientHost, stack: &ItemStack) -> bool {
+    let lore = stack.lore(host);
+    if lore
+        .iter()
+        .any(|line| line.plain().contains("Click to despawn"))
+    {
+        return true;
+    }
+    let Some(raw) = crate::protection::custom_string(stack, "petInfo") else {
+        return false;
+    };
+    serde_json::from_str::<Value>(&raw).is_ok_and(|info| info["active"].as_bool() == Some(true))
+}
+
+/// Skysoft's ActivePetHighlighter: keep both the fill and its outline behind
+/// the rendered icon, using only markings from the current menu.
+pub(super) fn draw_active_pet(host: &dyn ClientHost, draw: &mut dyn DrawContext, title: &str) {
+    if !pet_menu_title(title) {
+        return;
+    }
+    let Some(menu) = host.screen_menu() else {
+        return;
+    };
+    let Some(kinds) = menu.slot_kinds(host) else {
+        return;
+    };
+    let mut candidates = pet_menu_slots().filter(|&slot| {
+        kinds.get(slot) == Some(&MenuSlotKind::Storage)
+            && menu
+                .slot(host, slot)
+                .flatten()
+                .is_some_and(|stack| active_pet_stack(host, &stack))
+    });
+    if let Some(slot) = candidates.next()
+        && candidates.next().is_none()
+        && let Some(Some([x, y, w, h])) = menu
+            .slot_boxes(host)
+            .and_then(|boxes| boxes.get(slot).copied())
+    {
+        let [x, y, w, h] = [x - 1.0, y - 1.0, w + 2.0, h + 2.0];
+        draw.fill([x, y, w, h], 0x6030ff30);
+        for edge in [
+            [x, y, w, 1.0],
+            [x, y + h - 1.0, w, 1.0],
+            [x, y + 1.0, 1.0, h - 2.0],
+            [x + w - 1.0, y + 1.0, 1.0, h - 2.0],
+        ] {
+            draw.fill(edge, 0xff30ff30);
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Rarity {
@@ -533,31 +602,14 @@ impl Tracker {
             return;
         };
         let title = super::clean_zone_text(&title);
-        // The common Pets page and paginated variant. Refuse unrelated menus
-        // even if they contain an item whose name looks like a pet.
-        let title = title.trim();
-        let title = if title.starts_with('(') {
-            let Some((page, rest)) = title.split_once(") ") else {
-                return;
-            };
-            if !page[1..].bytes().all(|c| c.is_ascii_digit() || c == b'/') {
-                return;
-            }
-            rest
-        } else {
-            title
-        };
-        if title != "Pets" && !title.starts_with("Pets (") {
+        if !pet_menu_title(title.trim()) {
             return;
         }
         let Some(menu) = host.screen_menu() else {
             return;
         };
         let mut candidates = Vec::new();
-        for index in 10..44 {
-            if index % 9 == 0 || index % 9 == 8 {
-                continue;
-            }
+        for index in pet_menu_slots() {
             let Some(stack) = menu.slot(host, index).flatten() else {
                 continue;
             };

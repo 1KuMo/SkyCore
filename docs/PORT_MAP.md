@@ -115,6 +115,20 @@ rotation reçue si un autre joueur dérègle la flèche. Aucun clic automatique.
 Voir [comportement et validation différée](SCORE_AND_ARROW_GUARD.md) et
 [provenance Skyblocker](../licenses/skyblocker/NOTICE.md).
 
+## Fonds verts dans `/loadout` et `/pets`
+
+- **SkyHanni 9.10.0** (`LoadoutSlotHighlight`) : fond vert `#55ff55`
+  sous le loadout équipé de la page actuelle, avec les mêmes cases et
+  exclusions pour les loadouts verrouillés, à configurer ou à équiper.
+- **SkySoft 0.1.33** (`ActivePetHighlighter`) : fond translucide et contour
+  verts sous le pet actif. Les vrais menus Pets, y compris les pages filtrées,
+  utilisent le marqueur `petInfo.active` ou le texte `Click to despawn`.
+  Le surlignage suit les mises à jour reçues, sans modifier les menus ni envoyer de clic.
+
+Validation Linux isolée (`native-050b304-f5203ec63eba`) : fond sous le seul
+loadout équipé, pet actif reconnu par le lore et par `petInfo` sur deux pages,
+et contrôle sans surlignage dans un coffre ordinaire.
+
 ## F8 Stella — 19 décembre
 
 Écran en colonnes, renderer Lumina natif et police Montserrat du JAR.

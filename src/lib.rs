@@ -131,6 +131,7 @@ pub mod lava_to_water;
 mod leap;
 mod leap_slots;
 mod leap_ui;
+mod loadout_highlight;
 mod map_style;
 mod menu_fps;
 mod zoom;
@@ -2927,6 +2928,13 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenRenderBackgroundEvent<'_>,
     ) {
+        if self.in_skyblock.load(Ordering::Relaxed)
+            && let Some(title) = event.screen.title
+        {
+            let title = clean_zone_text(&title.plain());
+            loadout_highlight::draw(host, event.draw, title.trim());
+            skysoft_pet::draw_active_pet(host, event.draw, title.trim());
+        }
         if self.in_skyblock.load(Ordering::Relaxed)
             && self
                 .config

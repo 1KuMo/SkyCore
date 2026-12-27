@@ -54,6 +54,9 @@ ils n'embarquent pas le JAR ni de source Minecraft.
 - `com.skysoft.features.pets.PetTabWidgetReader{,Kt}`
 - `com.skysoft.features.pets.PetMenuPatternsKt`
 - `com.skysoft.features.pets.PetStoragePetItems.isExactPetExpText`
+- `com.skysoft.features.pets.{ActivePetHighlighter,PetStoragePetItems,PetStorageService}`:
+  active-pet background and border from the live menu's `petInfo.active` or
+  `Click to despawn` lore, independent of the pet HUD.
 - `com.skysoft.data.skyblock.pets.PetLevels`
 - `com.skysoft.data.skyblock.pets.PetRepository.levelToXp`
 
