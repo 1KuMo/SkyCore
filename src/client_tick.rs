@@ -124,6 +124,9 @@ impl State {
             zone.name.clear();
         }
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;
+        if !in_catacombs || !config.puzzle_quiz {
+            *self.quiz.lock().unwrap() = QuizState::default();
+        }
         let boss_level = if in_catacombs
             && config.boss_overlays.enabled
             && (config.boss_overlays.boxes
@@ -522,36 +525,6 @@ impl State {
                             }
                         } else {
                             *self.last_beams_scan.lock().unwrap() = None;
-                        }
-                    }
-                    {
-                        let mut quiz = self.quiz.lock().unwrap();
-                        if room != Some("Quiz") || current_scope.is_none() || !config.puzzle_quiz {
-                            *quiz = QuizState::default();
-                            *self.last_quiz_scan.lock().unwrap() = None;
-                        } else if let (Some(projection), Some(scope)) = (
-                            active_projection.as_ref().filter(|projection| {
-                                projection.room == "Quiz" && projection.terracotta_found
-                            }),
-                            current_scope,
-                        ) && (quiz.scope != Some(scope)
-                            || due_after(&self.last_quiz_scan, Duration::from_millis(300)))
-                        {
-                            let previous = quiz.clone();
-                            let mut scanned = scan_quiz_state(host, projection, scope);
-                            if previous.scope == Some(scope) && previous.answer.is_some() {
-                                scanned.question = previous.question;
-                                scanned.choices = [
-                                    previous.choices[0].or(scanned.choices[0]),
-                                    previous.choices[1].or(scanned.choices[1]),
-                                    previous.choices[2].or(scanned.choices[2]),
-                                ];
-                                scanned.answer = previous.answer;
-                                scanned.status = previous.status;
-                                scanned.chat_answers = previous.chat_answers;
-                            }
-                            *quiz = scanned;
-                            *self.last_quiz_scan.lock().unwrap() = Some(Instant::now());
                         }
                     }
                     {

@@ -2,14 +2,14 @@ use super::hud_parsing::dungeon_score_from_parts;
 
 use super::dungeon_puzzles::{
     WeirdoClue, beam_color, beam_pairs, blaze_max_health, boulder_grid_key, boulder_steps_for_grid,
-    classify_weirdo_message, quiz_answer, quiz_choice_marker, quiz_choice_positions,
-    quiz_solution_answers, record_weirdo_clue, sort_blazes, weirdo_chest_position,
+    classify_weirdo_message, record_weirdo_clue, sort_blazes, weirdo_chest_position,
 };
 use super::dungeon_rooms::{
     apply_core_aliases, chest_pivot_from_blocks, door_passable, java_hash, room_signature_hash,
     room_tile_matches,
 };
 use super::puzzle_ice_fill::{ice_fill_path, ice_fill_path_between, ice_path_solution};
+use super::puzzle_quiz::quiz_choice_positions;
 use super::puzzle_tic_tac_toe::{
     tic_tac_toe_map_player, tic_tac_toe_state_from_frames, tic_tac_toe_state_from_maps,
     ttt_best_moves,
@@ -1289,57 +1289,6 @@ fn ice_path_bfs_slides_until_a_wall() {
 }
 
 #[test]
-fn quiz_parser_keeps_question_and_three_answer_choices() {
-    let parsed =
-        parse_quiz_question("[NPC] Oruo the Omniscient: What is 2+2? A) 3 B) 4 C) 5").unwrap();
-    assert_eq!(parsed.0, "What is 2+2?");
-    assert_eq!(parsed.1, ["3", "4", "5"]);
-}
-
-#[test]
-fn quiz_chat_answer_uses_verified_corner_geometry_before_stands_spawn() {
-    for rotation in 0..4 {
-        let mut projection = test_room_projection("Quiz", rotation);
-        (projection.pivot_x, projection.pivot_z) = match rotation {
-            0 => (-168, -168),
-            1 => (-136, -168),
-            2 => (-136, -136),
-            _ => (-168, -136),
-        };
-        let mut state = QuizState::default();
-        update_quiz_from_chat(
-            &mut state,
-            &projection,
-            (1, 1),
-            "What is the name of the vendor in the Hub who sells stained glass?",
-        );
-        update_quiz_from_chat(&mut state, &projection, (1, 1), "ⓐ Wool Weaver");
-        assert_eq!(state.answer, Some('a'));
-        assert_eq!(state.status, SolverStatus::Suggested);
-        assert_eq!(
-            state.choices,
-            quiz_choice_positions(&projection).unwrap().map(Some)
-        );
-        update_quiz_from_chat(&mut state, &projection, (1, 1), "ⓑ A different answer");
-        assert_eq!(
-            state.choices,
-            quiz_choice_positions(&projection).unwrap().map(Some)
-        );
-        update_quiz_from_chat(
-            &mut state,
-            &projection,
-            (1, 1),
-            "How many Fairy Souls are there in Deep Caverns?",
-        );
-        assert_eq!(state.answer, None);
-        assert_eq!(state.choices, [None; 3]);
-        update_quiz_from_chat(&mut state, &projection, (1, 1), "ⓒ 22 Fairy Souls");
-        assert_eq!(state.answer, Some('c'));
-        assert_eq!(state.status, SolverStatus::Suggested);
-    }
-}
-
-#[test]
 fn quiz_corner_positions_match_measured_stands_in_two_rotations() {
     let mut projection = test_room_projection("Quiz", 1);
     projection.origin_x = -72;
@@ -1377,26 +1326,6 @@ fn dungeon_hub_overrides_catacombs_mentions_and_exit_is_classified() {
     assert_eq!(tab_zone_kind("area: private island\n"), Some("Hors-Donjon"));
     assert_eq!(tab_zone_kind("catacombs party\n"), None);
     assert_eq!(tab_zone_kind(""), None);
-}
-
-#[test]
-fn quiz_armor_stand_markers_preserve_unicode_choice_and_text() {
-    assert_eq!(
-        quiz_choice_marker(" ⓐ 12 Fairy Souls."),
-        Some((0, "12 Fairy Souls."))
-    );
-    assert_eq!(
-        quiz_choice_marker(" ⓑ 8 Fairy Souls."),
-        Some((1, "8 Fairy Souls."))
-    );
-    assert_eq!(
-        quiz_choice_marker(" ⓒ 14 Fairy Souls."),
-        Some((2, "14 Fairy Souls."))
-    );
-    assert_eq!(
-        quiz_answer("What is the status of Livid"),
-        Some("master necromancer")
-    );
 }
 
 #[test]
@@ -1694,16 +1623,6 @@ fn ice_fill_draws_only_red_paths_separated_by_stage() {
             ),
         ]
     );
-}
-
-#[test]
-fn quiz_multiline_question_matches_reference_solution_prefix() {
-    let question = [
-        "What is the name of the vendor in the Hub who sells",
-        "stained glass?",
-    ]
-    .join(" ");
-    assert_eq!(quiz_solution_answers(&question), vec!["Wool Weaver"]);
 }
 
 #[test]

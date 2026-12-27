@@ -8,14 +8,14 @@ use config::{bool_field, config_from_value, load_config, read_json};
 mod dungeon_puzzles;
 mod dungeon_rooms;
 mod puzzle_ice_fill;
+mod puzzle_quiz;
 mod puzzle_tic_tac_toe;
 mod puzzle_water_board;
 use dungeon_puzzles::{
     beams_render_pairs, blaze_stands, boulder_render_step, consume_boulder_click,
     handle_weirdo_npc_message, invalidate_beams_scope, invalidate_boulder_scope,
-    invalidate_weirdos_scope, parse_npc_message, parse_quiz_question, project_room_block,
-    projection_scope, record_teleport_jump, scan_beams_state, scan_boulder_state, scan_quiz_state,
-    scan_teleport_pads, update_quiz_from_chat,
+    invalidate_weirdos_scope, parse_npc_message, project_room_block, projection_scope,
+    record_teleport_jump, scan_beams_state, scan_boulder_state, scan_teleport_pads,
 };
 use dungeon_rooms::{
     detect_projection, door_bounds, door_color, dungeon_center, dungeon_origin, dungeon_tile,
@@ -28,6 +28,7 @@ use dungeon_rooms::{
     scan_doors, set_physical_corner, waypoint_in_projection, waypoint_key,
 };
 use puzzle_ice_fill::{add_ice_fill_path, scan_ice_fill_state};
+use puzzle_quiz::QuizState;
 use puzzle_tic_tac_toe::{
     add_tic_tac_toe_move, invalidate_tic_tac_toe_scope, scan_tic_tac_toe_state,
 };
@@ -860,16 +861,6 @@ struct IceSolverState {
 }
 
 #[derive(Clone, Debug, Default)]
-struct QuizState {
-    scope: Option<(i32, i32)>,
-    status: SolverStatus,
-    question: Option<String>,
-    choices: [Option<[i32; 3]>; 3],
-    answer: Option<char>,
-    chat_answers: [Option<String>; 3],
-}
-
-#[derive(Clone, Debug, Default)]
 struct TeleportMazeState {
     scope: Option<(i32, i32)>,
     status: SolverStatus,
@@ -1250,7 +1241,6 @@ struct State {
     ice_path: Mutex<IceSolverState>,
     teleport_maze: Mutex<TeleportMazeState>,
     last_player_position: Mutex<Option<[f64; 3]>>,
-    last_quiz_scan: Mutex<Option<Instant>>,
     last_ice_fill_scan: Mutex<Option<Instant>>,
     water_board: Mutex<WaterBoardState>,
     last_water_scan: Mutex<Option<Instant>>,
@@ -1317,7 +1307,6 @@ impl Default for State {
             ice_path: Mutex::new(IceSolverState::default()),
             teleport_maze: Mutex::new(TeleportMazeState::default()),
             last_player_position: Mutex::new(None),
-            last_quiz_scan: Mutex::new(None),
             last_ice_fill_scan: Mutex::new(None),
             water_board: Mutex::new(WaterBoardState::default()),
             last_water_scan: Mutex::new(None),
@@ -1389,12 +1378,10 @@ impl State {
         *self.boulder.lock().unwrap() = BoulderState::default();
         *self.beams.lock().unwrap() = BeamsState::default();
         *self.tic_tac_toe.lock().unwrap() = TicTacToeState::default();
-        *self.quiz.lock().unwrap() = QuizState::default();
         *self.ice_fill.lock().unwrap() = IceSolverState::default();
         *self.ice_path.lock().unwrap() = IceSolverState::default();
         *self.teleport_maze.lock().unwrap() = TeleportMazeState::default();
         *self.last_player_position.lock().unwrap() = None;
-        *self.last_quiz_scan.lock().unwrap() = None;
         *self.last_ice_fill_scan.lock().unwrap() = None;
         *self.water_board.lock().unwrap() = WaterBoardState::default();
         *self.last_water_scan.lock().unwrap() = None;
@@ -3023,6 +3010,17 @@ impl Hooks for State {
         if !in_catacombs {
             return;
         }
+        if config.puzzle_quiz
+            && host.playing()
+            && let Some(level) = dungeon_map_level(host)
+            && let Some((index, answer)) = self.quiz.lock().unwrap().answer(level)
+        {
+            let label = format!("Quiz : {} {answer}", ['A', 'B', 'C'][index]);
+            let x = (event.draw.size()[0] - event.draw.text_width(&label)) * 0.5;
+            event
+                .draw
+                .text(&label, [x.max(0.0), 24.0], 0xff55ff55, true);
+        }
         {
             let config = self.config.get_or_init(|| load_config(host));
             let splits = self.dungeon_splits.lock().unwrap();
@@ -3168,26 +3166,13 @@ impl Hooks for State {
         {
             handle_weirdo_npc_message(host, self, npc, message);
         }
-        if self.config.get().is_none_or(|config| config.puzzle_quiz)
-            && self
-                .projection
-                .lock()
-                .unwrap()
-                .as_ref()
-                .is_some_and(|projection| projection.room == "Quiz")
-            && (parse_quiz_question(&line).is_some()
-                || line.contains('ⓐ')
-                || line.contains('ⓑ')
-                || line.contains('ⓒ')
-                || line.contains('?'))
+        if event.system
+            && !event.overlay
+            && self.config.get().is_none_or(|config| config.puzzle_quiz)
+            && self.zone.lock().unwrap().in_catacombs
+            && let Some(level) = dungeon_map_level(host)
         {
-            let projection = self.projection.lock().unwrap().clone();
-            if let (Some(projection), Some(scope)) = (
-                projection.as_ref(),
-                projection.as_ref().and_then(projection_scope),
-            ) {
-                update_quiz_from_chat(&mut self.quiz.lock().unwrap(), projection, scope, &line);
-            }
+            self.quiz.lock().unwrap().observe(level, &line);
         }
         let lower = line.to_ascii_lowercase();
         if self
@@ -3246,6 +3231,7 @@ impl Hooks for State {
             }
         }
         if lower.contains("entered the catacombs") {
+            *self.quiz.lock().unwrap() = QuizState::default();
             *self.leap_party.lock().unwrap() = leap::Party::default();
             {
                 let mut zone = self.zone.lock().unwrap();
@@ -3254,7 +3240,14 @@ impl Hooks for State {
             }
             *self.dungeon_keys.lock().unwrap() = DungeonKeys::default();
             self.reset_puzzle_solvers();
-        } else if lower.contains("dungeon hub") {
+        } else if event.system
+            && !event.overlay
+            && matches!(
+                lower.trim(),
+                "dungeon hub" | "area: dungeon hub" | "you are now in the dungeon hub!"
+            )
+        {
+            *self.quiz.lock().unwrap() = QuizState::default();
             {
                 let mut zone = self.zone.lock().unwrap();
                 zone.name = "Dungeon Hub".to_owned();

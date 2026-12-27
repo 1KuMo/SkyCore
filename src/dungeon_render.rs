@@ -207,23 +207,25 @@ impl State {
                 }
             }
         }
-        if in_catacombs && config.puzzle_quiz && current_room.as_deref() == Some("Quiz") {
-            let quiz = self.quiz.lock().unwrap();
-            if quiz.status == SolverStatus::Suggested {
-                for (index, choice) in quiz.choices.iter().enumerate() {
-                    if let Some([x, y, z]) = choice {
-                        let correct = quiz.answer == Some((b'a' + index as u8) as char);
-                        add_box(
-                            &mut lines,
-                            &mut quads,
-                            [*x as f64 - 0.6, *y as f64 - 1.0, *z as f64 - 0.6],
-                            [*x as f64 + 0.6, *y as f64 + 1.2, *z as f64 + 0.6],
-                            if correct { 0xff00e676 } else { 0xffff1744 },
-                            WorldDepth::ThroughWalls,
-                        );
-                    }
-                }
-            }
+        if in_catacombs
+            && config.puzzle_quiz
+            && let Some(projection) = projection.as_ref()
+            && projection
+                .tiles
+                .contains(&(dungeon_tile(pos[0]), dungeon_tile(pos[2])))
+            && let Some(positions) = puzzle_quiz::quiz_choice_positions(projection)
+            && let Some(level) = player.level(host)
+            && let Some((index, _)) = self.quiz.lock().unwrap().answer(level)
+        {
+            let [x, y, z] = positions[index].map(f64::from);
+            add_box(
+                &mut lines,
+                &mut quads,
+                [x, y, z],
+                [x + 1.0, y + 1.0, z + 1.0],
+                0xff00e676,
+                WorldDepth::ThroughWalls,
+            );
         }
         if in_catacombs && config.puzzle_ice_fill && current_room.as_deref() == Some("Ice Fill") {
             let ice = self.ice_fill.lock().unwrap();

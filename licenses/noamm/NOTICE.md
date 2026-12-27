@@ -1,4 +1,14 @@
-# Noamm party adaptations
+# NoammAddons adaptations
+
+`src/puzzle_quiz.rs` adapts the passive portions of
+[`QuizSolver.kt`](https://github.com/Noamm9/NoammAddons/blob/011e552f2a435b4aad598ec0335088e614f639eb/src/main/kotlin/com/github/noamm9/features/impl/dungeon/solvers/puzzles/QuizSolver.kt)
+at revision `011e552f2a435b4aad598ec0335088e614f639eb`, under the source
+repository's GPL-3.0 license (see [the bundled license](../../LICENSE)).
+The Rust port reads the system chat, validates unique full options, and
+translates the room-center offsets for Horizon. The existing
+`data/skyblock_core/quiz_solutions.json` is byte-identical to the Noamm
+data download's `quizSolutions.json` at version
+`c38cfdc366007d47de7b5dded99b7b56964d6705`.
 
 `src/party_helper.rs` adapts the installed NoammAddons 1.3.7-legit
 `AutoRequeue`, selected `PartyHelper` actions, `PartyUtils` observations,
