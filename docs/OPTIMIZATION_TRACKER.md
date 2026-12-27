@@ -14,6 +14,18 @@
   SkyCore conserve le rendu des contours M7. Hypixel et Windows restent à
   valider avec ce build.
 
+### Correctifs après essai sur Hypixel
+
+- Sur 26.4.1, le client ne pouvait plus lire les tables SkyCore via la pile
+  de datapacks du serveur. Salles, waypoints, variantes d’objets et réglages
+  par défaut sont maintenant disponibles dans le mod lui-même.
+- Detexturify restaure les modèles avant les caches d’objets tenus et de
+  l’inventaire. Dans un coffre isolé, le modèle Hyperion restauré est
+  identique pixel par pixel à une épée de fer vanilla.
+- Le test isolé reconnaît une salle Blaze de test et classe deux cibles,
+  avec ou sans glyphe de rang. Le Quiz, le rappel Draft, le clic dans la
+  vue Leap vanilla de secours et l’ouverture de F8 ont aussi été vérifiés.
+
 ## Reprise immédiate
 
 - **Point d’entrée actuel** : ce tracker et son journal G1–G8. `docs/HANDOFF_SOL.md` et `docs/AUDIT_PREP.md` décrivent le plan Item List d’origine ; leurs numéros de ligne et leur ordre de reprise S1–S7 sont historiques.

@@ -7,32 +7,46 @@ pub(super) fn read_json(
     resource_name: &str,
     data_name: Option<&str>,
 ) -> Option<serde_json::Value> {
-    if let Ok(identifier) = Identifier::parse(resource_name) {
-        if let Some(bytes) = host.resource(PackType::ServerData, &identifier) {
-            return match serde_json::from_slice(&bytes) {
-                Ok(value) => Some(value),
-                Err(error) => {
-                    eprintln!("skyblock_core: invalid JSON resource {resource_name}: {error}");
-                    None
-                }
-            };
+    // A client connected to a server doesn't own that server's data-pack
+    // stack in Horizon 26.4.1. Keep SkyCore's own read-only tables in the mod.
+    let bundled: Option<&[u8]> = match resource_name {
+        CONFIG_PATH => Some(include_bytes!("../data/skyblock_core/config.json")),
+        ROOMS_PATH => Some(include_bytes!("../data/skyblock_core/rooms.json")),
+        ODIN_PATH => Some(include_bytes!("../data/skyblock_core/odin_waypoints.json")),
+        ODIN_CLEAR_PATH => Some(include_bytes!(
+            "../data/skyblock_core/odin_clear_waypoints.json"
+        )),
+        PROTECTION_PATH => Some(include_bytes!(
+            "../data/skyblock_core/skysoft_protection.json"
+        )),
+        "skyblock_core:stella_routes.json" => {
+            Some(include_bytes!("../data/skyblock_core/stella_routes.json"))
+        }
+        "skyblock_core:item_variants.json" => {
+            Some(include_bytes!("../data/skyblock_core/item_variants.json"))
+        }
+        "skyblock_core:slot_bindings.json" => {
+            Some(include_bytes!("../data/skyblock_core/slot_bindings.json"))
+        }
+        _ => None,
+    };
+    if let Some(name) = data_name
+        && let Ok(path) = mod_api::ConfigPath::new(name)
+        && let Ok(bytes) = host.data_files().read(&path)
+    {
+        match serde_json::from_slice(&bytes) {
+            Ok(value) => return Some(value),
+            Err(error) => eprintln!("skyblock_core: invalid JSON data file {name}: {error}"),
         }
     }
-    if let Some(data_name) = data_name {
-        if let Ok(path) = mod_api::ConfigPath::new(data_name) {
-            match host.data_files().read(&path) {
-                Ok(bytes) => {
-                    return match serde_json::from_slice(&bytes) {
-                        Ok(value) => Some(value),
-                        Err(error) => {
-                            eprintln!("skyblock_core: invalid JSON data file {data_name}: {error}");
-                            None
-                        }
-                    };
-                }
-                Err(error) => eprintln!("skyblock_core: cannot read {data_name}: {error}"),
+    if let Some(bytes) = bundled {
+        return match serde_json::from_slice(bytes) {
+            Ok(value) => Some(value),
+            Err(error) => {
+                eprintln!("skyblock_core: invalid JSON resource {resource_name}: {error}");
+                None
             }
-        }
+        };
     }
     eprintln!("skyblock_core: data not found: {resource_name}");
     None
@@ -52,9 +66,7 @@ pub(super) fn bool_field(
 pub(super) fn load_config(host: &dyn ClientHost) -> Config {
     skysoft_hud::load_information_config(host);
     let config = Config::default();
-    // Per-instance settings override the bundled defaults. read_json is
-    // resource-first for solver data; that order must not swallow a user's
-    // render-filter or map-layout override.
+    // Per-instance settings override the bundled defaults.
     let override_value = mod_api::ConfigPath::new("skyblock_core/config.json")
         .ok()
         .and_then(|path| host.data_files().read(&path).ok())
@@ -65,9 +77,7 @@ pub(super) fn load_config(host: &dyn ClientHost) -> Config {
                 None
             }
         });
-    let Some(value) =
-        override_value.or_else(|| read_json(host, CONFIG_PATH, Some("skyblock_core/config.json")))
-    else {
+    let Some(value) = override_value.or_else(|| read_json(host, CONFIG_PATH, None)) else {
         return config;
     };
     config_from_value(&value)

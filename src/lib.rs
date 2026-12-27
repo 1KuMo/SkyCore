@@ -264,8 +264,8 @@ use std::{
 
 use mod_api::{
     self, ClientHost, ClientPacketEvent, ClientParticleAddedEvent, ClientTickPostEvent,
-    CommandEvent, EntityOutlineEvent, Flow, GuiLayer, GuiLayerDrawEvent, Hooks, Identifier,
-    PackType, RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderLevelStage,
+    CommandEvent, EntityOutlineEvent, Flow, GuiLayer, GuiLayerDrawEvent, Hooks,
+    RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderLevelStage,
     RenderLevelStageEvent, Text, WorldDepth, WorldLine, WorldQuad, WorldText,
 };
 

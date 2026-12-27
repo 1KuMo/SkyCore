@@ -71,10 +71,7 @@ fn color(value: Option<&serde_json::Value>, fallback: u32) -> u32 {
 pub(super) fn load_points(host: &dyn ClientHost, mode: &str) -> Vec<Point> {
     let mut points = Vec::new();
     let (resource_path, data_path) = if mode == "clear" {
-        (
-            "skyblock_core:odin_clear_waypoints.json",
-            "odin_waypoints/odin_clear_waypoints.json",
-        )
+        (ODIN_CLEAR_PATH, "odin_waypoints/odin_clear_waypoints.json")
     } else {
         (ODIN_PATH, "odin_waypoints/waypoints.json")
     };

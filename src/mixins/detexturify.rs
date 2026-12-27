@@ -1,11 +1,7 @@
-fn restore(
-    game: &Game<'_>,
-    stack: &ItemStack,
-    display: DisplayContext,
-    owner: Option<&OwnerState>,
-    seed: i32,
-    hand: CitHand,
-) -> ::core::ops::ControlFlow<ItemRenderState> {
+pub(crate) fn visual_stack(
+    game: &super::Game<'_>,
+    stack: &horizon_client::items::ItemStack,
+) -> Option<horizon_client::items::ItemStack> {
     use horizon_client::item_data::StackData;
     use horizon_core::nbt::Tag;
     use std::{cell::RefCell, sync::Arc};
@@ -73,9 +69,7 @@ fn restore(
     thread_local! {
         static CACHE: RefCell<Vec<Option<Cached>>> = const { RefCell::new(Vec::new()) };
     }
-    let Some(extra) = &stack.extra else {
-        return ::core::ops::ControlFlow::Continue(());
-    };
+    let extra = stack.extra.as_ref()?;
     let visual = CACHE.with_borrow_mut(|cache| {
         const SLOTS: usize = 256;
         if cache.is_empty() {
@@ -118,11 +112,8 @@ fn restore(
             }
         }
         entry.ready.clone()
-    });
-    let Some(visual) = visual else {
-        return ::core::ops::ControlFlow::Continue(());
-    };
+    })?;
     let mut stack = stack.clone();
     stack.extra = Some(visual);
-    ::core::ops::ControlFlow::Break(game.resolve_item_in_hand(&stack, display, owner, seed, hand))
+    Some(stack)
 }

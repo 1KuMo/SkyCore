@@ -170,13 +170,49 @@ kind = "HEAD"
 cancellable = true
 helper = "src/mixins/hide_block_particles.rs"
 
-# Visual copy only: shared by GUI, held, dropped and framed item rendering.
+# Patch the visual stack before the held and GUI caches, and at the uncached
+# entry used by world draws. The original inventory stack stays untouched.
+[[native.module]]
+id = "detexturify_visual_stack"
+file = "crates/horizon-client/src/game/interface/item_draw.rs"
+name = "skycore_detexturify"
+source = "src/mixins/detexturify.rs"
+
+[[native.mixin]]
+id = "detexturify_static_held_models"
+target = "horizon_client::game::item_draw::Game<'_>::resolve_item_in_hand"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/detexturify_resolve.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "stack", ty = "&ItemStack", value = "stack" },
+    { name = "display", ty = "DisplayContext", value = "display" },
+    { name = "owner", ty = "Option<&OwnerState>", value = "owner" },
+    { name = "seed", ty = "i32", value = "seed" },
+    { name = "hand", ty = "CitHand", value = "hand" },
+]
+
+[[native.mixin]]
+id = "detexturify_static_gui_models"
+target = "horizon_client::game::item_draw::Game<'_>::draw_item_model"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/detexturify_gui.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" },
+    { name = "stack", ty = "&ItemStack", value = "stack" },
+    { name = "x", ty = "f32", value = "x" },
+    { name = "y", ty = "f32", value = "y" },
+]
+
 [[native.mixin]]
 id = "detexturify_item_models"
 target = "horizon_client::game::item_draw::Game<'_>::resolve_item_uncached_into"
 kind = "HEAD"
 cancellable = true
-helper = "src/mixins/detexturify.rs"
+helper = "src/mixins/detexturify_resolve.rs"
 bindings = [
     { name = "game", ty = "&Game<'_>", value = "&*self" },
     { name = "stack", ty = "&ItemStack", value = "stack" },
