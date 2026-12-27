@@ -18,6 +18,10 @@ Native adaptations and references:
 - `features/dungeon/DungeonFinderFeatures::toolTipHandler` and
   `DungeonApi::getLevelComponent` at tag `9.8.0`: Party Finder member-line
   styling, class-level colors and bold threshold in `src/party_finder_classes.rs`.
+- `features/inventory/loadout/{LoadoutSlotHighlight,LoadoutApi}` in **9.10.0**:
+  active loadout detection, page geometry and the green slot fill in
+  `src/loadout_highlight.rs`. The Rust adaptation only uses visible,
+  server-supplied menu entries and never changes the selected loadout.
 
 These files retain explicit MPL identifiers. They are source adaptations, not
 bundled class files, shaders, game assets or a Java runtime dependency.
