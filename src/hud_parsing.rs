@@ -47,6 +47,9 @@ pub(super) fn update_dungeon_keys(keys: &mut DungeonKeys, text: &str) {
     if lower.contains("blood door") && lower.contains("opened") {
         keys.blood = false;
         keys.blood_tab_present = true;
+        if lower == "the blood door has been opened!" {
+            keys.blood_open = true;
+        }
     } else if lower.contains("has obtained blood key")
         || lower.contains("has obtained the blood key")
     {

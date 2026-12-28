@@ -149,7 +149,13 @@ pub(super) fn load_points(host: &dyn ClientHost, mode: &str) -> Vec<Point> {
                         };
                         if !matches!(
                             category,
-                            "CHEST" | "ITEM" | "ESSENCE" | "BAT" | "CRYPT" | "REDSTONE_KEY"
+                            "CHEST"
+                                | "ITEM"
+                                | "ESSENCE"
+                                | "BAT"
+                                | "CRYPT"
+                                | "REDSTONE_KEY"
+                                | "LEVER"
                         ) {
                             continue;
                         }
@@ -529,25 +535,17 @@ pub(super) fn scan_doors(
 
 pub(super) fn door_color(state: &str) -> u32 {
     match state {
-        "wither_ready" | "blood_ready" => 0xff00e676,
-        _ => 0xffff1744,
+        "wither_ready" | "blood_ready" => 0xff00ff00,
+        _ => 0xffff0000,
     }
 }
 
 pub(super) fn door_bounds([x, y, z]: [i32; 3]) -> ([f64; 3], [f64; 3]) {
-    // x/z at a tile boundary is the axis of travel; widen perpendicular
-    // to it by two blocks on either side of the detected center column.
-    if (x + 200).rem_euclid(32) == 31 {
-        (
-            [x as f64, y as f64, (z - 2) as f64],
-            [(x + 1) as f64, 74.0, (z + 3) as f64],
-        )
-    } else {
-        (
-            [(x - 2) as f64, y as f64, z as f64],
-            [(x + 3) as f64, 74.0, (z + 1) as f64],
-        )
-    }
+    // Stella's door outline is 3 blocks across and 4 blocks tall.
+    (
+        [(x - 1) as f64, y as f64, (z - 1) as f64],
+        [(x + 2) as f64, (y + 4) as f64, (z + 2) as f64],
+    )
 }
 
 pub(super) fn fairy_entry_door(
@@ -557,9 +555,21 @@ pub(super) fn fairy_entry_door(
     rooms: &[RoomInfo],
     doors: &HashMap<[i32; 3], &'static str>,
 ) -> Option<[i32; 3]> {
-    if projection.room == "Fairy" || !blood_camp::active() {
+    if projection.room == "Fairy" {
         return None;
     }
+    let fairy = rooms.iter().find(|room| room.name == "Fairy")?;
+    let is_air = |at| {
+        level
+            .block(host, at)
+            .and_then(mod_api::__private::block_key_id)
+            .is_some_and(|id| {
+                matches!(
+                    id,
+                    "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
+                )
+            })
+    };
     for &(tile_x, tile_z) in &projection.tiles {
         for next in [
             (tile_x + 1, tile_z),
@@ -572,20 +582,21 @@ pub(super) fn fairy_entry_door(
                 69,
                 (dungeon_center(tile_z) + dungeon_center(next.1)) / 2,
             ];
-            if !doors.contains_key(&door) {
+            let [x, y, z] = door;
+            // The Fairy connection can be a regular, already-open passage.
+            if !doors.contains_key(&door)
+                && !(is_air([x, y + 1, z])
+                    && is_air([x, y + 2, z])
+                    && level.block(host, [x, y - 1, z]).is_some()
+                    && !is_air([x, y - 1, z]))
+            {
                 continue;
             }
             let Some(scan) = scan_core(host, level, dungeon_center(next.0), dungeon_center(next.1))
             else {
                 continue;
             };
-            if rooms.iter().any(|room| {
-                room.name == "Fairy"
-                    && room
-                        .cores
-                        .iter()
-                        .any(|core| *core == scan.hash || *core == scan.legacy_hash)
-            }) {
+            if fairy.cores.contains(&scan.hash) || fairy.cores.contains(&scan.legacy_hash) {
                 return Some(door);
             }
         }

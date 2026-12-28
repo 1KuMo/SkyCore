@@ -355,6 +355,9 @@ impl State {
                         let detection = detect_projection(host, position, rooms, points);
                         *self.projection.lock().unwrap() = detection.projection.clone();
                         *self.room_detection.lock().unwrap() = detection;
+                        *self.last_entity_scan.lock().unwrap() = None;
+                        self.dungeon_doors.lock().unwrap().clear();
+                        *self.fairy_entry.lock().unwrap() = None;
                     } else if locked
                         .as_ref()
                         .is_some_and(|projection| needs_tile_refresh(projection, rooms))
@@ -388,11 +391,12 @@ impl State {
                             if due_after(&self.last_entity_scan, Duration::from_millis(250)) {
                                 let keys = self.dungeon_keys.lock().unwrap();
                                 let doors = scan_doors(host, level, &projection, &keys);
-                                let fairy_entry = if config.fairy_entrance.enabled {
-                                    fairy_entry_door(host, level, &projection, rooms, &doors)
-                                } else {
-                                    None
-                                };
+                                let fairy_entry =
+                                    if config.fairy_entrance.enabled && !keys.blood_open {
+                                        fairy_entry_door(host, level, &projection, rooms, &doors)
+                                    } else {
+                                        None
+                                    };
                                 *self.dungeon_doors.lock().unwrap() = doors;
                                 *self.fairy_entry.lock().unwrap() = fairy_entry;
                                 if config.dungeon_secrets
