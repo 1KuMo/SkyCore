@@ -118,6 +118,7 @@ pub use dragons::{
 };
 mod dungeon_score;
 mod dungeon_splits;
+mod duplex_audio;
 mod economy;
 mod profile_viewer;
 pub use economy::is_market_cache_file;
@@ -599,6 +600,7 @@ struct Config {
     skysoft_information: skysoft_server_info::Settings,
     custom_scoreboard: bool,
     custom_tab: bool,
+    mute_duplex: bool,
     skysoft_layout: serde_json::Value,
     stop_heart_bobbing: bool,
     masks: mask_hud::Settings,
@@ -673,6 +675,7 @@ impl Default for Config {
             skysoft_layout: serde_json::Value::Null,
             custom_scoreboard: true,
             custom_tab: true,
+            mute_duplex: true,
             stop_heart_bobbing: true,
             masks: mask_hud::Settings::default(),
             inventory_buttons: true,
@@ -1223,6 +1226,7 @@ struct State {
     leap_view: Mutex<Option<leap_ui::View>>,
     leap_native_menu: Mutex<Option<mod_api::MenuRef>>,
     in_skyblock: AtomicBool,
+    duplex_audio: Mutex<duplex_audio::DuplexAudio>,
     visible: Mutex<bool>,
     hud: Mutex<HudState>,
     zone: Mutex<ZoneState>,
@@ -1292,6 +1296,7 @@ impl Default for State {
             leap_view: Mutex::new(None),
             leap_native_menu: Mutex::new(None),
             in_skyblock: AtomicBool::new(false),
+            duplex_audio: Mutex::default(),
             visible: Mutex::new(true),
             hud: Mutex::new(HudState::default()),
             zone: Mutex::new(ZoneState::default()),
@@ -3570,6 +3575,28 @@ impl Hooks for State {
 
     fn play_sound(&self, _: &dyn mod_api::LoopContext, event: &mut mod_api::PlaySoundEvent<'_>) {
         prism_audio::tune(event, || self.zone.lock().unwrap().in_catacombs);
+    }
+
+    fn play_level_sound_at_position(
+        &self,
+        host: mod_api::HostSide<'_>,
+        event: &mut mod_api::PlayLevelSoundAtPositionEvent<'_>,
+    ) -> Flow {
+        if event.volume <= 0.0 {
+            return Flow::Continue;
+        }
+        self.duplex_sound(host, event.sound, Some((event.level, event.position)), None)
+    }
+
+    fn play_level_sound_at_entity(
+        &self,
+        host: mod_api::HostSide<'_>,
+        event: &mut mod_api::PlayLevelSoundAtEntityEvent<'_>,
+    ) -> Flow {
+        if event.volume <= 0.0 {
+            return Flow::Continue;
+        }
+        self.duplex_sound(host, event.sound, None, Some(event.entity))
     }
 
     fn client_particle_added(
