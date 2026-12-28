@@ -58,6 +58,57 @@ see [AGENTS.md](../AGENTS.md). CI does not log in, run Hypixel, or claim visual
 validation. Manual checks should record the source commit, native build ID,
 platform, observed behavior and remaining unknowns, with private paths removed.
 
+## Optional Horizon 26.4.1 lava-exit patch
+
+[The source patch](../patches/horizon-26.4.1-legacy-lava-exit.patch) targets the
+Horizon revision pinned by SkyCore. It is an opt-in engine patch, separate from
+the normal SkyCore build. For remote sessions using the Java 26.1–26.3
+adapter, it can resample lava depth after an upward move. The resolved
+collision and server-sent impulse are preserved.
+
+In a separate checkout of Horizon, check out
+`050b30414bdb49c022cc73e0bcdee6af25f6ea6a`, then apply and commit the patch:
+
+```bash
+git apply --check /path/to/SkyCore/patches/horizon-26.4.1-legacy-lava-exit.patch
+git apply --index /path/to/SkyCore/patches/horizon-26.4.1-legacy-lava-exit.patch
+git commit -m "Restore pre-26.4 lava exit depth for opted-in sessions"
+HORIZON_TEST_RESOURCES=/path/to/prepared/26.4.1 \
+  cargo test --locked --profile fast -p horizon-client-lib --lib \
+  legacy_lava_exit_uses_the_depth_after_the_resolved_move -- --ignored
+```
+
+In that checkout, build with the launcher's Rust 1.99.1 toolchain. Follow
+`horizon-launcher developer-install --help` for the executable, companion
+programs, WASM standard library and exporters needed to install the developer
+build. Also run `python3 tools/prebuilt_game.py build /path/to/local-sdk`
+from the Horizon checkout. Prepare the installed developer build with
+`horizon-launcher prepare --version <developer-build>`.
+
+In a **separate copy** of SkyCore, set `native.horizon` in `horizon-mod.toml`
+to the patched Horizon commit. Select the developer build as the base for an
+existing test instance, then run SkyCore's usual native build:
+
+```bash
+HORIZON_LAUNCHER_DEVELOPER_SDK=/path/to/local-sdk \
+  python3 tools/build_native.py --instance SkyCore-Test --trust-native-code
+```
+
+Launch with `HORIZON_LEGACY_LAVA_EXIT=1` and the appropriate older server
+protocol. For example, `HORIZON_SERVER_PROTOCOL=775` selects the Java 26.1
+adapter. `--version` can launch the resulting native build with an existing
+instance's settings without changing its selected version:
+
+```bash
+HORIZON_LEGACY_LAVA_EXIT=1 HORIZON_SERVER_PROTOCOL=775 \
+  horizon-launcher play --instance skyblock --version <native-build>
+```
+
+Linux validation: the regression test measures about 2.351 instead of 1.465
+blocks/tick after the same lava exit and verifies that a ceiling still
+interrupts upward motion. The patched native build loaded a local world with
+SkyCore and opened F8. The patched rebound has not been confirmed on Hypixel.
+
 ## Updating references and datasets
 
 - Record upstream project, version, resource/class, license and modifications
