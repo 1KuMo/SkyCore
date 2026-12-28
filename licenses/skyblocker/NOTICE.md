@@ -10,6 +10,17 @@ footer through Horizon, including the dungeon-specific row positions. The
 follow the active preset. It does not import profile caches, Java assets,
 custom widget configuration screens or other Skyblocker HUD layers.
 
+## Dungeon reward chests
+
+`src/chest_profit.rs` adapts `de.hysky.skyblocker.skyblock.ChestValue` and
+`de.hysky.skyblocker.skyblock.dungeon.CroesusProfit` from
+**6.12.0-beta.3+26.2** under LGPL-3.0-or-later. This covers the Catacombs
+chest header, Croesus tooltip and profitable-slot colors, with the original
+essence and Kismet switches. SkyCore uses its own public price cache, marks
+stale prices incomplete and requires a known cost to recommend a chest.
+`src/croesus_runs.rs` also references `CroesusHelper` for the gray and red
+run states. SkyCore paints these below the head models.
+
 ## Ender Chest/backpack previews and Croesus lore
 
 `src/storage_pages.rs` and `src/storage_viewer.rs` adapt

@@ -1,5 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
 //! Croesus lore contracts observed in Skyblocker/SkyHanni.
-//! Palette is the user's requested green/yellow/red, not either mod's defaults.
+//! Run status decoration from the enabled SkyHanni and Skyblocker helpers.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opened {
@@ -9,13 +10,29 @@ pub enum Opened {
 }
 
 impl Opened {
-    pub fn color(self) -> u32 {
+    pub fn tracker_color(self) -> Option<u32> {
         match self {
-            Self::None => 0x5000ff00,
-            Self::One => 0x50ffff00,
-            Self::Two => 0x50ff0000,
+            Self::None => Some(0xffaa00aa),
+            Self::One => Some(0xff00aaaa),
+            Self::Two => None,
         }
     }
+}
+
+pub fn helper_color<'a>(lines: impl IntoIterator<Item = &'a str>) -> Option<u32> {
+    let mut exhausted = false;
+    for line in lines {
+        let line = line.trim();
+        if line.starts_with("Opened Chest:") {
+            return Some(0x80404040);
+        }
+        exhausted |= line == "No more chests to open!";
+    }
+    exhausted.then_some(0x40ff0000)
+}
+
+pub fn run_slot(slot: usize) -> bool {
+    matches!(slot, 10..=16 | 19..=25 | 28..=34 | 37..=43)
 }
 
 pub fn title(title: &str) -> bool {

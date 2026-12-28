@@ -401,6 +401,17 @@ pub fn panels() -> Vec<Panel> {
                     vec![],
                 ),
                 group(
+                    "Bigger Heads",
+                    Some("/inventory_features/head_display_size/enabled"),
+                    vec![slider(
+                        "Head Size (%)",
+                        "/inventory_features/head_display_size/percent",
+                        50.0,
+                        200.0,
+                        5.0,
+                    )],
+                ),
+                group(
                     "Economy",
                     Some("/economy/enabled"),
                     vec![

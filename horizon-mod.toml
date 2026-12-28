@@ -335,6 +335,20 @@ bindings = [
 
 # Keep unchanged API stacks decoded only at the GUI drawing boundary.
 [[native.mixin]]
+id = "scale_gui_heads"
+target = "horizon_client::game::item_draw::Game<'_>::draw_item_model"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/detexturify_gui.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" },
+    { name = "stack", ty = "&ItemStack", value = "stack" },
+    { name = "x", ty = "f32", value = "x" },
+    { name = "y", ty = "f32", value = "y" },
+]
+
+[[native.mixin]]
 id = "memoize_gui_stack_conversion"
 target = "horizon_client::game::host::draw::<GameDrawContext as DrawContext>::item_stack"
 kind = "WRAP_OPERATION"

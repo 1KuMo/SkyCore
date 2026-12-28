@@ -165,6 +165,7 @@
   },
   "inventory_features": {
     "croesus_runs": true,
+    "head_display_size": { "enabled": true, "percent": 110 },
     "tooltip_scroll": true,
     "enchant_colors": true,
     "storage_previews": true,

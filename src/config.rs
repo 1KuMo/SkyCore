@@ -95,6 +95,7 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
     config.croesus_runs = value["inventory_features"]["croesus_runs"]
         .as_bool()
         .unwrap_or(true);
+    head_display_size::configure(&value["inventory_features"]["head_display_size"]);
     config.tooltip_scroll = value["inventory_features"]["tooltip_scroll"]
         .as_bool()
         .unwrap_or(true);

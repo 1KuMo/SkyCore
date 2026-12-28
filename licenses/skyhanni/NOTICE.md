@@ -10,8 +10,9 @@ Native adaptations and references:
   and Efficiency exceptions, adapted in `src/enchant_palette.rs`.
 - `shaders/{standard,textured}_chroma.fsh`: smooth HSB curve, sampled per native
   glyph rather than fragment in `src/item_tooltips.rs`.
-- `features/dungeon/CroesusChestTracker`: struck-through Kismet Feather cost and
-  green checkmark, adapted in `src/croesus_overlay.rs`.
+- `features/dungeon/CroesusChestTracker` in **9.10.0**: run status backgrounds
+  and the green checkmark for a struck-through Kismet Feather cost, adapted in
+  `src/croesus_runs.rs` and `src/croesus_overlay.rs`.
 - `features/dungeon/DungeonFinderFeatures`, commit
   `00b611ad2c998881efd95a9ded8de203e29ef209`: selected-class detection,
   listing highlights and missing-class tooltips in `src/party_finder_classes.rs`.
@@ -33,6 +34,6 @@ is **MIT**, copyright (c) 2022 hannibal2. Its notice is in
 are extracted into `data/skyblock_core/enchant_palette.tsv`. The source digest
 is recorded there. No player/profile cache or local configuration is included.
 
-Modifications: Rust/Horizon implementation, requested Croesus palette,
+Modifications: Rust/Horizon implementation, layered Croesus decorations,
 glyph-based chroma, native tooltip layer/scroll integration, metadata validation,
 and isolated regression tests. No complete shader/pixel parity is claimed.

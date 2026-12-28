@@ -34,7 +34,7 @@ fn used_kismet(line: &Text) -> bool {
     struck.trim() == "Kismet Feather"
 }
 
-pub fn render(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
+pub fn render_runs(host: &dyn ClientHost, draw: &mut dyn DrawContext, background: bool) {
     if !host
         .screen_title()
         .is_some_and(|t| crate::croesus_runs::title(crate::clean_zone_text(&t).trim()))
@@ -57,17 +57,29 @@ pub fn render(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
             continue;
         };
         let lore = stack.lore(host);
-        let plain: Vec<_> = lore
-            .iter()
-            .map(|line| crate::clean_zone_text(&line.plain()))
-            .collect();
-        let Some(state) = crate::croesus_runs::opened(plain.iter().map(String::as_str)) else {
-            continue;
-        };
-        draw.fill([*x - 1.0, *y - 1.0, *w + 2.0, *h + 2.0], state.color());
-        let used_kismet = lore.iter().any(used_kismet);
-        if used_kismet {
-            draw.text("✔", [*x + 1.0, *y + 7.0], 0xff55ff55, true);
+        if background {
+            let plain: Vec<_> = lore
+                .iter()
+                .map(|line| crate::clean_zone_text(&line.plain()))
+                .collect();
+            let lines = || plain.iter().map(String::as_str);
+            if crate::croesus_runs::run_slot(slot)
+                && let Some(color) = crate::croesus_runs::opened(lines())
+                    .and_then(crate::croesus_runs::Opened::tracker_color)
+            {
+                draw.fill([*x, *y, *w, *h], color);
+            }
+            if let Some(color) = crate::croesus_runs::helper_color(lines()) {
+                draw.fill([*x, *y, *w, *h], color);
+            }
+        } else if crate::croesus_runs::run_slot(slot) && lore.iter().any(used_kismet) {
+            let check = "✔";
+            draw.text(
+                check,
+                [*x + *w - draw.text_width(check) - 8.0, *y + *h - 8.0],
+                0xff55ff55,
+                true,
+            );
         }
     }
 }
