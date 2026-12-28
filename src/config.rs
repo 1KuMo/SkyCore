@@ -74,6 +74,11 @@ pub(super) fn load_config(host: &dyn ClientHost) -> Config {
 }
 
 pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
+    prism_crosshair::configure(
+        value["visuals"]["prism_crosshair"]
+            .as_bool()
+            .unwrap_or(true),
+    );
     lava_to_water::configure(value["visuals"]["lava_to_water"].as_bool().unwrap_or(false));
     zoom::configure(
         value["zoom"]["enabled"].as_bool().unwrap_or(true),
@@ -112,6 +117,8 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
         skysoft_hud::information_config(),
     );
     config.skysoft_layout = value["skysoft_layout"].clone();
+    config.custom_scoreboard = value["prism_hud"]["scoreboard"].as_bool().unwrap_or(true);
+    config.custom_tab = value["prism_hud"]["tab"].as_bool().unwrap_or(true);
     config.masks = mask_hud::Settings::load(&value["mask_hud"]);
     config.inventory_buttons = value["inventory_buttons"]["enabled"]
         .as_bool()

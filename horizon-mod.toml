@@ -7,6 +7,41 @@ api = "0.2"
 side = "client"
 capabilities = ["registries"]
 
+# Replace only the crosshair graphic; keep Horizon's attack indicator and HUD.
+[[native.mixin]]
+id = "prism_crosshair_enabled"
+target = "horizon_client::game::pvp::Game<'_>::custom_crosshair"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/prism_crosshair_enabled.rs"
+
+[[native.mixin]]
+id = "prism_crosshair_draw"
+target = "horizon_client::game::pvp::Game<'_>::draw_custom_crosshair"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/prism_crosshair_draw.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" },
+    { name = "w", ty = "i32", value = "w" },
+    { name = "h", ty = "i32", value = "h" },
+]
+
+[[native.mixin]]
+id = "prism_crosshair_spectator"
+target = "horizon_client::game::hand::Game<'_>::spectator_crosshair"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/prism_crosshair_spectator.rs"
+
+[[native.mixin]]
+id = "prism_tab_key"
+target = "horizon_client::game::hud::Game<'_>::hud_into"
+kind = "HEAD"
+helper = "src/mixins/prism_tab_key.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
+
 # Stella meshes need fractional positions, per-vertex colours and standalone
 # linear-filtered font pages. Render the current screen's queue in this frame.
 [[native.mixin]]

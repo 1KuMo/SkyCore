@@ -139,6 +139,8 @@ pub fn panels() -> Vec<Panel> {
         Panel {
             label: "HUD & Layout",
             groups: vec![
+                group("Custom Scoreboard", Some("/prism_hud/scoreboard"), vec![]),
+                group("Skyblocker Custom Tab", Some("/prism_hud/tab"), vec![]),
                 group(
                     "SkySoft Server Info",
                     Some("/skysoft_information/server_info"),
@@ -329,6 +331,7 @@ pub fn panels() -> Vec<Panel> {
         Panel {
             label: "Visuals",
             groups: vec![
+                group("EntityCrosshair", Some("/visuals/prism_crosshair"), vec![]),
                 group("Lava to Water", Some("/visuals/lava_to_water"), vec![]),
                 group(
                     "Etherwarp Overlay",

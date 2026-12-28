@@ -155,6 +155,18 @@ impl State {
         let skyblock =
             host.local_player().is_some() && (sidebar_skyblock || lower_tab.contains("skyblock"));
         self.in_skyblock.store(skyblock, Ordering::Relaxed);
+        let sidebar = if skyblock && config.custom_scoreboard {
+            host.client_session().client_sidebar()
+        } else {
+            None
+        };
+        let hud_tab = tab
+            .as_ref()
+            .filter(|_| skyblock && (config.custom_scoreboard || config.custom_tab));
+        self.prism_hud
+            .lock()
+            .unwrap()
+            .update(sidebar, hud_tab, in_catacombs);
         self.finder_classes.lock().unwrap().tick(
             host,
             skyblock,
