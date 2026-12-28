@@ -164,12 +164,11 @@ des instantanés Tab de test ; le rendu sur Hypixel reste à vérifier.
   volume de l'interface doit être audible pour l'entendre.
 - **F8 → Visuals → Mute Duplex Shot Sound** : filtre local actif par défaut
   quand le joueur tient un Terminator avec Duplex (`ultimate_reiterate`).
-  Il laisse passer le premier son de tir et coupe un second
-  `minecraft:entity.arrow.shoot` proche dans les 150 ms. Il ne modifie
-  ni les flèches ni les dégâts. Validé en client natif isolé avec deux sons
-  envoyés par un serveur de test : le premier est joué, et les deux
-  passent sans Duplex ou quand le filtre est désactivé dans F8. La
-  signature audio exacte d'Hypixel reste à confirmer en partie.
+  Les tirs mesurés sur Hypixel émettent un son aigu sur `Neutral`, puis
+  deux copies graves de `minecraft:entity.arrow.shoot` sur `Master`
+  (hauteur 0,6984127, volume 0,5). Le filtre cible cette signature à
+  proximité du joueur, sans dépendre de l'ordre ou du délai des sons.
+  Il ne modifie ni les flèches ni les dégâts.
 
 ## F8 Stella — 19 décembre
 
