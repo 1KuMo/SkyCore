@@ -251,6 +251,10 @@ fn croesus_lines<'a>(
             contents = false;
             continue;
         }
+        if line.to_ascii_lowercase().starts_with("already opened") {
+            contents = false;
+            continue;
+        }
         if !contents {
             if let Some(cost) = coin_cost(line) {
                 p.cost = Some(cost);
@@ -369,6 +373,15 @@ fn opening_state(lines: &[String]) -> Option<crate::croesus_runs::Opened> {
     crate::croesus_runs::opened(lines.iter().map(String::as_str))
 }
 
+fn already_opened(lines: &[String]) -> bool {
+    lines.iter().any(|line| {
+        crate::clean_zone_text(line)
+            .trim()
+            .to_ascii_lowercase()
+            .starts_with("already opened")
+    })
+}
+
 #[derive(Default)]
 pub struct View {
     menu: Option<mod_api::MenuRef>,
@@ -384,6 +397,8 @@ pub struct View {
     run: Option<RunKey>,
     opened: Option<crate::croesus_runs::Opened>,
     claimed_tier: Option<&'static str>,
+    claimed_tiers: Vec<&'static str>,
+    marked_open: Vec<usize>,
     suggestions: HashMap<RunKey, Vec<SavedHighlight>>,
 }
 impl View {
@@ -403,6 +418,7 @@ impl View {
         self.run = None;
         self.opened = None;
         self.claimed_tier = None;
+        self.claimed_tiers.clear();
         self.menu = None;
         let Some(slot) = menu
             .hovered_slot(host)
@@ -422,13 +438,24 @@ impl View {
         if self.opened.is_none() {
             return;
         }
-        self.claimed_tier = lore.iter().find_map(|line| {
-            let (label, tier) = line.trim().split_once(':')?;
-            if label != "Opened Chest" && label != "Opened chest" {
-                return None;
+        for line in &lore {
+            let line = line.trim();
+            let Some((label, tiers)) = line.split_once(':') else {
+                continue;
+            };
+            if !matches!(
+                label,
+                "Opened Chest" | "Opened chest" | "Opened Chests" | "Opened chests"
+            ) {
+                continue;
             }
-            chest_tier(tier.trim())
-        });
+            for tier in tiers.split(',').filter_map(|tier| chest_tier(tier.trim())) {
+                if !self.claimed_tiers.contains(&tier) {
+                    self.claimed_tiers.push(tier);
+                }
+            }
+        }
+        self.claimed_tier = self.claimed_tiers.first().copied();
         // Claim and Kismet lines can change while the run's description stays the same.
         let details = lore
             .iter()
@@ -566,11 +593,16 @@ impl View {
         let mut items = Vec::new();
         let mut values = Vec::new();
         let mut tiers = Vec::new();
+        let mut marked_open = Vec::new();
         for (i, stack) in &self.stacks {
             let name = crate::clean_zone_text(&stack.display_name_plain(host).unwrap_or_default());
             if is_croesus && let Some(tier) = chest_tier(&name) {
+                let (profit, opened) = croesus_stack_info(host, stack, m, s);
+                if opened {
+                    marked_open.push(*i);
+                }
                 tiers.push((*i, tier));
-                values.push((*i, croesus_stack(host, stack, m, s)));
+                values.push((*i, profit));
             }
             if is_reward {
                 let lore = if name.contains("Open Reward Chest") || name.contains("Reroll Chest") {
@@ -581,6 +613,7 @@ impl View {
                 items.push((*i, name, crate::economy::api_id(stack), stack.count(), lore));
             }
         }
+        self.marked_open = marked_open;
         if self.reward_ready {
             let profit = reward(m, &items, s);
             self.single = Some((profit.label(), profit.color()));
@@ -631,18 +664,73 @@ impl View {
                     .collect();
             }
         }
-        // If a server hides a claimed chest's price, the remaining chests
-        // cannot tell us which chest would have won the original ranking.
-        if claimed
-            && (self.opened == Some(crate::croesus_runs::Opened::Two)
-                || !tiers
-                    .iter()
-                    .any(|(_, tier)| Some(*tier) == self.claimed_tier)
-                || values.iter().any(|(_, profit)| !profit.complete()))
-        {
+        let mut open: Vec<(usize, &'static str)> = Vec::new();
+        for &(slot, tier) in tiers {
+            let claimed_tier =
+                self.claimed_tier == Some(tier) || self.claimed_tiers.contains(&tier);
+            if self.marked_open.contains(&slot) || claimed && claimed_tier {
+                open.push((slot, tier));
+            }
+        }
+        // A run can list a claimed tier that the server has not shown as a
+        // chest; without its stack there is no evidence to place the color.
+        if claimed && open.is_empty() {
             return Vec::new();
         }
-        let ranked = highlights(values, market);
+        let ranked = if open.is_empty() {
+            highlights(values, market)
+        } else {
+            let green = self
+                .claimed_tier
+                .and_then(|tier| open.iter().find(|(_, t)| *t == tier).map(|(slot, _)| *slot))
+                .or_else(|| {
+                    self.claimed_tiers.iter().find_map(|tier| {
+                        open.iter().find(|(_, t)| t == tier).map(|(slot, _)| *slot)
+                    })
+                })
+                .unwrap_or_else(|| {
+                    open.iter()
+                        .map(|(slot, _)| {
+                            let value = values
+                                .iter()
+                                .find(|(index, _)| index == slot)
+                                .map_or(f64::NEG_INFINITY, |(_, profit)| profit.value);
+                            (*slot, value)
+                        })
+                        .max_by(|(aslot, avalue), (bslot, bvalue)| {
+                            avalue.total_cmp(bvalue).then(bslot.cmp(aslot))
+                        })
+                        .map(|(slot, _)| slot)
+                        .unwrap()
+                });
+            let mut out = vec![(green, BEST_CHEST_COLOR)];
+            let mut others = values
+                .iter()
+                .filter(|(slot, _)| *slot != green)
+                .filter_map(|(slot, profit)| {
+                    let is_open = open.iter().any(|(open_slot, _)| open_slot == slot);
+                    let value = if profit.cost.is_some() {
+                        profit.value
+                    } else if is_open && profit.missing.is_empty() {
+                        // An opened chest no longer shows its cost line; its
+                        // contents still identify whether it was profitable.
+                        profit.value
+                    } else {
+                        return None;
+                    };
+                    (value > 0.0).then_some((*slot, value))
+                })
+                .collect::<Vec<_>>();
+            others.sort_by(|(aslot, avalue), (bslot, bvalue)| {
+                bvalue.total_cmp(avalue).then(aslot.cmp(bslot))
+            });
+            if let Some(&(slot, value)) = others.first()
+                && value > market.sell("DUNGEON_CHEST_KEY").unwrap_or(0.0) * 2.0
+            {
+                out.push((slot, 0x80ffff00));
+            }
+            out
+        };
         if let Some(run) = &self.run
             && (!ranked.is_empty()
                 || !values.is_empty() && values.iter().all(|(_, profit)| profit.complete()))
@@ -669,15 +757,15 @@ impl View {
     }
 }
 
-fn croesus_stack(
+fn croesus_stack_info(
     host: &dyn mod_api::ClientHost,
     stack: &mod_api::ItemStack,
     m: &Market,
     s: &Settings,
-) -> Profit {
+) -> (Profit, bool) {
     let lore = stack.lore(host);
     let plain: Vec<_> = lore.iter().map(mod_api::Text::plain).collect();
-    croesus_lines(
+    let profit = croesus_lines(
         m,
         plain.iter().zip(&lore).map(|(line, text)| {
             let epic = matches!(
@@ -687,7 +775,17 @@ fn croesus_stack(
             (line.as_str(), epic)
         }),
         s,
-    )
+    );
+    (profit, already_opened(&plain))
+}
+
+fn croesus_stack(
+    host: &dyn mod_api::ClientHost,
+    stack: &mod_api::ItemStack,
+    m: &Market,
+    s: &Settings,
+) -> Profit {
+    croesus_stack_info(host, stack, m, s).0
 }
 
 pub fn tooltip(
@@ -891,6 +989,104 @@ mod tests {
         assert!(
             view.recommendations(&reopened[1..], &tiers[1..], &market)
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn an_open_run_without_history_keeps_the_opened_winner_and_second_profit() {
+        use crate::croesus_runs::Opened;
+
+        let mut market = Market::default();
+        market.bazaar.insert(
+            "DUNGEON_CHEST_KEY".into(),
+            crate::economy::Bazaar {
+                buy: Some(2_000.0),
+                sell: Some(1_000.0),
+            },
+        );
+        let profit = |value, cost| Profit {
+            value,
+            cost,
+            missing: Vec::new(),
+        };
+        let tiers = [(11, "Bedrock"), (12, "Gold"), (13, "Emerald")];
+
+        // The opened chest keeps its cost-free contents; the best remaining
+        // chest is the yellow second even when its advertised cost is known.
+        let mut view = View {
+            opened: Some(Opened::One),
+            claimed_tier: Some("Bedrock"),
+            marked_open: vec![11],
+            ..View::default()
+        };
+        assert_eq!(
+            view.recommendations(
+                &[
+                    (11, profit(8_000.0, None)),
+                    (12, profit(6_000.0, Some(0.0))),
+                    (13, profit(1_500.0, Some(0.0))),
+                ],
+                &tiers,
+                &market
+            ),
+            vec![(11, BEST_CHEST_COLOR), (12, 0x80ffff00)]
+        );
+
+        // Both opened chests are still visible in an old run: the more
+        // profitable one stays green and the second one turns yellow.
+        let mut view = View {
+            opened: Some(Opened::Two),
+            marked_open: vec![11, 12],
+            ..View::default()
+        };
+        assert_eq!(
+            view.recommendations(
+                &[(11, profit(8_000.0, None)), (12, profit(6_000.0, None)),],
+                &tiers[..2],
+                &market
+            ),
+            vec![(11, BEST_CHEST_COLOR), (12, 0x80ffff00)]
+        );
+
+        // Without a profitable second chest only the opened winner is green.
+        let mut view = View {
+            opened: Some(Opened::One),
+            claimed_tier: Some("Bedrock"),
+            marked_open: vec![11],
+            ..View::default()
+        };
+        assert_eq!(
+            view.recommendations(
+                &[
+                    (11, profit(8_000.0, None)),
+                    (12, profit(1_500.0, Some(0.0))),
+                ],
+                &tiers[..2],
+                &market
+            ),
+            vec![(11, BEST_CHEST_COLOR)]
+        );
+    }
+
+    #[test]
+    fn opened_lore_does_not_become_an_unknown_reward() {
+        let mut market = Market::default();
+        market.bazaar.insert(
+            "SHARD_THORN".into(),
+            crate::economy::Bazaar {
+                buy: Some(4_000.0),
+                sell: Some(3_000.0),
+            },
+        );
+        let lore = ["Contents", "Thorn Shard x2", "§aAlready opened!"].map(str::to_owned);
+        assert!(already_opened(&lore));
+        let p = croesus(&market, &lore, &Settings::default());
+        assert_eq!(p.value, 6_000.0);
+        assert_eq!(p.cost, None);
+        assert!(
+            !p.missing
+                .iter()
+                .any(|missing| missing.contains("Already opened"))
         );
     }
 
