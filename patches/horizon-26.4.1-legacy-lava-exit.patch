@@ -2,20 +2,14 @@
 # Base: horizon-rust/horizon@050b30414bdb49c022cc73e0bcdee6af25f6ea6a
 --- a/crates/horizon-client/src/game/network/remote/tick.rs
 +++ b/crates/horizon-client/src/game/network/remote/tick.rs
-@@ -401,4 +401,16 @@
+@@ -401,4 +401,10 @@
              player.pitch = 0.0;
          } else if !dead && !riding {
 +            static LEGACY_LAVA_EXIT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++            // A launch opt-in, independent of which wire adapter was negotiated.
 +            player.legacy_lava_exit = external_server
 +                && *LEGACY_LAVA_EXIT.get_or_init(|| {
 +                    std::env::var("HORIZON_LEGACY_LAVA_EXIT").as_deref() == Ok("1")
-+                })
-+                && self.remote.as_ref().is_some_and(|remote| {
-+                    use horizon_protocol::adapter::ServerVersion;
-+                    matches!(
-+                        remote.session.server_version(),
-+                        ServerVersion::V26_1 | ServerVersion::V26_2 | ServerVersion::V26_3
-+                    )
 +                });
              player.client_side = true;
              player.velocity = player.velocity.add_vector(pushed);
@@ -32,7 +26,7 @@
 @@ -510,4 +510,6 @@
      pub random: horizon_core::random::EntityRandom,
      pub swimming: bool,
-+    /// Opt-in when playing through the pre-26.4 network adapter.
++    /// Opt-in compatibility with pre-26.4 lava handling on remote servers.
 +    pub legacy_lava_exit: bool,
      /// `Entity.isPassenger()`: this body rides a vehicle. `Entity.updateSwimming`
      /// needs it false, so the server's copy of a guest who boards a boat while

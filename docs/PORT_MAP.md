@@ -101,10 +101,10 @@ Le libellé utilisateur F8 devient **SkyCore user** ; les crédits restent incha
 
 Le [patch Horizon optionnel](DEVELOPMENT.md#optional-horizon-2641-lava-exit-patch)
 réévalue la profondeur de lave après le déplacement ascendant sur les sessions
-distantes en protocole Java 26.1–26.3. Il est distinct de **Lava to Water** et
-du build SkyCore standard. Le test de mouvement confirme l’amortissement
-attendu avec la même impulsion serveur ; le build natif Linux démarre et F8
-s’ouvre. Le rebond corrigé reste à valider sur Hypixel.
+distantes, sans forcer le protocole de connexion. Il est distinct de **Lava to
+Water** et du build SkyCore standard. Le test de mouvement confirme
+l’amortissement attendu avec la même impulsion serveur. Le rebond corrigé
+avec la négociation automatique reste à valider sur Hypixel.
 
 ## Performances de l'inventaire — cache ciblé, à valider en jeu
 

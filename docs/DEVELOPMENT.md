@@ -62,9 +62,9 @@ platform, observed behavior and remaining unknowns, with private paths removed.
 
 [The source patch](../patches/horizon-26.4.1-legacy-lava-exit.patch) targets the
 Horizon revision pinned by SkyCore. It is an opt-in engine patch, separate from
-the normal SkyCore build. For remote sessions using the Java 26.1–26.3
-adapter, it can resample lava depth after an upward move. The resolved
-collision and server-sent impulse are preserved.
+the normal SkyCore build. In remote sessions it can resample lava depth after
+an upward move, independent of the negotiated protocol. The resolved collision
+and server-sent impulse are preserved.
 
 In a separate checkout of Horizon, check out
 `050b30414bdb49c022cc73e0bcdee6af25f6ea6a`, then apply and commit the patch:
@@ -94,21 +94,20 @@ HORIZON_LAUNCHER_DEVELOPER_SDK=/path/to/local-sdk \
   python3 tools/build_native.py --instance SkyCore-Test --trust-native-code
 ```
 
-For Hypixel SkyBlock, launch with `HORIZON_SERVER_PROTOCOL=776` (Java 26.2),
-which meets SkyBlock's minimum supported version. `HORIZON_LEGACY_LAVA_EXIT=1`
-enables the patch with this adapter. `--version` can launch the resulting
-native build with an existing instance's settings without changing its
-selected version:
+For Hypixel SkyBlock, enable the patch with `HORIZON_LEGACY_LAVA_EXIT=1` and
+leave `HORIZON_SERVER_PROTOCOL` unset so Horizon negotiates as usual.
+`--version` launches the resulting native build with the existing instance's
+settings without changing its selected version:
 
 ```bash
-HORIZON_LEGACY_LAVA_EXIT=1 HORIZON_SERVER_PROTOCOL=776 \
+env -u HORIZON_SERVER_PROTOCOL HORIZON_LEGACY_LAVA_EXIT=1 \
   horizon-launcher play --instance skyblock --version <native-build>
 ```
 
 Linux validation: the regression test measures about 2.351 instead of 1.465
 blocks/tick after the same lava exit and verifies that a ceiling still
-interrupts upward motion. The patched native build loaded a local world with
-SkyCore and opened F8. The patched rebound has not been confirmed on Hypixel.
+interrupts upward motion. The patched rebound with automatic protocol
+negotiation has not been confirmed on Hypixel.
 
 ## Updating references and datasets
 
