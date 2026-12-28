@@ -177,9 +177,10 @@ mod skysoft_pet;
 mod skysoft_pet_render;
 pub use skysoft_hud::{
     Snapshot as SkysoftHudSnapshot, active as skysoft_hud_active, chat_timestamp_prefix,
-    current_chat_history_limit, observe_hearts as observe_skysoft_hearts,
-    observe_snapshot as observe_skysoft_snapshot, snapshot_due as skysoft_snapshot_due,
-    stable_heart_y as skysoft_stable_heart_y, stop_heart_bobbing as skysoft_stop_heart_bobbing,
+    current_chat_history_limit, heart_stack_height as skysoft_heart_stack_height,
+    observe_hearts as observe_skysoft_hearts, observe_snapshot as observe_skysoft_snapshot,
+    snapshot_due as skysoft_snapshot_due, stable_heart_y as skysoft_stable_heart_y,
+    stop_heart_bobbing as skysoft_stop_heart_bobbing,
 };
 mod terminals;
 mod tooltip_pan;

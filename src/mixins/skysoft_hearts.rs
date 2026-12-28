@@ -5,26 +5,26 @@ fn hearts(game: &Game<'_>, draws: &[hud_layout::GuiDraw], height: i32) {
     if !skyblock_core::skysoft_hud_active(level) {
         return;
     }
-    let steady = skyblock_core::skysoft_stop_heart_bobbing()
-        .then(|| game.player.as_ref())
-        .flatten()
-        .map(|p| {
-            let current = p.health.health().ceil() as i32;
-            let maximum = (p.attribute("minecraft:max_health").unwrap_or(20.0) as f32)
-                .max(game.health_hud.display_health.max(current) as f32);
-            let native_absorption = p.health.absorption();
-            let absorption = game
-                .remote
-                .as_ref()
-                .map_or(native_absorption, |remote| {
-                    skyblock_core::server_absorption_amount(
-                        level,
-                        remote.entity_id,
-                        native_absorption,
-                    )
-                })
-                .ceil() as i32;
-            (maximum, absorption)
+    let metrics = game.player.as_ref().map(|p| {
+        let current = p.health.health().ceil();
+        let maximum = (p.attribute("minecraft:max_health").unwrap_or(20.0) as f32).max(current);
+        let native_absorption = p.health.absorption();
+        let absorption = game
+            .remote
+            .as_ref()
+            .map_or(native_absorption, |remote| {
+                skyblock_core::server_absorption_amount(level, remote.entity_id, native_absorption)
+            })
+            .ceil() as i32;
+        (maximum, absorption)
+    });
+    let stack_height = metrics.map_or(9, |(maximum, absorption)| {
+        skyblock_core::skysoft_heart_stack_height(maximum, absorption)
+    });
+    let steady = metrics
+        .filter(|_| skyblock_core::skysoft_stop_heart_bobbing())
+        .map(|(maximum, absorption)| {
+            (maximum.max(game.health_hud.display_health as f32), absorption)
         });
     let mut slot = steady.map_or(0, |(maximum, absorption)| {
         (maximum / 2.0).ceil() as i32 + (absorption as f32 / 2.0).ceil() as i32
@@ -68,5 +68,5 @@ fn hearts(game: &Game<'_>, draws: &[hud_layout::GuiDraw], height: i32) {
             None
         })
         .collect();
-    skyblock_core::observe_skysoft_hearts(level, hearts);
+    skyblock_core::observe_skysoft_hearts(level, hearts, stack_height);
 }

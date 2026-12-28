@@ -84,9 +84,17 @@ pub fn stop_heart_bobbing() -> bool {
     STOP_BOBBING.load(std::sync::atomic::Ordering::Relaxed)
 }
 pub fn stable_heart_y(slot: i32, maximum: f32, absorption: i32, height: i32) -> i32 {
+    height - 39 - (slot / 10) * heart_row_spacing(maximum, absorption)
+}
+
+fn heart_row_spacing(maximum: f32, absorption: i32) -> i32 {
     let rows = ((maximum + absorption as f32) / 20.0).ceil() as i32;
-    let row_height = (10 - (rows - 2)).max(3);
-    height - 39 - (slot / 10) * row_height
+    (10 - (rows.max(1) - 2)).max(3)
+}
+
+pub fn heart_stack_height(maximum: f32, absorption: i32) -> i32 {
+    let slots = (maximum / 2.0).ceil() as i32 + (absorption + 1) / 2;
+    9 + (slots.saturating_sub(1).max(0) / 10) * heart_row_spacing(maximum, absorption)
 }
 pub fn replaces_server_stats() -> bool {
     let hud = HUD.lock().unwrap();
@@ -137,6 +145,7 @@ struct Hud {
     requested: Option<Instant>,
     hearts: Vec<GuiDraw>,
     hearts_at: Option<Instant>,
+    heart_height: i32,
     health: Option<BarValue>,
     mana: Option<BarValue>,
     pet: super::skysoft_pet::Tracker,
@@ -153,6 +162,7 @@ impl Hud {
             requested: None,
             hearts: Vec::new(),
             hearts_at: None,
+            heart_height: 9,
             health: None,
             mana: None,
             pet: super::skysoft_pet::Tracker::new(),
@@ -403,11 +413,12 @@ pub fn head_snapshot() -> Option<Option<ItemStack>> {
     Some(snapshot.armor[0].clone())
 }
 
-pub fn observe_hearts(level: LevelRef, hearts: Vec<GuiDraw>) {
+pub fn observe_hearts(level: LevelRef, hearts: Vec<GuiDraw>, height: i32) {
     let mut hud = HUD.lock().unwrap();
     if hud.active && hud.level == Some(level) {
         hud.hearts = hearts;
         hud.hearts_at = Some(Instant::now());
+        hud.heart_height = height;
     }
 }
 
@@ -838,6 +849,7 @@ fn bars(draw: &mut dyn DrawContext, c: &Value, inventory: bool, hud: &Hud, snaps
             draw.size(),
             [width as f32, height as f32],
         );
+        let vanilla_health = vanilla && name == "health";
         if !vanilla && inventory {
             let old = if name == "experience" { 124 } else { 89 };
             let correction = (182 - row_width) / 2 + (width + 1) / 2 - (old + 1) / 2;
@@ -848,7 +860,7 @@ fn bars(draw: &mut dyn DrawContext, c: &Value, inventory: bool, hud: &Hud, snaps
             };
         }
         at[1] -= bottom_reservation(config_value());
-        let placement = if vanilla && name == "health" {
+        let placement = if vanilla_health {
             crate::skysoft_layout::place_untracked
         } else {
             crate::skysoft_layout::place
@@ -920,7 +932,7 @@ fn bars(draw: &mut dyn DrawContext, c: &Value, inventory: bool, hud: &Hud, snaps
             let center = ((track_x as f32 + track_width as f32 / 2.0) * scale).round();
             let x = at[0] + center - (text_width / 2) as f32 + number(p, "x", 0.0) * multiplier;
             let y = at[1] + scale.round() + number(p, "y", 0.0) * multiplier;
-            let (text_at, text_scale) = if name == "health" {
+            let (mut text_at, text_scale) = if name == "health" {
                 crate::skysoft_layout::place(
                     "health_text",
                     draw.size(),
@@ -931,6 +943,10 @@ fn bars(draw: &mut dyn DrawContext, c: &Value, inventory: bool, hud: &Hud, snaps
             } else {
                 ([x, y], text_scale)
             };
+            if vanilla_health {
+                text_at[1] +=
+                    heart_stack_offset(&c[&position_key], draw.size(), hud.heart_height, scale);
+            }
             push(draw, text_at, text_scale);
             outline_text(
                 draw,
@@ -1121,27 +1137,17 @@ pub fn layer_pre(host: &dyn ClientHost, layer: &str, draw: &mut dyn DrawContext)
             let b = &c["playerHud"]["customBars"];
             if b["settings"]["displays"]["health"] == "VANILLA" {
                 let screen = draw.size();
-                let top = hud
-                    .hearts
-                    .iter()
-                    .filter_map(|d| {
-                        if let GuiDraw::Sprite { y, .. } = d {
-                            Some(*y)
-                        } else {
-                            None
-                        }
-                    })
-                    .min()
-                    .unwrap_or(screen[1] as i32 - 39);
-                let height = screen[1] as i32 - 39 - top + 9;
-                let (at, scale) = place(&b["vanillaHealthPosition"], screen, [82.0, height as f32]);
-                let (at, scale) = crate::skysoft_layout::place(
+                let position = &b["vanillaHealthPosition"];
+                let (at, scale) = place(position, screen, [82.0, 9.0]);
+                let (mut at, scale) = crate::skysoft_layout::place(
                     "health",
                     screen,
-                    [82.0, height as f32],
+                    [82.0, 9.0],
                     [at[0], at[1] - bottom_reservation(c)],
                     scale,
                 );
+                at[1] += heart_stack_offset(position, screen, hud.heart_height, scale);
+                let top = screen[1] as i32 - 39 - (hud.heart_height - 9);
                 push(draw, at, scale);
                 push(
                     draw,
@@ -1158,6 +1164,13 @@ pub fn layer_pre(host: &dyn ClientHost, layer: &str, draw: &mut dyn DrawContext)
     }
 }
 
+// Keep editor positions at the one-row anchor; the live SkySoft layout
+// measures from the top of the full heart stack.
+fn heart_stack_offset(position: &Value, screen: [f32; 2], height: i32, scale: f32) -> f32 {
+    axis(position, screen[1], height as f32 * scale, false)
+        - axis(position, screen[1], 9.0 * scale, false)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -1169,6 +1182,23 @@ mod tests {
         assert_eq!(super::stable_heart_y(40, 100.0, 0, 334), 267);
     }
     use super::*;
+    #[test]
+    fn skysoft_health_text_follows_absorption_rows_up_and_back_down() {
+        let position = serde_json::json!({"y": 38, "verticalAnchor": "END"});
+        let screen = [480.0, 270.0];
+        let offset = |maximum, absorption| {
+            heart_stack_offset(
+                &position,
+                screen,
+                heart_stack_height(maximum, absorption),
+                1.0,
+            )
+        };
+        assert_eq!(offset(20.0, 0), 0.0);
+        assert_eq!(offset(20.0, 4), -10.0);
+        assert_eq!(offset(20.0, 24), -18.0);
+        assert_eq!(offset(20.0, 0), 0.0);
+    }
     #[derive(Default)]
     struct Drawing {
         fills: Vec<([f32; 4], u32)>,
