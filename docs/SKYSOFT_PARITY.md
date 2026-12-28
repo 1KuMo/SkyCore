@@ -64,6 +64,11 @@ prioritaire sur les valeurs embarquées, chargé au démarrage.
   élément **F8 → SkySoft Resources → HP Text → Move / Resize**.
   Les cœurs et leur texte peuvent donc être placés séparément ; le mana existant
   reste au-dessus de sa barre.
+- En mode **VANILLA** (le preset Prism), `VanillaCustomBarDisplay` et
+  `CustomBarTextElement` utilisent la hauteur des rangées de cœurs, absorption
+  comprise. Le texte rouge bordé de noir affiche directement les HP reçus
+  dans l'action bar ; il remonte quand une rangée s'ajoute et redescend quand
+  elle disparaît. Les positions F8 restent les ancres de la première rangée.
 - Le réglage personnel `gui.vanillaUi.isHeartBobbingDisabled=true` correspond à
   `HeartBobbing` / `HeartLayoutMixin` : suppression des décalages de régénération
   et de faible santé, conservation des sprites, du clignotement et des rangées.
