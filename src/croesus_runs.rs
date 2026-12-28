@@ -23,7 +23,11 @@ pub fn helper_color<'a>(lines: impl IntoIterator<Item = &'a str>) -> Option<u32>
     let mut exhausted = false;
     for line in lines {
         let line = line.trim();
-        if line.starts_with("Opened Chest:") {
+        if line.starts_with("Opened Chest:")
+            || line.starts_with("Opened chest:")
+            || line.starts_with("Opened Chests:")
+            || line.starts_with("Opened chests:")
+        {
             return Some(0x80404040);
         }
         exhausted |= line == "No more chests to open!";
@@ -55,7 +59,11 @@ pub fn opened<'a>(lines: impl IntoIterator<Item = &'a str>) -> Option<Opened> {
         if line == "No more chests to open!" {
             return Some(Opened::Two);
         }
-        if line.starts_with("Opened Chest:") || line.starts_with("Opened chest:") {
+        if line.starts_with("Opened Chest:")
+            || line.starts_with("Opened chest:")
+            || line.starts_with("Opened Chests:")
+            || line.starts_with("Opened chests:")
+        {
             result = Some(Opened::One);
         } else if line == "No chests opened yet!" && result.is_none() {
             result = Some(Opened::None);
@@ -77,6 +85,7 @@ mod tests {
             Some(Opened::Two)
         );
         assert_eq!(opened(["Opened chest: Wood"]), Some(Opened::One));
+        assert_eq!(opened(["Opened Chests: Bedrock, Gold"]), Some(Opened::One));
         assert_eq!(opened(["Contents", "Kismet Feather"]), None);
         assert_eq!(opened(["No more chests to open! soon"]), None);
     }

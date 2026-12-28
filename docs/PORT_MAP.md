@@ -12,10 +12,10 @@ de référence. Les notes datées ci-dessous décrivent leurs propres snapshots 
 - **Catacombs — liste des coffres** : calcul et infobulles de profit, couleur
   verte pour le meilleur résultat et jaune pour le second s’il vaut deux
   clés. Les couleurs déjà vues restent attachées aux mêmes tiers de coffre
-  quand on revient sur une run ouverte. Si Croesus masque ou remplace le
-  meilleur coffre, sa case reste verte tant qu’un autre coffre ne l’occupe
-  pas. Sans classement précédent et sans prix d’origine, SkyCore ne déduit
-  pas le gagnant d’une liste réduite.
+  quand on revient sur une run ouverte. Même sans historique, le coffre
+  marqué déjà ouvert reste vert et le meilleur autre coffre passe en jaune
+  s’il vaut deux clés ; s’il n’y a aucun indice de tier pour placer le
+  coffre ouvert, SkyCore ne déduit pas le gagnant d’une liste réduite.
 - **F8 → Inventory & Economy → Bigger Heads** : option SkySoft 0.1.33, réglable de
   50 à 200 % par pas de 5, avec le réglage de référence à 110 %. Seul le
   modèle de la tête change de taille ; le slot et sa zone de clic restent fixes.
