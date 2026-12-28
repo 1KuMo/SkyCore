@@ -474,7 +474,8 @@ impl Economy {
         clipboard: bool,
         previews: bool,
     ) {
-        if !active || (!settings.enabled && !clipboard && !previews) {
+        let autocomplete = crate::command_completion::enabled();
+        if !active || (!settings.enabled && !clipboard && !previews && !autocomplete) {
             return;
         }
         if !self.loaded {
@@ -567,7 +568,9 @@ impl Economy {
             }
         }
         for source in Source::ALL {
-            if !source_needed(source, settings, clipboard, previews) {
+            let autocomplete_source =
+                autocomplete && matches!(source, Source::Bazaar | Source::Lowest | Source::Items);
+            if !autocomplete_source && !source_needed(source, settings, clipboard, previews) {
                 continue;
             }
             let status = &mut self.market.status[source.index()];

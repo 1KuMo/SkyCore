@@ -12,8 +12,10 @@ de référence. Les notes datées ci-dessous décrivent leurs propres snapshots 
 - **Catacombs — liste des coffres** : calcul et infobulles de profit, couleur
   verte pour le meilleur résultat et jaune pour le second s’il vaut deux
   clés. Les couleurs déjà vues restent attachées aux mêmes tiers de coffre
-  quand on revient sur une run ouverte. Si les informations de départ ne
-  sont plus disponibles, SkyCore ne déduit pas le gagnant d’une liste réduite.
+  quand on revient sur une run ouverte. Si Croesus masque ou remplace le
+  meilleur coffre, sa case reste verte tant qu’un autre coffre ne l’occupe
+  pas. Sans classement précédent et sans prix d’origine, SkyCore ne déduit
+  pas le gagnant d’une liste réduite.
 - **F8 → Inventory & Economy → Bigger Heads** : option SkySoft 0.1.33, réglable de
   50 à 200 % par pas de 5, avec le réglage de référence à 110 %. Seul le
   modèle de la tête change de taille ; le slot et sa zone de clic restent fixes.
@@ -22,6 +24,20 @@ Validation native Linux (`native-050b304-76e8f0e3a00a`) : page Croesus
 simulée, coche Kismet, têtes au-dessus des fonds, même coffre vert après
 ouverture, réglage F8 et estimation cohérente dans les deux vues. La parité
 visuelle sur Hypixel reste à comparer en jeu.
+
+## Autocomplétion et alertes de salles
+
+- **F8 → Chat & Profiles → Command Autocomplete** : `/bz` et `/bazaar`
+  complètent les produits du Bazaar ; `/ahs` et `/ahsearch` complètent
+  les articles de l’hôtel des ventes. Dans `/ah`, choisir un article
+  prépare `/ahs` dans le champ de chat, sans envoyer la commande. `/p`
+  et `/pv` reprennent les joueurs visibles, les membres de la party
+  et les amis déjà signalés par le serveur.
+- **F8 → Dungeons → Room Clear Alerts** : `Room Cleared!` en blanc
+  et `Room Complete!` en vert, d’après les changements de coche relevés
+  dans la salle actuelle par l’analyse de salles. Si le compteur de
+  secrets confirme la fin, le texte de la salle passe aussi au vert
+  sur la carte.
 
 | Puzzle | État actuel |
 |---|---|

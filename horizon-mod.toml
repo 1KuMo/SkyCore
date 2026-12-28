@@ -459,6 +459,20 @@ kind = "HEAD"
 helper = "src/mixins/chat_tab_open.rs"
 
 [[native.mixin]]
+id = "skyblock_command_autocomplete"
+target = "horizon_client_render::chat::ChatScreen::update_command_info"
+kind = "MODIFY_EXPRESSION_VALUE"
+selector = "c.dispatcher.client_suggestions_asking(parse, cursor_b, c.registries)"
+require = 1
+ordinal = 0
+helper = "src/mixins/command_autocomplete.rs"
+bindings = [
+    { name = "value", ty = "((usize, usize), Vec<Suggestion>, bool)", value = "$value" },
+    { name = "screen", ty = "&ChatScreen", value = "&*self" },
+    { name = "commands", ty = "&Commands", value = "c" },
+]
+
+[[native.mixin]]
 id = "skysoft_chat_tab_click"
 target = "horizon_client::game::chat::Game<'_>::chat_click"
 kind = "HEAD"

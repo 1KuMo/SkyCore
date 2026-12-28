@@ -658,6 +658,21 @@ pub fn scope(level: Option<LevelRef>, local: String) {
     t.level = level;
     t.local = local;
 }
+
+pub fn completion_names() -> Vec<String> {
+    let tracker = state().lock().unwrap();
+    tracker
+        .members
+        .iter()
+        .map(|name| {
+            tracker
+                .appearance
+                .get(name)
+                .map_or_else(|| name.clone(), |member| member.name.clone())
+        })
+        .collect()
+}
+
 pub fn chat(
     host: &mut dyn ClientHost,
     message: &Text,

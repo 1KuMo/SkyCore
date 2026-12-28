@@ -23,6 +23,9 @@ Native adaptations and references:
   active loadout detection, page geometry and the green slot fill in
   `src/loadout_highlight.rs`. The Rust adaptation only uses visible,
   server-supplied menu entries and never changes the selected loadout.
+- `features/commands/tabcomplete/PlayerTabComplete` and `data/FriendApi` in
+  **9.10.0** are behavioral references for party suggestions and passive
+  friend-list observation in the independently implemented native completion.
 
 These files retain explicit MPL identifiers. They are source adaptations, not
 bundled class files, shaders, game assets or a Java runtime dependency.
