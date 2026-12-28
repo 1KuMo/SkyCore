@@ -3347,6 +3347,7 @@ impl Hooks for State {
                 zone.in_catacombs = true;
             }
             *self.dungeon_keys.lock().unwrap() = DungeonKeys::default();
+            self.explored_tiles.lock().unwrap().clear();
             self.reset_puzzle_solvers();
         } else if event.system
             && !event.overlay

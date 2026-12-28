@@ -382,21 +382,24 @@ impl State {
                     if let Some(projection) = self.projection.lock().unwrap().clone() {
                         self.map_context.lock().unwrap().observe_room(&projection);
                         if let Some(level) = host.level("minecraft:overworld") {
-                            {
+                            let fairy_visited = {
                                 let mut visited = self.explored_tiles.lock().unwrap();
                                 for tile in &projection.tiles {
                                     visited.insert(*tile, projection.room.clone());
                                 }
-                            }
+                                visited.values().any(|room| room == "Fairy")
+                            };
                             if due_after(&self.last_entity_scan, Duration::from_millis(250)) {
                                 let keys = self.dungeon_keys.lock().unwrap();
                                 let doors = scan_doors(host, level, &projection, &keys);
-                                let fairy_entry =
-                                    if config.fairy_entrance.enabled && !keys.blood_open {
-                                        fairy_entry_door(host, level, &projection, rooms, &doors)
-                                    } else {
-                                        None
-                                    };
+                                let fairy_entry = if config.fairy_entrance.enabled
+                                    && !keys.blood_open
+                                    && !fairy_visited
+                                {
+                                    fairy_entry_door(host, level, &projection, rooms, &doors)
+                                } else {
+                                    None
+                                };
                                 *self.dungeon_doors.lock().unwrap() = doors;
                                 *self.fairy_entry.lock().unwrap() = fairy_entry;
                                 if config.dungeon_secrets
