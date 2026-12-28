@@ -163,11 +163,12 @@ des instantanés Tab de test ; le rendu sur Hypixel reste à vérifier.
   Spirit, Bonzo et Phoenix utilisent le `note_block.pling` d'Odin ; le
   volume de l'interface doit être audible pour l'entendre.
 - **F8 → Visuals → Mute Duplex Shot Sound** : filtre local actif par défaut
-  quand le joueur tient un Terminator avec Duplex (`ultimate_reiterate`).
+  sur SkyBlock, quel que soit l'objet tenu.
   Les tirs mesurés sur Hypixel émettent un son aigu sur `Neutral`, puis
   deux copies graves de `minecraft:entity.arrow.shoot` sur `Master`
   (hauteur 0,6984127, volume 0,5). Le filtre cible cette signature à
   proximité du joueur, sans dépendre de l'ordre ou du délai des sons.
+  Changer d'objet avant l'arrivée du son ne le réactive pas.
   Il ne modifie ni les flèches ni les dégâts.
 
 ## F8 Stella — 19 décembre

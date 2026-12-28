@@ -1,5 +1,5 @@
 //! Filter the lower-pitched follow-up sound measured on a Duplex Terminator.
-use mod_api::{EntityRef, Flow, Hand, HostSide, Identifier, LevelRef, SoundSource, Tag};
+use mod_api::{EntityRef, Flow, HostSide, Identifier, LevelRef, SoundSource};
 use std::sync::atomic::Ordering;
 
 impl super::State {
@@ -32,16 +32,7 @@ impl super::State {
                 return Flow::Continue;
             }
         }
-        let held = host.local_held_stack(Hand::Main);
-        if held
-            .as_ref()
-            .and_then(crate::economy::custom_tag)
-            .is_some_and(has_duplex)
-        {
-            Flow::Cancel
-        } else {
-            Flow::Continue
-        }
+        Flow::Cancel
     }
 }
 
@@ -66,23 +57,6 @@ fn near_shooter(sound: [f64; 3], shooter: [f64; 3]) -> bool {
         .map(|(sound, player)| (sound - player).powi(2))
         .sum::<f64>()
         <= 4.5_f64.powi(2)
-}
-
-fn has_duplex(data: &Tag) -> bool {
-    if !matches!(data.get("id"), Some(Tag::String(id)) if id.to_string_lossy() == "TERMINATOR") {
-        return false;
-    }
-    // Hypixel still stores Duplex under its original Reiterate identifier.
-    match data
-        .get("enchantments")
-        .and_then(|enchants| enchants.get("ultimate_reiterate"))
-    {
-        Some(Tag::Byte(level)) => *level > 0,
-        Some(Tag::Short(level)) => *level > 0,
-        Some(Tag::Int(level)) => *level > 0,
-        Some(Tag::Long(level)) => *level > 0,
-        _ => false,
-    }
 }
 
 #[cfg(test)]
