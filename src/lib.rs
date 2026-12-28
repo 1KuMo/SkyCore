@@ -3572,29 +3572,14 @@ impl Hooks for State {
     }
 
     fn play_sound(&self, _: &dyn mod_api::LoopContext, event: &mut mod_api::PlaySoundEvent<'_>) {
+        if self.in_skyblock.load(Ordering::Relaxed)
+            && event.sound.as_ref().is_some_and(duplex_audio::is_follow_up)
+            && self.config.get().is_some_and(|config| config.mute_duplex)
+        {
+            *event.sound = None;
+            return;
+        }
         prism_audio::tune(event, || self.zone.lock().unwrap().in_catacombs);
-    }
-
-    fn play_level_sound_at_position(
-        &self,
-        host: mod_api::HostSide<'_>,
-        event: &mut mod_api::PlayLevelSoundAtPositionEvent<'_>,
-    ) -> Flow {
-        if !duplex_audio::is_follow_up(event.sound, *event.source, event.pitch, event.volume) {
-            return Flow::Continue;
-        }
-        self.duplex_sound(host, Some((event.level, event.position)), None)
-    }
-
-    fn play_level_sound_at_entity(
-        &self,
-        host: mod_api::HostSide<'_>,
-        event: &mut mod_api::PlayLevelSoundAtEntityEvent<'_>,
-    ) -> Flow {
-        if !duplex_audio::is_follow_up(event.sound, *event.source, event.pitch, event.volume) {
-            return Flow::Continue;
-        }
-        self.duplex_sound(host, None, Some(event.entity))
     }
 
     fn client_particle_added(
