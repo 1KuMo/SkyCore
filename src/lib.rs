@@ -89,6 +89,8 @@ mod chest_profit;
 mod class_ability;
 pub use class_ability::take as take_class_ability;
 mod detexturify;
+mod head_display_size;
+pub use head_display_size::scale as gui_head_scale;
 mod devices;
 pub use detexturify::{
     configured as detexturify_configured, head_texture as detexturify_head_texture,
@@ -2794,31 +2796,9 @@ impl Hooks for State {
         );
         let economy = self.economy.lock().unwrap();
         let market = &economy.market;
-        if config.economy.croesus
-            && host
-                .screen_title()
-                .is_some_and(|t| chest_profit::croesus_title(&clean_zone_text(&t)))
-        {
-            let name = clean_zone_text(&event.stack.display_name_plain(host).unwrap_or_default());
-            if chest_profit::chest_name(&name) {
-                let lore = event
-                    .stack
-                    .lore(host)
-                    .iter()
-                    .map(|t| t.plain())
-                    .collect::<Vec<_>>();
-                let p = chest_profit::croesus(market, &lore, &config.economy);
-                event
-                    .lines
-                    .push((Text::literal(p.label()), p.color().rotate_left(8)));
-                if !p.missing.is_empty() {
-                    event.lines.push((
-                        Text::literal(format!("Unknown/stale: {}", p.missing.join(", "))),
-                        0x5555ffff,
-                    ));
-                }
-                return;
-            }
+        if let Some(line) = chest_profit::tooltip(host, event.stack, market, &config.economy) {
+            event.lines.push((line, u32::MAX));
+            return;
         }
         let settings = self.item_browser.lock().unwrap().settings.clone();
         let mut inventory = self.inventory.lock().unwrap();
@@ -2955,6 +2935,20 @@ impl Hooks for State {
             let title = clean_zone_text(&title.plain());
             loadout_highlight::draw(host, event.draw, title.trim());
             skysoft_pet::draw_active_pet(host, event.draw, title.trim());
+            if self.config.get().is_some_and(|c| c.croesus_runs) {
+                croesus_overlay::render_runs(host, event.draw, true);
+            }
+            if let Some(config) = self.config.get().filter(|c| {
+                c.economy.enabled && c.economy.croesus && chest_profit::croesus_title(title.trim())
+            }) {
+                let economy = self.economy.lock().unwrap();
+                self.chest_profit.lock().unwrap().render_highlights(
+                    host,
+                    event.draw,
+                    &economy.market,
+                    &config.economy,
+                );
+            }
         }
         if self.in_skyblock.load(Ordering::Relaxed)
             && self
@@ -2996,7 +2990,7 @@ impl Hooks for State {
                 );
             }
             if config.croesus_runs {
-                croesus_overlay::render(host, event.draw);
+                croesus_overlay::render_runs(host, event.draw, false);
             }
             if config.storage_previews
                 && !storage_screen
@@ -3498,6 +3492,21 @@ impl Hooks for State {
                 config.slot_bindings,
             ) {
                 return Flow::Cancel;
+            }
+            if config.economy.enabled
+                && config.economy.croesus
+                && matches!(
+                    event.input,
+                    mod_api::ContainerMouseInput::Button {
+                        button: 0 | 1,
+                        pressed: true,
+                    }
+                )
+            {
+                self.chest_profit
+                    .lock()
+                    .unwrap()
+                    .observe_click(host, event.menu);
             }
         }
         Flow::Continue

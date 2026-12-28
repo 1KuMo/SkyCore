@@ -1,5 +1,12 @@
 # Skysoft source adaptation
 
+`src/head_display_size.rs` and the GUI player-head rendering hook reference
+Skysoft 0.1.33 `features.inventory.HeadDisplaySize`,
+`config.HeadDisplaySizeDetailsConfig` and `mixin.GuiGraphicsExtractorMixin`.
+The original setting range and centered GUI scaling are implemented through
+Horizon’s item renderer and SkyCore’s F8 settings. The adaptation retains
+LGPL-3.0-only provenance.
+
 `src/tooltip_pan.rs` additionally adapts Skysoft 0.1.33
 `com.skysoft.gui.tooltip.TooltipPanSession` / `TooltipPanFrame`:
 bounded motion, start-at-top for tall tooltips and smoothing. The native

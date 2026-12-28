@@ -5,6 +5,24 @@ L’[architecture](ARCHITECTURE.md) indique les modules actuels, et le
 de référence. Les notes datées ci-dessous décrivent leurs propres snapshots :
 « non compilé » dans un lot ancien ne décrit pas le build natif actuel.
 
+## Croesus et Bigger Heads
+
+- **Croesus — liste des runs** : états de SkyHanni 9.10.0 et de Skyblocker
+  6.12.0-beta.3 dessinés sous les têtes, avec la coche Kismet par-dessus.
+- **Catacombs — liste des coffres** : calcul et infobulles de profit, couleur
+  verte pour le meilleur résultat et jaune pour le second s’il vaut deux
+  clés. Les couleurs déjà vues restent attachées aux mêmes tiers de coffre
+  quand on revient sur une run ouverte. Si les informations de départ ne
+  sont plus disponibles, SkyCore ne déduit pas le gagnant d’une liste réduite.
+- **F8 → Inventory & Economy → Bigger Heads** : option SkySoft 0.1.33, réglable de
+  50 à 200 % par pas de 5, avec le réglage de référence à 110 %. Seul le
+  modèle de la tête change de taille ; le slot et sa zone de clic restent fixes.
+
+Validation native Linux (`native-050b304-76e8f0e3a00a`) : page Croesus
+simulée, coche Kismet, têtes au-dessus des fonds, même coffre vert après
+ouverture, réglage F8 et estimation cohérente dans les deux vues. La parité
+visuelle sur Hypixel reste à comparer en jeu.
+
 | Puzzle | État actuel |
 |---|---|
 | Tic-Tac-Toe | Mixin passif actif, reconstruction depuis les cartes reçues et oracle Skyblocker. Essai isolé antérieur réussi ; validation Hypixel du build actuel à faire. |
