@@ -133,6 +133,7 @@ mod leap_ui;
 mod loadout_highlight;
 mod map_style;
 mod menu_fps;
+mod prism_audio;
 pub mod prism_crosshair;
 mod prism_hud;
 pub use prism_hud::observe_prism_tab_key;
@@ -523,6 +524,7 @@ impl Default for WaypointConfig {
                 "PRINCE",
                 "REDSTONE_KEY",
                 "ETHERWARP",
+                "LEVER",
             ]
             .into_iter()
             .map(str::to_owned)
@@ -1178,6 +1180,7 @@ fn dungeon_map_debug(host: &dyn ClientHost, level: mod_api::LevelRef) -> String 
 struct DungeonKeys {
     wither: bool,
     blood: bool,
+    blood_open: bool,
     wither_tab_present: bool,
     blood_tab_present: bool,
 }
@@ -1899,25 +1902,26 @@ fn alias_command(command: &str) -> Option<String> {
 
 fn waypoint_color(category: &str) -> u32 {
     match category {
-        "ESSENCE" => 0xff2979ff,
-        "CHEST" => 0xff00c853,
-        "ITEM" => 0xff76ff03,
-        "BAT" => 0xffffd600,
-        "CRYPT" | "PRINCE" | "REDSTONE_KEY" => 0xffff1744,
+        "ESSENCE" => 0xff0000ff,
+        "CHEST" => 0xffffff00,
+        "ITEM" => 0xff00ff00,
+        "BAT" => 0xff808080,
+        "CRYPT" | "PRINCE" | "REDSTONE_KEY" => 0xffff0000,
         "ETHERWARP" => 0xffaa00ff,
-        _ => 0xff00e5ff,
+        _ => 0xff00ffff,
     }
 }
 
 fn waypoint_label(category: &str) -> Option<&'static str> {
     match category {
-        "ESSENCE" => Some("Wither Essence"),
-        "CHEST" => Some("Coffre"),
+        "ESSENCE" => Some("Wither"),
+        "CHEST" => Some("Chest"),
         "ITEM" => Some("Item"),
         "BAT" => Some("Bat"),
-        "CRYPT" | "REDSTONE_KEY" => Some("Crypt"),
+        "CRYPT" => Some("Crypt"),
+        "REDSTONE_KEY" => Some("Redstone Key"),
+        "LEVER" => Some("Lever"),
         "PRINCE" => Some("Prince"),
-        "ETHERWARP" => None,
         _ => None,
     }
 }
@@ -1962,6 +1966,16 @@ fn box_corners(min: [f64; 3], max: [f64; 3]) -> [[f64; 3]; 8] {
 }
 
 fn box_edges(lines: &mut Vec<WorldLine>, c: [[f64; 3]; 8], color: u32, depth: WorldDepth) {
+    outline_edges(lines, c, color, depth, 1.5);
+}
+
+fn outline_edges(
+    lines: &mut Vec<WorldLine>,
+    c: [[f64; 3]; 8],
+    color: u32,
+    depth: WorldDepth,
+    width: f32,
+) {
     for (a, b) in [
         (0, 1),
         (1, 2),
@@ -1980,7 +1994,7 @@ fn box_edges(lines: &mut Vec<WorldLine>, c: [[f64; 3]; 8], color: u32, depth: Wo
             c[a],
             c[b],
             (color & 0x00ff_ffff) | 0xff00_0000,
-            1.5,
+            width,
             depth,
         ));
     }
@@ -3551,6 +3565,10 @@ impl Hooks for State {
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         self.tick_client(host);
+    }
+
+    fn play_sound(&self, _: &dyn mod_api::LoopContext, event: &mut mod_api::PlaySoundEvent<'_>) {
+        prism_audio::tune(event, || self.zone.lock().unwrap().in_catacombs);
     }
 
     fn client_particle_added(

@@ -159,16 +159,16 @@ fn distant_starred_marker_uses_only_unambiguous_living_target() {
 }
 
 #[test]
-fn doors_are_wide_and_key_state_is_colored() {
-    assert_eq!(door_color("wither_locked"), 0xffff1744);
-    assert_eq!(door_color("blood_ready"), 0xff00e676);
+fn doors_use_stella_geometry_and_key_colors() {
+    assert_eq!(door_color("wither_locked"), 0xffff0000);
+    assert_eq!(door_color("blood_ready"), 0xff00ff00);
     assert_eq!(
         door_bounds([-169, 69, -185]),
-        ([-169.0, 69.0, -187.0], [-168.0, 74.0, -182.0])
+        ([-170.0, 69.0, -186.0], [-167.0, 73.0, -183.0])
     );
     assert_eq!(
         door_bounds([-185, 69, -169]),
-        ([-187.0, 69.0, -169.0], [-182.0, 74.0, -168.0])
+        ([-186.0, 69.0, -170.0], [-183.0, 73.0, -167.0])
     );
     let mut keys = DungeonKeys::default();
     update_dungeon_keys(&mut keys, "Wither Key still missing");
@@ -184,8 +184,10 @@ fn doors_are_wide_and_key_state_is_colored() {
         } else {
             "wither_locked"
         }),
-        0xffff1744
+        0xffff0000
     );
+    update_dungeon_keys(&mut keys, "The BLOOD DOOR has been opened!");
+    assert!(keys.blood_open);
     update_dungeon_keys_from_tab(&mut keys, "keys: wither");
     assert!(!keys.wither, "stale tab must not resurrect a used key");
     update_dungeon_keys_from_tab(&mut keys, "keys: none");

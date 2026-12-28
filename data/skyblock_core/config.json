@@ -302,7 +302,7 @@
     "toggle_key": "key.keyboard.u",
     "mode": "secrets",
     "auto_hide_found": true,
-    "filter_categories": ["CHEST", "ITEM", "ESSENCE", "BAT", "CRYPT", "PRINCE", "REDSTONE_KEY", "ETHERWARP"],
+    "filter_categories": ["CHEST", "ITEM", "ESSENCE", "BAT", "CRYPT", "PRINCE", "REDSTONE_KEY", "ETHERWARP", "LEVER"],
     "render_radius": 128.0,
     "test_waypoint_at_spawn": false,
     "only_in_valid_zones": true,

@@ -339,36 +339,40 @@ impl State {
                 ));
             }
         }
-        for (&[x, y, z], &kind) in self.dungeon_doors.lock().unwrap().iter() {
-            let (min, max) = door_bounds([x, y, z]);
-            add_box(
-                &mut lines,
-                &mut quads,
-                min,
-                max,
-                door_color(kind),
-                WorldDepth::ThroughWalls,
-            );
-        }
         if in_catacombs
-            && config.fairy_entrance.enabled
-            && let Some(door) = *self.fairy_entry.lock().unwrap()
+            && !self.dungeon_keys.lock().unwrap().blood_open
+            && !self.dungeon_splits.lock().unwrap().in_boss()
+            && projection.as_ref().is_some_and(|room| {
+                room.tiles
+                    .contains(&(dungeon_tile(pos[0]), dungeon_tile(pos[2])))
+            })
         {
-            let (min, max) = door_bounds(door);
-            add_box(
-                &mut lines,
-                &mut quads,
-                min,
-                max,
-                config.fairy_entrance.color,
-                WorldDepth::ThroughWalls,
-            );
-            let _ = event.draw.text(&WorldText::new(
-                [f64::from(door[0]), 75.0, f64::from(door[2])],
-                "FAIRY ENTRY",
-                config.fairy_entrance.color,
-                WorldDepth::ThroughWalls,
-            ));
+            let doors = self.dungeon_doors.lock().unwrap();
+            let fairy = *self.fairy_entry.lock().unwrap();
+            if let Some(door) = fairy.filter(|_| config.fairy_entrance.enabled) {
+                let color = doors
+                    .get(&door)
+                    .map_or(config.fairy_entrance.color, |kind| door_color(kind));
+                let (min, max) = door_bounds(door);
+                outline_edges(
+                    &mut lines,
+                    box_corners(min, max),
+                    color,
+                    WorldDepth::ThroughWalls,
+                    3.0,
+                );
+            } else {
+                for (&door, &kind) in doors.iter() {
+                    let (min, max) = door_bounds(door);
+                    outline_edges(
+                        &mut lines,
+                        box_corners(min, max),
+                        door_color(kind),
+                        WorldDepth::ThroughWalls,
+                        3.0,
+                    );
+                }
+            }
         }
         if in_catacombs && config.star_mobs && config.dungeon_star_scan {
             for id in self.starred_entity_ids.lock().unwrap().iter().copied() {
@@ -474,13 +478,16 @@ impl State {
                 };
                 let color = waypoint_color(&p.category);
                 let (min, max) = projected_aabb(p, projection);
-                add_box(&mut lines, &mut quads, min, max, color, depth);
+                outline_edges(&mut lines, box_corners(min, max), color, depth, 3.0);
                 if let Some(label) = waypoint_label(&p.category) {
                     let _ = event.draw.text(
-                        &WorldText::new([at[0], max[1] + 0.35, at[2]], label, color, depth)
-                            .scale(0.44)
-                            .scale_with_distance()
-                            .background(),
+                        &WorldText::new(
+                            [at[0], f64::from(p.y) + 0.5, at[2]],
+                            label,
+                            u32::MAX,
+                            depth,
+                        )
+                        .scale_with_distance(),
                     );
                 }
             }

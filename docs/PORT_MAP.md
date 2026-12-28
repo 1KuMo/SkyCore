@@ -149,6 +149,20 @@ Validation Linux isolée : bascule du viseur et du scoreboard sans
 redémarrage depuis F8. Les cartes de zone et de donjon sont couvertes par
 des instantanés Tab de test ; le rendu sur Hypixel reste à vérifier.
 
+### Donjons : repères et audio du preset
+
+- **Stella 1.0.8** : secrets dessinés au trait de 3 px, couleurs du preset et
+  libellés blancs au centre. Les routes restent désactivées. Les portes du
+  blood rush utilisent le contour 3×3×4 et les couleurs rouge/vert selon
+  la clé. Le repère de la Fairy Room vise le passage d'entrée, puis le
+  rendu revient aux portes réelles de la salle une fois à l'intérieur.
+  Les repères du rush s'arrêtent à l'ouverture de la Blood Door.
+- **Audio** : les gains du profil Enhanced Sound Control sont appliqués aux
+  sons vanilla correspondants. En donjon, les sons de mort des mobs sont
+  coupés par identifiant, quelle que soit leur catégorie audio. Les procs
+  Spirit, Bonzo et Phoenix utilisent le `note_block.pling` d'Odin ; le
+  volume de l'interface doit être audible pour l'entendre.
+
 ## F8 Stella — 19 décembre
 
 Écran en colonnes, renderer Lumina natif et police Montserrat du JAR.
