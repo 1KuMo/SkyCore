@@ -332,6 +332,7 @@ pub fn panels() -> Vec<Panel> {
             label: "Visuals",
             groups: vec![
                 group("EntityCrosshair", Some("/visuals/prism_crosshair"), vec![]),
+                group("Mute Duplex Shot Sound", Some("/audio/mute_duplex"), vec![]),
                 group("Lava to Water", Some("/visuals/lava_to_water"), vec![]),
                 group(
                     "Etherwarp Overlay",

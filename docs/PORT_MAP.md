@@ -162,6 +162,14 @@ des instantanés Tab de test ; le rendu sur Hypixel reste à vérifier.
   coupés par identifiant, quelle que soit leur catégorie audio. Les procs
   Spirit, Bonzo et Phoenix utilisent le `note_block.pling` d'Odin ; le
   volume de l'interface doit être audible pour l'entendre.
+- **F8 → Visuals → Mute Duplex Shot Sound** : filtre local actif par défaut
+  quand le joueur tient un Terminator avec Duplex (`ultimate_reiterate`).
+  Il laisse passer le premier son de tir et coupe un second
+  `minecraft:entity.arrow.shoot` proche dans les 150 ms. Il ne modifie
+  ni les flèches ni les dégâts. Validé en client natif isolé avec deux sons
+  envoyés par un serveur de test : le premier est joué, et les deux
+  passent sans Duplex ou quand le filtre est désactivé dans F8. La
+  signature audio exacte d'Hypixel reste à confirmer en partie.
 
 ## F8 Stella — 19 décembre
 

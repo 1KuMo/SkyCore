@@ -119,6 +119,7 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
     config.skysoft_layout = value["skysoft_layout"].clone();
     config.custom_scoreboard = value["prism_hud"]["scoreboard"].as_bool().unwrap_or(true);
     config.custom_tab = value["prism_hud"]["tab"].as_bool().unwrap_or(true);
+    config.mute_duplex = value["audio"]["mute_duplex"].as_bool().unwrap_or(true);
     config.masks = mask_hud::Settings::load(&value["mask_hud"]);
     config.inventory_buttons = value["inventory_buttons"]["enabled"]
         .as_bool()
