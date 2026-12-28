@@ -94,13 +94,14 @@ HORIZON_LAUNCHER_DEVELOPER_SDK=/path/to/local-sdk \
   python3 tools/build_native.py --instance SkyCore-Test --trust-native-code
 ```
 
-Launch with `HORIZON_LEGACY_LAVA_EXIT=1` and the appropriate older server
-protocol. For example, `HORIZON_SERVER_PROTOCOL=775` selects the Java 26.1
-adapter. `--version` can launch the resulting native build with an existing
-instance's settings without changing its selected version:
+For Hypixel SkyBlock, launch with `HORIZON_SERVER_PROTOCOL=776` (Java 26.2),
+which meets SkyBlock's minimum supported version. `HORIZON_LEGACY_LAVA_EXIT=1`
+enables the patch with this adapter. `--version` can launch the resulting
+native build with an existing instance's settings without changing its
+selected version:
 
 ```bash
-HORIZON_LEGACY_LAVA_EXIT=1 HORIZON_SERVER_PROTOCOL=775 \
+HORIZON_LEGACY_LAVA_EXIT=1 HORIZON_SERVER_PROTOCOL=776 \
   horizon-launcher play --instance skyblock --version <native-build>
 ```
 
