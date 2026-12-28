@@ -1,5 +1,6 @@
 {
-  "visuals": {"lava_to_water": false},
+  "visuals": {"lava_to_water": false, "prism_crosshair": true},
+  "prism_hud": {"scoreboard": true, "tab": true},
   "ability_overlays": {
     "etherwarp": true,
     "etherwarp_show_fail": true,

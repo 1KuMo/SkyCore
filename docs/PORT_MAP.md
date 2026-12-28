@@ -129,6 +129,26 @@ Validation Linux isolée (`native-050b304-f5203ec63eba`) : fond sous le seul
 loadout équipé, pet actif reconnu par le lore et par `petInfo` sur deux pages,
 et contrôle sans surlignage dans un coffre ordinaire.
 
+## Viseur, scoreboard et Tab du preset Prism
+
+- **F8 → Visuals → EntityCrosshair** : dessin blanc courant de la version
+  2.5.0, matrice 15×15 centrée à 80 %, identique sur les entités. Désactivé,
+  Horizon rend le sprite du pack avec son pipeline normal.
+- **F8 → HUD & Layout → Custom Scoreboard** : à droite, centré en hauteur,
+  avec fond noir translucide arrondi et ombre de texte comme dans
+  Custom Scoreboard 1.14.2. Les champs disponibles du scoreboard et du
+  Tab sont réordonnés ; les lignes serveur inconnues restent visibles.
+  Les actions Java et les données de compte non reçues ne sont pas importées.
+- **F8 → HUD & Layout → Skyblocker Custom Tab** : Tab vanilla par défaut ;
+  maintenir **M** avec la touche de liste des joueurs ouvre la vue
+  personnalisée, style Minimal centré à 91 %, avec cartes de zone et de
+  donjon à partir du Tab reçu. Le raccourci est réglable dans les contrôles.
+  Si les données ne permettent pas de construire les cartes, le Tab vanilla reste utilisable.
+
+Validation Linux isolée : bascule du viseur et du scoreboard sans
+redémarrage depuis F8. Les cartes de zone et de donjon sont couvertes par
+des instantanés Tab de test ; le rendu sur Hypixel reste à vérifier.
+
 ## F8 Stella — 19 décembre
 
 Écran en colonnes, renderer Lumina natif et police Montserrat du JAR.

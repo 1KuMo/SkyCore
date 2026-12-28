@@ -1,5 +1,15 @@
 # Skyblocker live dungeon score
 
+## Minimal Tab HUD reference
+
+The Tab view in `src/prism_hud.rs` refers to **6.12.0-beta.3+26.2**
+`TabHud`, `PlayerListManager`, `CenteredWidgetPositioner`, and the
+`Dungeon*Widget` classes. It builds cards from the received player list and
+footer through Horizon, including the dungeon-specific row positions. The
+91% scale, centered Minimal styling, item icons and vanilla-Tab default
+follow the active preset. It does not import profile caches, Java assets,
+custom widget configuration screens or other Skyblocker HUD layers.
+
 ## Ender Chest/backpack previews and Croesus lore
 
 `src/storage_pages.rs` and `src/storage_viewer.rs` adapt

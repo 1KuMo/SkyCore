@@ -133,6 +133,9 @@ mod leap_ui;
 mod loadout_highlight;
 mod map_style;
 mod menu_fps;
+pub mod prism_crosshair;
+mod prism_hud;
+pub use prism_hud::observe_prism_tab_key;
 mod zoom;
 pub use devices::{observe_active_device_name, take_device_completion_title};
 pub use menu_fps::override_limit as menu_fps_override;
@@ -592,6 +595,8 @@ struct Config {
     leap_menu: bool,
     skysoft_pet: bool,
     skysoft_information: skysoft_server_info::Settings,
+    custom_scoreboard: bool,
+    custom_tab: bool,
     skysoft_layout: serde_json::Value,
     stop_heart_bobbing: bool,
     masks: mask_hud::Settings,
@@ -664,6 +669,8 @@ impl Default for Config {
                 skysoft_hud::information_config(),
             ),
             skysoft_layout: serde_json::Value::Null,
+            custom_scoreboard: true,
+            custom_tab: true,
             stop_heart_bobbing: true,
             masks: mask_hud::Settings::default(),
             inventory_buttons: true,
@@ -1191,6 +1198,7 @@ struct HudState {
 }
 
 struct State {
+    prism_hud: Mutex<prism_hud::View>,
     terminals: Mutex<terminals::Solver>,
     devices: Mutex<devices::Devices>,
     item_tooltips: Mutex<item_tooltips::Tooltips>,
@@ -1259,6 +1267,7 @@ struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
+            prism_hud: Mutex::new(prism_hud::View::default()),
             terminals: Mutex::new(terminals::Solver::default()),
             devices: Mutex::new(devices::Devices::default()),
             item_tooltips: Mutex::new(item_tooltips::Tooltips::default()),
@@ -2080,6 +2089,10 @@ impl Hooks for State {
     }
 
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+        registrar.register_key_mapping(
+            mod_api::KeyRegistration::new("tab_hud_modifier", "key.keyboard.m")
+                .label("key.skyblock_core.tab_hud_modifier"),
+        );
         registrar.register_key_mapping(
             mod_api::KeyRegistration::new("zoom", "key.keyboard.left.control")
                 .label("key.skyblock_core.zoom"),
@@ -3020,6 +3033,31 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::GuiLayerPreEvent<'_>,
     ) -> Flow {
+        if self.in_skyblock.load(Ordering::Relaxed)
+            && matches!(
+                event.layer,
+                "minecraft:scoreboard_sidebar" | "minecraft:tab_list"
+            )
+        {
+            let config = self.config.get_or_init(|| load_config(host));
+            let rendered = match event.layer {
+                "minecraft:scoreboard_sidebar" if config.custom_scoreboard => {
+                    self.prism_hud.lock().unwrap().sidebar(event.draw)
+                }
+                "minecraft:tab_list"
+                    if config.custom_tab
+                        && host.playing()
+                        && host.is_down(MOD_ID, "tab_hud_modifier")
+                        && prism_hud::player_list_down() =>
+                {
+                    self.prism_hud.lock().unwrap().tab(host, event.draw)
+                }
+                _ => false,
+            };
+            if rendered {
+                event.cancelled = true;
+            }
+        }
         if skysoft_hud::layer_pre(host, event.layer, event.draw) {
             event.cancelled = true;
         }
