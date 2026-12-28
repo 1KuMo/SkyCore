@@ -155,6 +155,19 @@ impl State {
         let skyblock =
             host.local_player().is_some() && (sidebar_skyblock || lower_tab.contains("skyblock"));
         self.in_skyblock.store(skyblock, Ordering::Relaxed);
+        let hypixel = host
+            .client_session()
+            .client_server()
+            .and_then(|server| server.address)
+            .is_some_and(|address| {
+                let hostname = address
+                    .split(':')
+                    .next()
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
+                hostname == "hypixel.net" || hostname.ends_with(".hypixel.net")
+            });
+        command_completion::scope(skyblock, hypixel);
         let sidebar = if skyblock && config.custom_scoreboard {
             host.client_session().client_sidebar()
         } else {
@@ -181,13 +194,19 @@ impl State {
             .lock()
             .unwrap()
             .flush_notification(host, &config.devices);
-        self.economy.lock().unwrap().tick(
-            host,
-            skyblock,
-            &config.economy,
-            config.auction_clipboard,
-            config.storage_previews,
-        );
+        {
+            let mut economy = self.economy.lock().unwrap();
+            economy.tick(
+                host,
+                skyblock,
+                &config.economy,
+                config.auction_clipboard,
+                config.storage_previews,
+            );
+            if skyblock && command_completion::enabled() {
+                command_completion::update_market(&economy.market);
+            }
+        }
         skysoft_layout::configure(&config.skysoft_layout);
         let local_name = client_local_name(host).unwrap_or_default();
         if in_catacombs {
@@ -286,7 +305,10 @@ impl State {
             dungeon_score::play_alert(host, &config.dungeon_hud);
         }
         if in_catacombs
-            && (config.dungeon_minimap || config.leap_map || config.dungeon_hud.needs_map())
+            && (config.dungeon_minimap
+                || config.leap_map
+                || config.dungeon_hud.needs_map()
+                || config.room_clear_alerts)
             && due_after(&self.last_map_update, Duration::from_millis(300))
         {
             let id = dungeon_map_id(host);
@@ -295,6 +317,27 @@ impl State {
             let image = data.and_then(|snapshot| {
                 let map = snapshot.data;
                 let entrance = map_style::entrance_on_map(&map.colors);
+                let current = host
+                    .local_player()
+                    .and_then(|player| player.entity().position(host))
+                    .and_then(|position| {
+                        self.projection.lock().unwrap().clone().filter(|room| {
+                            room.tiles
+                                .contains(&(dungeon_tile(position[0]), dungeon_tile(position[2])))
+                        })
+                    });
+                if self.map_context.lock().unwrap().observe_room_progress(
+                    &map.colors,
+                    entrance,
+                    current.as_ref(),
+                    config.room_clear_alerts,
+                ) && host.playing()
+                {
+                    let _ = host.play_local_sound(
+                        &mod_api::SoundPlay::ui("minecraft:block.note_block.pling"),
+                        0,
+                    );
+                }
                 if config.dungeon_hud.needs_map()
                     && let Some(level) = dungeon_map_level(host)
                     && let Some(entrance) = entrance
@@ -325,7 +368,7 @@ impl State {
                 .unwrap()
                 .run_started
                 .get_or_insert_with(Instant::now);
-            if (config.dungeon_minimap || config.leap_map)
+            if (config.dungeon_minimap || config.leap_map || config.room_clear_alerts)
                 && due_after(&self.last_party_scan, Duration::from_secs(1))
             {
                 let entities = dungeon_map_level(host)

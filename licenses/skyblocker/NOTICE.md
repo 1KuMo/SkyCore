@@ -21,6 +21,10 @@ stale prices incomplete and requires a known cost to recommend a chest.
 `src/croesus_runs.rs` also references `CroesusHelper` for the gray and red
 run states. SkyCore paints these below the head models.
 
+`src/command_completion.rs` references 6.12.0-beta.3 `AuctionBazaarAutocomplete`
+and `SearchOverManager` for the item command aliases and Bazaar/auction
+separation. It uses SkyCore’s existing market sources and Horizon chat completion.
+
 ## Ender Chest/backpack previews and Croesus lore
 
 `src/storage_pages.rs` and `src/storage_viewer.rs` adapt

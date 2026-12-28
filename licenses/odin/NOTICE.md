@@ -30,6 +30,11 @@ records file.
 `src/terracotta_timer.rs` adapts `TerracottaTimer` from the same commit, with
 server block updates and fixed-size 3D text in Horizon.
 
+The room notifications in `src/map_style.rs` reference Odin 0.3.6 `RoomClear`
+and `PlayerUtils.alert`: white `Room Cleared!`, green `Room Complete!`,
+a pling, and a 20-tick hold followed by five fade-out ticks. SkyCore uses
+received map pixels and room-local secret counts, with its own HUD layer.
+
 `src/ability_overlays.rs` adapts `features/impl/render/GyroWand.kt` and
 the voxel targeting behavior of `Etherwarp.kt` from the same commit, using
 Horizon world geometry for the 64-segment cylinder and the observed Witch

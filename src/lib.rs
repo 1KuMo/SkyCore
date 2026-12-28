@@ -86,6 +86,8 @@ pub use chat_compaction::{
     identify as identify_chat_line,
 };
 mod chest_profit;
+mod command_completion;
+pub use command_completion::suggest as skyblock_command_suggestions;
 mod class_ability;
 pub use class_ability::take as take_class_ability;
 mod detexturify;
@@ -631,6 +633,7 @@ struct Config {
     player_classes: bool,
     strict_dungeon_stars: bool,
     room_analysis: bool,
+    room_clear_alerts: bool,
     dungeon_star_scan: bool,
     dungeon_secrets: bool,
     puzzle_blaze: bool,
@@ -705,6 +708,7 @@ impl Default for Config {
             player_classes: false,
             strict_dungeon_stars: false,
             room_analysis: true,
+            room_clear_alerts: true,
             dungeon_star_scan: true,
             dungeon_secrets: true,
             puzzle_blaze: true,
@@ -3098,6 +3102,9 @@ impl Hooks for State {
         if !in_catacombs {
             return;
         }
+        if config.room_clear_alerts && host.playing() {
+            self.map_context.lock().unwrap().draw_room_alert(event.draw);
+        }
         if config.puzzle_quiz
             && host.playing()
             && let Some(level) = dungeon_map_level(host)
@@ -3190,6 +3197,7 @@ impl Hooks for State {
         }
         let line = clean_zone_text(&event.message.plain());
         if event.system && !event.overlay {
+            command_completion::observe_friends(&event.message, &line);
             mask_hud::chat(host, &line);
             if self.in_skyblock.load(Ordering::Relaxed) {
                 let config = self.config.get_or_init(|| load_config(host));
@@ -3231,6 +3239,12 @@ impl Hooks for State {
         }
         if event.overlay
             && let Some(room) = self.projection.lock().unwrap().as_ref()
+            && let Some(position) = host
+                .local_player()
+                .and_then(|player| player.entity().position(host))
+            && room
+                .tiles
+                .contains(&(dungeon_tile(position[0]), dungeon_tile(position[2])))
         {
             self.map_context
                 .lock()

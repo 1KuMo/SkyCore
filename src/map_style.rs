@@ -1,7 +1,7 @@
 //! Skyblocker DungeonMap / DungeonMapLabels / DungeonMapTexture visual rules.
 use super::*;
 use mod_api::{
-    GuiDraw,
+    DrawContext, GuiDraw,
     client::hud_layout::{Blend, PoseOp},
 };
 
@@ -28,6 +28,15 @@ pub(super) struct MapHudContext {
     rooms: HashMap<String, RoomProjection>,
     secrets: HashMap<String, (u32, u32)>,
     players: Vec<MapPlayer>,
+    room_progress: Option<(String, RoomProgress)>,
+    clear_alert: Option<(RoomProgress, Instant)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum RoomProgress {
+    Unchecked,
+    Cleared,
+    Complete,
 }
 
 #[derive(Clone)]
@@ -107,6 +116,16 @@ fn pixel(pixels: &[u8], x: i32, y: i32) -> Option<u8> {
         return None;
     }
     pixels.get((x + y * 128) as usize).copied()
+}
+
+fn checkmark(pixels: &[u8], calibration: Calibration, tile: (i32, i32)) -> Option<(u8, [i32; 2])> {
+    let [x, y] = calibration.tile(tile);
+    let center = calibration.size / 2;
+    (0..center).find_map(|offset| {
+        let at = [x + center, y + center + offset];
+        let color = pixel(pixels, at[0], at[1])?;
+        matches!(color, 34 | 30 | 18).then_some((color, at))
+    })
 }
 
 fn hide_checkmark(source: &[u8], display: &mut [u8], start: [i32; 2], room_color: u8) {
@@ -422,6 +441,88 @@ impl MapHudContext {
         })
     }
 
+    fn secrets_complete(&self, room: &str) -> bool {
+        self.secrets
+            .get(room)
+            .is_some_and(|(found, total)| *total > 0 && found == total)
+    }
+
+    pub(super) fn observe_room_progress(
+        &mut self,
+        pixels: &[u8],
+        entrance: Option<([i32; 2], i32)>,
+        current: Option<&RoomProjection>,
+        enabled: bool,
+    ) -> bool {
+        let Some((room, calibration)) = current
+            .filter(|room| !matches!(room.room.as_str(), "Entrance" | "Fairy" | "Blood"))
+            .zip(self.calibration(entrance))
+            .filter(|_| enabled)
+        else {
+            self.room_progress = None;
+            self.clear_alert = None;
+            return false;
+        };
+        let mut next = RoomProgress::Unchecked;
+        for &tile in &room.tiles {
+            let [x, y] = calibration.tile(tile);
+            if !matches!(pixel(pixels, x, y), Some(63 | 62 | 66 | 82 | 74)) {
+                continue;
+            }
+            match checkmark(pixels, calibration, tile).map(|(color, _)| color) {
+                Some(30) => next = RoomProgress::Complete,
+                Some(34) if self.secrets_complete(&room.room) => next = RoomProgress::Complete,
+                Some(34) => next = next.max(RoomProgress::Cleared),
+                _ => {}
+            }
+        }
+        if let Some((name, previous)) = &mut self.room_progress
+            && *name == room.room
+        {
+            if next <= *previous {
+                return false;
+            }
+            *previous = next;
+            self.clear_alert = Some((next, Instant::now()));
+            return true;
+        }
+        self.room_progress = Some((room.room.clone(), next));
+        self.clear_alert = None;
+        false
+    }
+
+    pub(super) fn draw_room_alert(&self, draw: &mut dyn DrawContext) {
+        let Some((progress, started)) = self.clear_alert else {
+            return;
+        };
+        let alpha = ((1.25 - started.elapsed().as_secs_f32()) / 0.25).clamp(0.0, 1.0);
+        if alpha <= 0.0 {
+            return;
+        }
+        let (label, rgb) = if progress == RoomProgress::Complete {
+            ("Room Complete!", 0x55ff55)
+        } else {
+            ("Room Cleared!", 0xffffff)
+        };
+        let [w, h] = draw.size();
+        let x = -draw.text_width(label) / 2.0;
+        let color = (alpha * 255.0) as u32 * 0x1000000 | rgb;
+        let _ = draw.gui_paint(&[
+            GuiDraw::Push(vec![
+                PoseOp::Translate(w / 2.0, h / 2.0),
+                PoseOp::Scale(4.0, 4.0),
+            ]),
+            GuiDraw::Text {
+                text: Text::literal(label),
+                x: x as i32,
+                y: -10,
+                color,
+                shadow: true,
+            },
+            GuiDraw::Pop,
+        ]);
+    }
+
     pub(super) fn render_pixels_and_labels(
         &self,
         host: &dyn ClientHost,
@@ -456,19 +557,14 @@ impl MapHudContext {
             for &tile in &room.tiles {
                 let [left, top] = calibration.tile(tile);
                 room_color = room_color.or_else(|| pixel(pixels, left, top));
-                for offset in 0..size / 2 {
-                    let at = [left + size / 2, top + size / 2 + offset];
-                    if let Some(color @ (34 | 30 | 18)) = pixel(pixels, at[0], at[1]) {
-                        check = Some((color, at));
-                        break;
-                    }
-                }
+                check = checkmark(pixels, calibration, tile);
                 if check.is_some() {
                     break;
                 }
             }
             let color = match check.map(|(color, _)| color) {
                 Some(30) => 0xff00ff00,
+                Some(34) if self.secrets_complete(&room.room) => 0xff00ff00,
                 Some(34) => 0xffffffff,
                 Some(18) => 0xffff0000,
                 _ => 0xff808080,
@@ -713,6 +809,52 @@ mod tests {
         context.observe_actionbar("Doors", "2,000/2,000❤   Secrets   300/300✎");
         assert_eq!(context.secrets.get("Doors"), Some(&(1, 5)));
         assert_eq!(context.secrets.get("Gold"), Some(&(1, 1)));
+    }
+
+    #[test]
+    fn room_alerts_follow_the_white_and_green_transitions_once() {
+        let room = RoomProjection {
+            room: "Test".into(),
+            origin_x: -168,
+            origin_z: -200,
+            rotation: 0,
+            width: 1,
+            height: 1,
+            pivot_x: 0,
+            pivot_z: 0,
+            terracotta: [0; 3],
+            terracotta_found: true,
+            pivot_from_chests: false,
+            tiles: HashSet::from([(1, 0)]),
+        };
+        let entrance = Some(([20, 20], 16));
+        let mut context = MapHudContext {
+            entrance: Some([-200, -200]),
+            ..Default::default()
+        };
+        let mut pixels = vec![63; 128 * 128];
+        let center = 48 + 28 * 128;
+        assert!(!context.observe_room_progress(&pixels, entrance, Some(&room), true));
+        pixels[center] = 34;
+        assert!(context.observe_room_progress(&pixels, entrance, Some(&room), true));
+        assert!(matches!(
+            context.clear_alert,
+            Some((RoomProgress::Cleared, _))
+        ));
+        assert!(!context.observe_room_progress(&pixels, entrance, Some(&room), true));
+        context.observe_actionbar("Another Room", "1/1 Secrets");
+        assert!(!context.observe_room_progress(&pixels, entrance, Some(&room), true));
+        context.observe_actionbar("Test", "1/1 Secrets");
+        assert!(context.observe_room_progress(&pixels, entrance, Some(&room), true));
+        assert!(matches!(
+            context.clear_alert,
+            Some((RoomProgress::Complete, _))
+        ));
+        pixels[center] = 30;
+        assert!(!context.observe_room_progress(&pixels, entrance, Some(&room), true));
+        assert!(!context.observe_room_progress(&pixels, entrance, Some(&room), false));
+        assert!(context.clear_alert.is_none());
+        assert!(!context.observe_room_progress(&pixels, entrance, Some(&room), true));
     }
 
     #[test]

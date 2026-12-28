@@ -101,6 +101,12 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
     );
     let mut config = Config::default();
     config.profile_viewer = value["profile_viewer"]["enabled"].as_bool().unwrap_or(true);
+    command_completion::configure(
+        value["chat_tools"]["command_completion"]
+            .as_bool()
+            .unwrap_or(true),
+        config.profile_viewer,
+    );
     skysoft_hud::configure_chat_tools(&value["chat_tools"]);
     config.croesus_runs = value["inventory_features"]["croesus_runs"]
         .as_bool()
@@ -253,6 +259,7 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
         .and_then(serde_json::Value::as_object)
     {
         config.room_analysis = bool_field(o, "room_analysis", true);
+        config.room_clear_alerts = bool_field(o, "room_clear_alerts", true);
         config.dungeon_star_scan = bool_field(o, "starred_mobs", true);
         config.dungeon_secrets = bool_field(o, "secrets", true);
         config.highlight_secret_bats = bool_field(o, "highlight_secret_bats", true);

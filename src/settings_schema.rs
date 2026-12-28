@@ -134,6 +134,11 @@ pub fn panels() -> Vec<Panel> {
                     vec![],
                 ),
                 group("Alerts", Some("/dungeon_features/alerts"), vec![]),
+                group(
+                    "Room Clear Alerts",
+                    Some("/dungeon_features/room_clear_alerts"),
+                    vec![],
+                ),
             ],
         },
         Panel {
@@ -724,6 +729,11 @@ pub fn panels() -> Vec<Panel> {
             group(
                 "Profile Viewer (/pv)",
                 Some("/profile_viewer/enabled"),
+                vec![],
+            ),
+            group(
+                "Command Autocomplete",
+                Some("/chat_tools/command_completion"),
                 vec![],
             ),
         ],

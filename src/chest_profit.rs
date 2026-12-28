@@ -329,6 +329,8 @@ pub fn reward(m: &Market, items: &[Reward], settings: &Settings) -> Profit {
     }
     p
 }
+const BEST_CHEST_COLOR: u32 = 0x8040c440;
+
 /// Rank the available net estimates. A missing reward price is shown as an
 /// estimate on that chest; a missing opening cost makes it unrankable.
 pub fn highlights(values: &[(usize, Profit)], m: &Market) -> Vec<(usize, u32)> {
@@ -339,7 +341,7 @@ pub fn highlights(values: &[(usize, Profit)], m: &Market) -> Vec<(usize, u32)> {
     ranked.sort_by(|(ai, a), (bi, b)| b.value.total_cmp(&a.value).then(ai.cmp(bi)));
     let mut out = Vec::new();
     if let Some((slot, _)) = ranked.first() {
-        out.push((*slot, 0x8040c440));
+        out.push((*slot, BEST_CHEST_COLOR));
     }
     if let Some((slot, p)) = ranked.get(1) {
         if p.value > m.sell("DUNGEON_CHEST_KEY").unwrap_or(0.0) * 2.0 {
@@ -355,6 +357,12 @@ struct RunKey {
     slot: usize,
     name: String,
     details: Vec<String>,
+}
+
+struct SavedHighlight {
+    tier: &'static str,
+    slot: usize,
+    color: u32,
 }
 
 fn opening_state(lines: &[String]) -> Option<crate::croesus_runs::Opened> {
@@ -376,7 +384,7 @@ pub struct View {
     run: Option<RunKey>,
     opened: Option<crate::croesus_runs::Opened>,
     claimed_tier: Option<&'static str>,
-    suggestions: HashMap<RunKey, Vec<(&'static str, u32)>>,
+    suggestions: HashMap<RunKey, Vec<SavedHighlight>>,
 }
 impl View {
     pub fn observe_click(&mut self, host: &dyn mod_api::ClientHost, menu: mod_api::MenuRef) {
@@ -595,16 +603,33 @@ impl View {
             Some(crate::croesus_runs::Opened::One | crate::croesus_runs::Opened::Two)
         );
         if let Some(run) = &self.run
-            && claimed
             && let Some(saved) = self.suggestions.get(run)
         {
-            return tiers
-                .iter()
-                .filter_map(|(slot, tier)| {
-                    let (_, color) = saved.iter().find(|(saved_tier, _)| saved_tier == tier)?;
-                    Some((*slot, *color))
+            let best = saved.iter().find(|entry| entry.color == BEST_CHEST_COLOR);
+            let best_is_unpriced = best.is_some_and(|best| {
+                !tiers.iter().any(|(slot, tier)| {
+                    *tier == best.tier
+                        && values
+                            .iter()
+                            .any(|(index, profit)| index == slot && profit.cost.is_some())
                 })
-                .collect();
+            });
+            if claimed || best_is_unpriced {
+                return saved
+                    .iter()
+                    .filter_map(|entry| {
+                        if let Some((slot, _)) = tiers.iter().find(|(_, tier)| *tier == entry.tier)
+                        {
+                            return Some((*slot, entry.color));
+                        }
+                        // A claimed chest can become a placeholder. Keep its saved
+                        // slot only if the server hasn't put another chest there.
+                        (entry.color == BEST_CHEST_COLOR
+                            && !tiers.iter().any(|(slot, _)| *slot == entry.slot))
+                        .then_some((entry.slot, entry.color))
+                    })
+                    .collect();
+            }
         }
         // If a server hides a claimed chest's price, the remaining chests
         // cannot tell us which chest would have won the original ranking.
@@ -631,7 +656,11 @@ impl View {
                     .iter()
                     .filter_map(|(slot, color)| {
                         let (_, tier) = tiers.iter().find(|(index, _)| index == slot)?;
-                        Some((*tier, *color))
+                        Some(SavedHighlight {
+                            tier,
+                            slot: *slot,
+                            color: *color,
+                        })
                     })
                     .collect(),
             );
@@ -838,8 +867,26 @@ mod tests {
         assert_eq!(view.recommendations(&reopened, &tiers, &market), expected);
         assert_eq!(
             view.recommendations(&reopened[1..], &tiers[1..], &market),
-            vec![(12, 0x80ffff00)]
+            expected
         );
+        assert_eq!(
+            view.recommendations(&[(11, reopened[1].1.clone())], &[(11, "Gold")], &market),
+            vec![(11, 0x80ffff00)]
+        );
+        assert_eq!(
+            view.recommendations(
+                &[(14, reopened[0].1.clone()), reopened[1].clone()],
+                &[(14, "Bedrock"), (12, "Gold")],
+                &market
+            ),
+            vec![(14, BEST_CHEST_COLOR), (12, 0x80ffff00)]
+        );
+        view.opened = Some(Opened::None);
+        assert_eq!(
+            view.recommendations(&reopened[1..], &tiers[1..], &market),
+            expected
+        );
+        view.opened = Some(Opened::One);
         view.suggestions.clear();
         assert!(
             view.recommendations(&reopened[1..], &tiers[1..], &market)
