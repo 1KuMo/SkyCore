@@ -19,20 +19,10 @@ def run(*args, cwd=None, capture=False):
 def link_directory(link, target):
     """Create a directory link without Windows Developer Mode privileges."""
     if os.name == "nt":
-        env = dict(
-            os.environ,
-            SKYCORE_LINK_PARENT=str(link.parent.resolve()),
-            SKYCORE_LINK_NAME=link.name,
-            SKYCORE_TARGET=str(target.resolve(strict=True)),
-        )
-        subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-             "$ErrorActionPreference = 'Stop'; "
-             "Set-Location -LiteralPath $env:SKYCORE_LINK_PARENT; "
-             "New-Item -ItemType Junction -Path '.' -Name $env:SKYCORE_LINK_NAME "
-             "-Target $env:SKYCORE_TARGET | Out-Null"],
-            env=env, check=True,
-        )
+        # Use the Windows CPython primitive so paths are passed literally.
+        from _winapi import CreateJunction
+
+        CreateJunction(str(target.resolve(strict=True)), str(link.parent.resolve() / link.name))
     else:
         link.symlink_to(target, target_is_directory=True)
 
