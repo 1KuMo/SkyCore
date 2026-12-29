@@ -42,6 +42,11 @@ These are ports/adaptations of selected behaviors, **not complete replacements f
 
 ## Compatibility
 
+For native Horizon **26.3** with the recent SkyCore features, use the
+[`horizon-26.3` branch](https://github.com/1KuMo/SkyCore/tree/horizon-26.3)
+and its [installation guide](https://github.com/1KuMo/SkyCore/blob/horizon-26.3/docs/INSTALL.md).
+The table below applies to `main`.
+
 | Component | Pinned / tested |
 | --- | --- |
 | Minecraft | **26.4.1** |
