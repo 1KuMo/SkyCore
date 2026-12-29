@@ -30,6 +30,13 @@ records file.
 `src/terracotta_timer.rs` adapts `TerracottaTimer` from the same commit, with
 server block updates and fixed-size 3D text in Horizon.
 
+`src/odin_tick_timers.rs` adapts Odin's
+[`TickTimers`](https://github.com/odtheking/Odin/blob/d23a3d6e232535a5ebd0b7e1398d40520bc5966c/src/main/kotlin/com/odtheking/odin/features/impl/boss/TickTimers.kt):
+the Goldor cycle and optional start delay, Storm PY, Pad, Lightning and
+elapsed ticks, Professor Fire Freeze, and server lag. SkyCore uses Horizon's
+existing nonzero server-ping observer and a draggable HUD; no packets are
+added by the timers.
+
 The room notifications in `src/map_style.rs` reference Odin 0.3.6 `RoomClear`
 and `PlayerUtils.alert`: white `Room Cleared!`, green `Room Complete!`,
 a pling, and a 20-tick hold followed by five fade-out ticks. SkyCore uses

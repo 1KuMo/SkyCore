@@ -13,6 +13,19 @@ de salles embarquées servent de repli quand les données du client manquent.
 Voir le [tracker](OPTIMIZATION_TRACKER.md#validation-de-la-branche-horizon-263)
 pour la validation de ce build et le [guide](INSTALL.md) pour le lancer.
 
+**F8 → Boss Overlays → Odin Tick Timers** : Goldor (cycle de 60 ticks) et
+Storm PY (55 ticks avant le crush) sont activés par défaut. Le départ de
+Goldor, Storm Pad, Lightning, le compteur Storm, Fire Freeze du Professeur
+et le retard serveur sont optionnels. Le bloc peut être déplacé et
+redimensionné dans l’éditeur HUD de F8. Les seuils suivent les pings non
+nuls réellement reçus ; changer de monde remet les compteurs à zéro.
+
+Dans **Diagonal**, deux relevés de diagnostic retrouvaient bien les trois
+tuiles, l’orientation et les secrets. Le masquage automatique ne traite
+plus une lecture d’entités indisponible comme une disparition et distingue
+les chauves-souris des objets au sol. `U` indique aussi combien de repères
+de la salle sont déjà masqués.
+
 L’[architecture](ARCHITECTURE.md) indique les modules actuels, et le
 [tracker](OPTIMIZATION_TRACKER.md) donne le build et les résultats de validation
 de référence. Les notes datées ci-dessous décrivent leurs propres snapshots :

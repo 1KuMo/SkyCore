@@ -21,7 +21,7 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Dungeon assistance | Blood Camp markers and timer, Mage Beam particle restoration, manual class-ability trigger, M4 Thorn Mob Counter (25-ring F4 with Include F4) and F6/M6 Terracotta Timer |
 | F7/M7 terminals | Starts With, Select All Colors, Numbers, Panes, Rubix and Melody, with an optional Odin-style GUI; Custom Terminal Interface supports Maximum custom terminals and a 1–3× zoom factor, with hitboxes derived from the same grid as the drawing |
 | F7/M7 devices | Simon Says, Arrow Align and Arrows Device / I4 |
-| Run information | Dungeon splits, live Skyblocker score/rank, Thorn counter, per-pot Terracotta respawn timers in F6/M6, and simultaneous M7 dragon models, outlines, health labels and spawn timers |
+| Run information | Dungeon splits, live score and alerts, Odin tick timers (Goldor and Storm PY on by default), Thorn counter, F6/M6 Terracotta timers and simultaneous M7 dragon overlays |
 | Inventory | Local Item List with search, Info / Recipes / Uses, favorites, slot protection and bindings |
 | Inventory usability | Scrollable text tooltips, enchantment tier/chroma colors, cached Ender Chest/backpack hover previews and manual BIN-price clipboard suggestions |
 | Spirit Leap | Skyblocker-style map and class menu with manual head/keyboard selection |

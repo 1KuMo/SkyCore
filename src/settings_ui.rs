@@ -46,7 +46,7 @@ struct HudSpec {
     fallback: [f32; 3],
     gate: &'static str,
 }
-const HUDS: [HudSpec; 19] = [
+const HUDS: [HudSpec; 20] = [
     HudSpec {
         label: "Dungeon Score / Crypts",
         section: "dungeon_hud",
@@ -127,6 +127,16 @@ const HUDS: [HudSpec; 19] = [
         scale: "",
         gate: "/party_finder/helper_hud",
         ..skysoft_spec("Party Finder Helper", "skysoft_layout/party_finder_helper")
+    },
+    HudSpec {
+        label: "Odin Tick Timers",
+        section: "boss_overlays/odin_tick_timers",
+        x: "x",
+        y: "y",
+        scale: "scale",
+        size: [116.0, 77.0],
+        fallback: crate::odin_tick_timers::POSITION,
+        gate: "/boss_overlays/odin_tick_timers/enabled",
     },
 ];
 const fn skysoft_spec(label: &'static str, section: &'static str) -> HudSpec {

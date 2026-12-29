@@ -104,6 +104,8 @@ pub fn hide_block_particles() -> bool {
     HIDE_BLOCK_PARTICLES.load(Ordering::Relaxed)
 }
 mod boss_hud;
+mod odin_tick_timers;
+pub use odin_tick_timers::server_ping as odin_timer_ping;
 mod party_finder_classes;
 mod terracotta_timer;
 pub use terracotta_timer::{
@@ -1249,7 +1251,7 @@ struct State {
     hidden_waypoints: Mutex<HashSet<String>>,
     starred_entity_ids: Mutex<HashSet<u32>>,
     starred_stand_count: Mutex<usize>,
-    secret_entity_positions: Mutex<HashMap<u32, [f64; 3]>>,
+    secret_entity_positions: Mutex<HashMap<u32, ([f64; 3], &'static str)>>,
     explored_tiles: Mutex<HashMap<(i32, i32), String>>,
     last_party_scan: Mutex<Option<Instant>>,
     dungeon_doors: Mutex<HashMap<[i32; 3], &'static str>>,
@@ -3111,6 +3113,16 @@ impl Hooks for State {
         }
         mask_hud::render(host, event.draw, &config.masks);
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;
+        if host.playing()
+            && let Some(level) = dungeon_map_level(host)
+        {
+            odin_tick_timers::hud(
+                event.draw,
+                &config.boss_overlays.hud.ticks,
+                level,
+                in_catacombs,
+            );
+        }
         if !in_catacombs {
             return;
         }
@@ -3218,6 +3230,9 @@ impl Hooks for State {
                 let dungeon = self.zone.lock().unwrap().in_catacombs;
                 party_helper::chat(host, &event.message, &line, dungeon, &config.party_helper);
                 if dungeon {
+                    if let Some(level) = dungeon_map_level(host) {
+                        odin_tick_timers::observed_chat(level, &line);
+                    }
                     dungeon_score::chat(&line);
                     self.dragons
                         .lock()
@@ -3362,6 +3377,8 @@ impl Hooks for State {
             }
             *self.dungeon_keys.lock().unwrap() = DungeonKeys::default();
             self.explored_tiles.lock().unwrap().clear();
+            self.hidden_waypoints.lock().unwrap().clear();
+            self.secret_entity_positions.lock().unwrap().clear();
             self.reset_puzzle_solvers();
         } else if event.system
             && !event.overlay

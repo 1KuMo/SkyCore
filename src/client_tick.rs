@@ -294,6 +294,7 @@ impl State {
             None
         };
         terracotta_timer::scope(terracotta_scope);
+        odin_tick_timers::scope(dungeon_map_level(host));
         if dungeon_score::tick(
             host.local_player()
                 .and_then(|p| p.level(host))
@@ -450,32 +451,41 @@ impl State {
                                     && projection.terracotta_found
                                 {
                                     let (min, max) = projection_entity_bounds(&projection);
-                                    let current = level
-                                        .entities_in(host, min, max)
-                                        .unwrap_or_default()
-                                        .into_iter()
-                                        .filter_map(|entity| {
-                                            let kind = entity.kind(host)?.id(host);
-                                            if kind != "minecraft:item" && kind != "minecraft:bat" {
-                                                return None;
-                                            }
-                                            Some((entity.id(), entity.position(host)?))
-                                        })
-                                        .collect::<HashMap<_, _>>();
                                     let mut previous = self.secret_entity_positions.lock().unwrap();
-                                    let mut hidden = self.hidden_waypoints.lock().unwrap();
-                                    for (id, position) in previous.drain() {
-                                        if !current.contains_key(&id) {
-                                            hide_secret_near(
-                                                points,
-                                                &projection,
-                                                &mut hidden,
-                                                position,
-                                                3.5,
-                                            );
+                                    if let Some(entities) = level.entities_in(host, min, max) {
+                                        let current = entities
+                                            .into_iter()
+                                            .filter_map(|entity| {
+                                                let category =
+                                                    match entity.kind(host)?.id(host).as_str() {
+                                                        "minecraft:item" => "ITEM",
+                                                        "minecraft:bat" => "BAT",
+                                                        _ => return None,
+                                                    };
+                                                Some((
+                                                    entity.id(),
+                                                    (entity.position(host)?, category),
+                                                ))
+                                            })
+                                            .collect::<HashMap<_, _>>();
+                                        let mut hidden = self.hidden_waypoints.lock().unwrap();
+                                        for (id, (position, category)) in previous.drain() {
+                                            if !current.contains_key(&id)
+                                                && waypoint_in_projection(position, &projection)
+                                            {
+                                                hide_secret_near(
+                                                    points,
+                                                    &projection,
+                                                    &mut hidden,
+                                                    position,
+                                                    category,
+                                                );
+                                            }
                                         }
+                                        *previous = current;
+                                    } else {
+                                        previous.clear();
                                     }
-                                    *previous = current;
                                 }
                             }
                         }
@@ -782,8 +792,9 @@ impl State {
             let in_catacombs = zone_state.in_catacombs;
             let config = self.config.get().expect("config initialized");
             let detection = self.room_detection.lock().unwrap().clone();
-            let active = if in_catacombs {
-                detection.projection.as_ref().map_or(0, |projection| {
+            let (active, hidden_count) = if in_catacombs {
+                let hidden = self.hidden_waypoints.lock().unwrap();
+                detection.projection.as_ref().map_or((0, 0), |projection| {
                     points
                         .iter()
                         .filter(|point| {
@@ -795,10 +806,15 @@ impl State {
                                     .iter()
                                     .any(|category| category == &point.category)
                         })
-                        .count()
+                        .fold((0, 0), |(total, masked), point| {
+                            (
+                                total + 1,
+                                masked + usize::from(hidden.contains(&waypoint_key(point))),
+                            )
+                        })
                 })
             } else {
-                0
+                (0, 0)
             };
             let room = detection.room.as_deref().unwrap_or("INCONNUE");
             let core = detection
@@ -818,9 +834,12 @@ impl State {
                 },
             );
             let _ = host.show_action_bar(Text::literal(format!(
-                "[Waypoints] Room: {room} | Core: {core} | Rot: {rotation} | Points: {active} | {state} | Zone: {}",
+                "[Waypoints] Room: {room} | Core: {core} | Rot: {rotation} | Points: {active} ({hidden_count} hidden) | {state} | Zone: {}",
                 zone_label(&zone)
             )));
+            eprintln!(
+                "skyblock_core: waypoint toggle {state}; room={room}; points={active}; auto-hidden={hidden_count}"
+            );
         }
         for (id, _, command) in SHORTCUTS {
             if host.consume_click(MOD_ID, id) {

@@ -5,6 +5,7 @@ fn observe(game: &Game<'_>, packet: &C) {
             skyblock_core::mask_server_ping(level, p.id);
             skyblock_core::m7_dragon_server_ping(p.id);
             skyblock_core::terracotta_server_ping(level, p.id);
+            skyblock_core::odin_timer_ping(level, p.id);
         }
     }
 }

@@ -259,6 +259,35 @@ pub fn panels() -> Vec<Panel> {
                     vec![],
                 ),
                 group(
+                    "Odin Tick Timers",
+                    Some("/boss_overlays/odin_tick_timers/enabled"),
+                    vec![
+                        toggle("Goldor", "/boss_overlays/odin_tick_timers/goldor"),
+                        toggle(
+                            "Goldor Start",
+                            "/boss_overlays/odin_tick_timers/goldor_start",
+                        ),
+                        toggle("Storm PY", "/boss_overlays/odin_tick_timers/py"),
+                        toggle("Storm Pad", "/boss_overlays/odin_tick_timers/storm_pad"),
+                        toggle(
+                            "Storm Lightning",
+                            "/boss_overlays/odin_tick_timers/storm_lightning",
+                        ),
+                        toggle("Storm Ticks", "/boss_overlays/odin_tick_timers/storm_ticks"),
+                        toggle(
+                            "Professor Fire Freeze",
+                            "/boss_overlays/odin_tick_timers/fire_freeze",
+                        ),
+                        toggle("Server Lag", "/boss_overlays/odin_tick_timers/server_lag"),
+                        toggle(
+                            "Display in Ticks",
+                            "/boss_overlays/odin_tick_timers/display_in_ticks",
+                        ),
+                        toggle("Show Unit", "/boss_overlays/odin_tick_timers/show_symbol"),
+                        toggle("Show Prefix", "/boss_overlays/odin_tick_timers/show_prefix"),
+                    ],
+                ),
+                group(
                     "M7 Dragons",
                     Some("/dungeon_features/m7_dragons/enabled"),
                     vec![

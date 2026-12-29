@@ -73,6 +73,7 @@ pub(super) struct Settings {
     thorn: bool,
     include_f4: bool,
     pub terracottas: bool,
+    pub ticks: crate::odin_tick_timers::Settings,
 }
 
 impl Default for Settings {
@@ -87,6 +88,7 @@ impl Settings {
             thorn: value["thorn_counter"].as_bool().unwrap_or(false),
             include_f4: value["thorn_include_f4"].as_bool().unwrap_or(false),
             terracottas: value["terracotta_timer"].as_bool().unwrap_or(true),
+            ticks: crate::odin_tick_timers::Settings::load(&value["odin_tick_timers"]),
         }
     }
 

@@ -251,18 +251,12 @@ pub(super) fn hide_secret_near(
     projection: &RoomProjection,
     hidden: &mut HashSet<String>,
     position: [f64; 3],
-    radius: f64,
+    category: &str,
 ) {
-    let radius_squared = radius * radius;
+    let radius_squared = 3.5 * 3.5;
     if let Some(point) = points
         .iter()
-        .filter(|point| {
-            point_room_matches(point, &projection.room)
-                && matches!(
-                    point.category.as_str(),
-                    "CHEST" | "ITEM" | "ESSENCE" | "BAT" | "CRYPT" | "PRINCE" | "REDSTONE_KEY"
-                )
-        })
+        .filter(|point| point_room_matches(point, &projection.room) && point.category == category)
         .filter_map(|point| {
             let at = projected_point(point, projection);
             if !point_in_room_bounds(at, projection) {
