@@ -105,6 +105,7 @@ pub fn hide_block_particles() -> bool {
 }
 mod boss_hud;
 mod odin_tick_timers;
+pub use odin_tick_timers::observed_chat as odin_timer_chat;
 pub use odin_tick_timers::server_ping as odin_timer_ping;
 mod party_finder_classes;
 mod terracotta_timer;
@@ -3116,12 +3117,7 @@ impl Hooks for State {
         if host.playing()
             && let Some(level) = dungeon_map_level(host)
         {
-            odin_tick_timers::hud(
-                event.draw,
-                &config.boss_overlays.hud.ticks,
-                level,
-                in_catacombs,
-            );
+            odin_tick_timers::hud(event.draw, &config.boss_overlays.hud.ticks, level);
         }
         if !in_catacombs {
             return;
@@ -3211,6 +3207,14 @@ impl Hooks for State {
         }
     }
 
+    fn client_level_load(
+        &self,
+        _host: &mut dyn ClientHost,
+        _event: &mut mod_api::ClientLevelLoadEvent<'_>,
+    ) {
+        odin_tick_timers::reset();
+    }
+
     fn client_chat_received(
         &self,
         host: &mut dyn ClientHost,
@@ -3230,9 +3234,6 @@ impl Hooks for State {
                 let dungeon = self.zone.lock().unwrap().in_catacombs;
                 party_helper::chat(host, &event.message, &line, dungeon, &config.party_helper);
                 if dungeon {
-                    if let Some(level) = dungeon_map_level(host) {
-                        odin_tick_timers::observed_chat(level, &line);
-                    }
                     dungeon_score::chat(&line);
                     self.dragons
                         .lock()

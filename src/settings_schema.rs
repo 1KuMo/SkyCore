@@ -262,23 +262,6 @@ pub fn panels() -> Vec<Panel> {
                     "Odin Tick Timers",
                     Some("/boss_overlays/odin_tick_timers/enabled"),
                     vec![
-                        toggle("Goldor", "/boss_overlays/odin_tick_timers/goldor"),
-                        toggle(
-                            "Goldor Start",
-                            "/boss_overlays/odin_tick_timers/goldor_start",
-                        ),
-                        toggle("Storm PY", "/boss_overlays/odin_tick_timers/py"),
-                        toggle("Storm Pad", "/boss_overlays/odin_tick_timers/storm_pad"),
-                        toggle(
-                            "Storm Lightning",
-                            "/boss_overlays/odin_tick_timers/storm_lightning",
-                        ),
-                        toggle("Storm Ticks", "/boss_overlays/odin_tick_timers/storm_ticks"),
-                        toggle(
-                            "Professor Fire Freeze",
-                            "/boss_overlays/odin_tick_timers/fire_freeze",
-                        ),
-                        toggle("Server Lag", "/boss_overlays/odin_tick_timers/server_lag"),
                         toggle(
                             "Display in Ticks",
                             "/boss_overlays/odin_tick_timers/display_in_ticks",
@@ -767,5 +750,21 @@ pub fn panels() -> Vec<Panel> {
             ),
         ],
     });
+    let boss = panels
+        .iter_mut()
+        .find(|panel| panel.label == "Boss Overlays")
+        .unwrap();
+    boss.groups
+        .extend(crate::odin_tick_timers::TIMERS.map(|timer| {
+            group(
+                timer.label,
+                Some(timer.toggle),
+                vec![Item {
+                    label: "Move / Resize",
+                    path: timer.toggle,
+                    kind: Kind::HudEditor(timer.layout),
+                }],
+            )
+        }));
     panels
 }

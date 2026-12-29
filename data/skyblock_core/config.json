@@ -233,7 +233,7 @@
       "storm_ticks": false,
       "fire_freeze": false,
       "server_lag": false,
-      "display_in_ticks": true,
+      "display_in_ticks": false,
       "show_symbol": true,
       "show_prefix": true,
       "x": 12,

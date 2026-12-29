@@ -29,7 +29,7 @@ pub(super) fn sidebar_snapshot(host: &dyn ClientHost) -> Option<Sidebar> {
     let level = host.local_player()?.level(host)?;
     let snapshot = SIDEBAR.lock().unwrap();
     let (observed, sidebar) = snapshot.as_ref()?;
-    (*observed == level).then(|| sidebar.clone())
+    (*observed == level && skyblock_title(&sidebar.title)).then(|| sidebar.clone())
 }
 
 static PLAYER_LIST_DOWN: AtomicBool = AtomicBool::new(false);
@@ -43,6 +43,9 @@ pub(super) fn player_list_down() -> bool {
 }
 
 const TITLE: u8 = 0;
+const OBJECTIVE: u8 = 19;
+const SLAYER: u8 = 20;
+const EVENTS: u8 = 22;
 const FOOTER: u8 = 25;
 const UNKNOWN: u8 = 26;
 const TAB_SCALE: f32 = 0.91;
@@ -50,6 +53,12 @@ const TAB_GAP: i32 = 5;
 
 fn plain(text: &Text) -> String {
     crate::clean_zone_text(&text.plain())
+}
+
+fn skyblock_title(title: &Text) -> bool {
+    plain(title)
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| word.eq_ignore_ascii_case("SKYBLOCK"))
 }
 
 fn line_rank(line: &str) -> u8 {
@@ -73,8 +82,8 @@ fn line_rank(line: &str) -> u8 {
         "Cold" => 16,
         "North Stars" => 17,
         "Soulflow" => 18,
-        "Objective" => 19,
-        "Slayer" | "Slayer Quest" => 20,
+        "Objective" => OBJECTIVE,
+        "Slayer" | "Slayer Quest" | "Slayer Quest Started" => SLAYER,
         "Quiver" | "Arrows" => 21,
         "Mayor" => 23,
         "Minister" => 24,
@@ -100,17 +109,22 @@ fn line_rank(line: &str) -> u8 {
             "Dungeon",
             "The Catacombs",
             "Boss:",
-            "Slay the boss",
             "Flight Duration:",
             "Event:",
             "Ends in:",
             "Starts in:",
             "Queue:",
+            "Active Event:",
+            "Next Event:",
+            "Jacob's Contest",
+            "Dark Auction",
+            "Server closing:",
+            "Server Restart:",
         ]
         .iter()
         .any(|prefix| line.starts_with(prefix)) =>
         {
-            22
+            EVENTS
         }
         _ => UNKNOWN,
     }
@@ -121,33 +135,43 @@ struct SidebarRow {
     text: Text,
 }
 
-fn sidebar_rows(sidebar: &Sidebar, tab: Option<&ClientTabList>) -> Vec<SidebarRow> {
+fn sidebar_rows(sidebar: &Sidebar) -> Vec<SidebarRow> {
     let mut rows = vec![SidebarRow {
         rank: TITLE,
         text: sidebar.title.clone(),
     }];
-    let mut previous = UNKNOWN;
+    let mut details = None;
     for line in &sidebar.lines {
         let value = plain(line);
         let value = value.trim();
         if value.is_empty() {
-            previous = UNKNOWN;
+            details = None;
             continue;
         }
         let mut rank = line_rank(value);
-        if rank == UNKNOWN && matches!(previous, 19 | 20) {
-            rank = previous;
+        if rank == UNKNOWN {
+            if let Some((section, remaining)) = details {
+                rank = section;
+                details = (remaining > 1).then_some((section, remaining - 1));
+            }
+        } else {
+            details = match rank {
+                OBJECTIVE | SLAYER => Some((rank, 2)),
+                EVENTS if value.starts_with("Jacob's Contest") => Some((rank, 3)),
+                EVENTS if value.starts_with("Dark Auction") || value.starts_with("Event:") => {
+                    Some((rank, 1))
+                }
+                _ => None,
+            };
         }
         if rank == 2
             && let Some((date, lobby)) = value.split_once(char::is_whitespace)
         {
             let lobby = lobby.trim();
-            if lobby.starts_with('m')
-                && lobby[1..]
-                    .bytes()
-                    .next()
-                    .is_some_and(|b| b.is_ascii_digit())
-            {
+            if lobby.strip_prefix(['m', 's']).is_some_and(|instance| {
+                instance.starts_with(|c: char| c.is_ascii_digit())
+                    && instance.bytes().all(|c| c.is_ascii_alphanumeric())
+            }) {
                 rows.push(SidebarRow {
                     rank: 1,
                     text: colored(format!("Lobby: {lobby}"), "gray", false),
@@ -156,7 +180,6 @@ fn sidebar_rows(sidebar: &Sidebar, tab: Option<&ClientTabList>) -> Vec<SidebarRo
                     rank,
                     text: colored(date, "gray", false),
                 });
-                previous = rank;
                 continue;
             }
         }
@@ -164,24 +187,6 @@ fn sidebar_rows(sidebar: &Sidebar, tab: Option<&ClientTabList>) -> Vec<SidebarRo
             rank,
             text: line.clone(),
         });
-        previous = rank;
-    }
-    if let Some(tab) = tab {
-        for entry in &tab.entries {
-            let value = plain(&entry.display);
-            let rank = line_rank(value.trim());
-            if matches!(rank, 1..=6 | 9 | 14 | 18 | 21 | 23 | 24)
-                && value
-                    .split_once(':')
-                    .is_some_and(|(_, detail)| !detail.trim().is_empty())
-                && !rows.iter().any(|line| line.rank == rank)
-            {
-                rows.push(SidebarRow {
-                    rank,
-                    text: entry.display.clone(),
-                });
-            }
-        }
     }
     rows.sort_by_key(|row| row.rank);
     rows
@@ -623,10 +628,8 @@ pub(super) struct View {
 impl View {
     pub fn update(&mut self, sidebar: Option<Sidebar>, tab: Option<&ClientTabList>, dungeon: bool) {
         let changed_tab = self.tab.as_ref() != tab || self.dungeon != dungeon;
-        if changed_tab || self.sidebar != sidebar {
-            self.rows = sidebar
-                .as_ref()
-                .map_or_else(Vec::new, |sidebar| sidebar_rows(sidebar, tab));
+        if self.sidebar != sidebar {
+            self.rows = sidebar.as_ref().map_or_else(Vec::new, sidebar_rows);
             self.sidebar = sidebar;
         }
         if changed_tab {
@@ -672,35 +675,47 @@ mod tests {
     }
 
     #[test]
-    fn sidebar_groups_received_fields_without_dropping_unknown_server_rows() {
+    fn sidebar_keeps_server_details_with_their_sections() {
         let board = Sidebar {
             title: Text::literal("SKYBLOCK"),
             lines: [
                 "www.hypixel.net",
+                "Jacob's Contest",
+                "Wheat: 137",
+                "",
                 "Purse: 2,000",
                 "Server message",
                 "⏣ Village",
+                "Objective",
+                "Talk to the villagers",
             ]
             .into_iter()
             .map(Text::literal)
             .collect(),
         };
-        let source = tab(&["Profile: Apple", "Bank: 10,000", "Purse: 0", "Mayor: Diana"]);
-        let rows = sidebar_rows(&board, Some(&source));
+        let rows = sidebar_rows(&board);
         let lines: Vec<_> = rows.iter().map(|row| row.text.plain()).collect();
         assert_eq!(
             lines,
             [
                 "SKYBLOCK",
                 "⏣ Village",
-                "Profile: Apple",
                 "Purse: 2,000",
-                "Bank: 10,000",
-                "Mayor: Diana",
+                "Objective",
+                "Talk to the villagers",
+                "Jacob's Contest",
+                "Wheat: 137",
                 "www.hypixel.net",
                 "Server message"
             ]
         );
+    }
+
+    #[test]
+    fn sidebar_uses_current_skyblock_title_instead_of_tab_context() {
+        assert!(skyblock_title(&Text::literal("§6SKYBLOCK ♫")));
+        assert!(!skyblock_title(&Text::literal("HYPIXEL")));
+        assert!(!skyblock_title(&Text::literal("SKYWARS")));
     }
 
     #[test]

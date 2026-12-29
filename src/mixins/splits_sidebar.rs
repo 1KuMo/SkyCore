@@ -22,18 +22,25 @@ fn observe(game: &Game<'_>) {
         }
         let mut lines = Vec::new();
         let sidebar = game.sidebar_objective().and_then(|objective| {
-            let title = objective.display_text();
+            let title = objective.display_text().resolve_legacy();
             lines.push(title.plain());
             let mut styled = Vec::new();
             let board = &game.score.board;
-            for entry in board.list_scores(&objective.name) {
-                if entry.is_hidden() {
-                    continue;
-                }
+            let mut entries = board.list_scores(&objective.name);
+            entries.retain(|entry| !entry.is_hidden());
+            entries.sort_by(|a, b| {
+                b.value.cmp(&a.value).then_with(|| {
+                    a.owner
+                        .to_ascii_lowercase()
+                        .cmp(&b.owner.to_ascii_lowercase())
+                })
+            });
+            for entry in entries.iter().take(15) {
                 let name = match board.players_team(&entry.owner) {
                     Some(team) => team.formatted_name(entry.owner_name()),
                     None => entry.owner_name(),
-                };
+                }
+                .resolve_legacy();
                 lines.push(name.plain());
                 if let Ok(name) = name.try_into_api() {
                     styled.push(name);

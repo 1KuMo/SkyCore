@@ -181,6 +181,9 @@ the terminal closes.
 Toggle or move the FPS, ping, TPS and local clock blocks under **F8 →
 HUD & Layout → SkySoft Server Info / SkySoft Local Clock**.
 
+Under **F8 → Boss Overlays**, every Odin tick timer has its own switch and
+**Move / Resize** button. Goldor Tick and Storm PY are on by default.
+
 SkySoft settings also use `skyblock_core/skysoft_hud.json`. The experimental
 HUD and pet are enabled in the bundled preset. Existing instance overrides
 remain authoritative. HP text can be moved separately under **F8 → SkySoft

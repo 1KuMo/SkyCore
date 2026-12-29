@@ -13,12 +13,15 @@ de salles embarquées servent de repli quand les données du client manquent.
 Voir le [tracker](OPTIMIZATION_TRACKER.md#validation-de-la-branche-horizon-263)
 pour la validation de ce build et le [guide](INSTALL.md) pour le lancer.
 
-**F8 → Boss Overlays → Odin Tick Timers** : Goldor (cycle de 60 ticks) et
-Storm PY (55 ticks avant le crush) sont activés par défaut. Le départ de
-Goldor, Storm Pad, Lightning, le compteur Storm, Fire Freeze du Professeur
-et le retard serveur sont optionnels. Le bloc peut être déplacé et
-redimensionné dans l’éditeur HUD de F8. Les seuils suivent les pings non
-nuls réellement reçus ; changer de monde remet les compteurs à zéro.
+**F8 → Boss Overlays** : Goldor Tick (60 ticks) et Storm PY (95 ticks à
+partir de la première annonce de Storm, comme Odin 0.2.2) sont activés
+par défaut. Goldor Start (104 ticks), Storm Pad, Lightning (560 ticks),
+Storm Ticks, Professor Fire Freeze et Server Lag sont optionnels. Chaque
+compteur a son interrupteur et son bouton **Move / Resize** : déplacer
+avec la souris et redimensionner à la molette. Les compteurs lisent les
+répliques serveur avant les filtres de chat et avancent uniquement sur
+les pings non nuls ; un nouveau monde les réinitialise. Le format par
+défaut est en secondes, comme Odin ; les préférences existantes sont conservées.
 
 Dans **Diagonal**, deux relevés de diagnostic retrouvaient bien les trois
 tuiles, l’orientation et les secrets. Le masquage automatique ne traite
@@ -196,9 +199,13 @@ et contrôle sans surlignage dans un coffre ordinaire.
   Horizon rend le sprite du pack avec son pipeline normal.
 - **F8 → HUD & Layout → Custom Scoreboard** : à droite, centré en hauteur,
   avec fond noir translucide arrondi et ombre de texte comme dans
-  Custom Scoreboard 1.14.2. Les champs disponibles du scoreboard et du
-  Tab sont réordonnés ; les lignes serveur inconnues restent visibles.
-  Les actions Java et les données de compte non reçues ne sont pas importées.
+  Custom Scoreboard 1.14.2. Les lignes visibles du scoreboard courant sont
+  lues dans l’ordre serveur avant d’appliquer l’ordre des sections Prism.
+  Les détails d’objectif et d’événement restent groupés et les lignes
+  inconnues restent visibles. Le Tab alimente son propre HUD ; il ne remplit
+  pas les sections absentes du scoreboard. Hors scoreboard SkyBlock, le
+  rendu natif garde la main. Les données calculées par SkyBlockAPI et les
+  actions Java ne font pas partie de cette adaptation.
 - **F8 → HUD & Layout → Skyblocker Custom Tab** : Tab vanilla par défaut ;
   maintenir **M** avec la touche de liste des joueurs ouvre la vue
   personnalisée, style Minimal centré à 91 %, avec cartes de zone et de

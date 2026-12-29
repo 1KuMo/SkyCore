@@ -8,4 +8,14 @@ fn observe(game: &Game<'_>, packet: &C) {
             skyblock_core::odin_timer_ping(level, p.id);
         }
     }
+    let content = match packet {
+        C::SystemChat(p) if !p.overlay => &p.content,
+        C::DisguisedChat(p) => &p.message,
+        _ => return,
+    };
+    if let Some(level) = game.native_client_level() {
+        let component = horizon_client::scoreboard::tag_to_json(content);
+        let line = horizon_client::scoreboard::comp_text(&component).plain();
+        skyblock_core::odin_timer_chat(level, &line);
+    }
 }

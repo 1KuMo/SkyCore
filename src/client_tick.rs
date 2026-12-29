@@ -294,7 +294,6 @@ impl State {
             None
         };
         terracotta_timer::scope(terracotta_scope);
-        odin_tick_timers::scope(dungeon_map_level(host));
         if dungeon_score::tick(
             host.local_player()
                 .and_then(|p| p.level(host))

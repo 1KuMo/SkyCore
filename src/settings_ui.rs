@@ -46,7 +46,7 @@ struct HudSpec {
     fallback: [f32; 3],
     gate: &'static str,
 }
-const HUDS: [HudSpec; 20] = [
+const HUDS: &[HudSpec] = &[
     HudSpec {
         label: "Dungeon Score / Crypts",
         section: "dungeon_hud",
@@ -128,17 +128,28 @@ const HUDS: [HudSpec; 20] = [
         gate: "/party_finder/helper_hud",
         ..skysoft_spec("Party Finder Helper", "skysoft_layout/party_finder_helper")
     },
+    odin_timer_spec(0),
+    odin_timer_spec(1),
+    odin_timer_spec(2),
+    odin_timer_spec(3),
+    odin_timer_spec(4),
+    odin_timer_spec(5),
+    odin_timer_spec(6),
+    odin_timer_spec(7),
+];
+const fn odin_timer_spec(index: usize) -> HudSpec {
+    let timer = crate::odin_tick_timers::TIMERS[index];
     HudSpec {
-        label: "Odin Tick Timers",
-        section: "boss_overlays/odin_tick_timers",
+        label: timer.label,
+        section: timer.layout,
         x: "x",
         y: "y",
         scale: "scale",
-        size: [116.0, 77.0],
-        fallback: crate::odin_tick_timers::POSITION,
-        gate: "/boss_overlays/odin_tick_timers/enabled",
-    },
-];
+        size: [116.0, 14.0],
+        fallback: [12.0, 92.0, 1.0],
+        gate: timer.toggle,
+    }
+}
 const fn skysoft_spec(label: &'static str, section: &'static str) -> HudSpec {
     HudSpec {
         label,
@@ -600,6 +611,13 @@ impl Screen {
             let [x, y, w, height] = crate::skysoft_layout::editor_rect(key, &self.value, self.size);
             return Rect(x, y, w, height);
         }
+        if let Some(timer) = crate::odin_tick_timers::TIMERS
+            .iter()
+            .find(|timer| timer.layout == h.section)
+        {
+            let [x, y, scale] = timer.position(&self.value["boss_overlays"]["odin_tick_timers"]);
+            return Rect(x, y, h.size[0] * scale, h.size[1] * scale);
+        }
         let x = number(
             &self.value,
             &format!("/{}/{}", h.section, h.x),
@@ -783,7 +801,13 @@ impl Screen {
                     return;
                 }
                 let path = format!("/{}/{}", h.section, h.scale);
-                let s = (number(&self.value, &path, h.fallback[2])
+                let current_scale = self.hud_rect(i).2 / h.size[0];
+                let default_scale = if h.section.starts_with("boss_overlays/odin_tick_timers/") {
+                    current_scale
+                } else {
+                    h.fallback[2]
+                };
+                let s = (number(&self.value, &path, default_scale)
                     + if amount > 0.0 { 0.1 } else { -0.1 })
                 .clamp(0.2, 5.0);
                 self.commit(host, &[(path, json!(s))]);
@@ -1297,7 +1321,7 @@ impl Screen {
             }) {
                 continue;
             }
-            if !move_only && !self.boolean(HUDS[i].gate) {
+            if self.editor_filter.is_none() && !self.boolean(HUDS[i].gate) {
                 continue;
             }
             let r = self.hud_rect(i);
