@@ -2,9 +2,7 @@
 
 use super::*;
 
-// Odin BlazeSolver.getBlaze uses
-// `^\[Lv+\d+] \ue07c Blaze [\d,]+/([\d,]+)\u2764$`: the health used for
-// ordering is the maximum HP after '/', not the current HP before it.
+// Odin's sorter uses the maximum HP after '/', not the current HP before it.
 fn blaze_decimal_group(text: &str) -> bool {
     !text.is_empty()
         && text
@@ -13,20 +11,16 @@ fn blaze_decimal_group(text: &str) -> bool {
 }
 
 pub(super) fn blaze_max_health(name: &str) -> Option<u32> {
-    // Odin blazeHealthRegex:
-    // ^\[Lv+\d+] \ue07c Blaze [\d,]+/([\d,]+)❤$
-    let rest = name.strip_prefix("[Lv")?;
-    let close = rest.find(']')?;
-    let level = &rest[..close];
-    let mut level_chars = level.chars().peekable();
-    while level_chars.peek() == Some(&'v') {
-        level_chars.next();
-    }
-    let digits = level_chars.collect::<String>();
-    if digits.is_empty() || !digits.chars().all(|character| character.is_ascii_digit()) {
+    let (level, body) = name.trim().strip_prefix("[Lv")?.split_once(']')?;
+    let digits = level.trim_start_matches('v');
+    if digits.is_empty() || !digits.bytes().all(|character| character.is_ascii_digit()) {
         return None;
     }
-    let body = rest[close + 1..].strip_prefix(" \u{e07c} Blaze ")?;
+    // The rank glyph is decorative. Some resource/component combinations
+    // omit it when the label is converted to plain text.
+    let body = body.trim_start();
+    let body = body.strip_prefix('\u{e07c}').unwrap_or(body).trim_start();
+    let body = body.strip_prefix("Blaze ")?;
     let (current, max_with_heart) = body.split_once('/')?;
     if !blaze_decimal_group(current) {
         return None;
@@ -68,7 +62,13 @@ pub(super) fn blaze_stands(
             {
                 return None;
             }
-            let name = clean_zone_text(&entity.name(host)?);
+            let name = entity
+                .custom_name(host)
+                .ok()
+                .flatten()
+                .map(|name| name.plain())
+                .or_else(|| entity.name(host))?;
+            let name = clean_zone_text(&name);
             let health = blaze_max_health(&name)?;
             Some((health, entity))
         })

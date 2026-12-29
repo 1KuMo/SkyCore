@@ -315,7 +315,8 @@ fn blaze_health_uses_max_hp_after_slash_and_rejects_malformed_labels() {
     assert_eq!(blaze_max_health("[Lv1] \u{e07c} Blaze 10/20❤"), Some(20));
     assert_eq!(blaze_max_health("[Lv] \u{e07c} Blaze 10/20❤"), None);
     assert_eq!(blaze_max_health("[Lv1v] \u{e07c} Blaze 10/20❤"), None);
-    assert_eq!(blaze_max_health("[Lv1] Blaze 10/20❤"), None);
+    assert_eq!(blaze_max_health("[Lv1] Blaze 10/20❤"), Some(20));
+    assert_eq!(blaze_max_health("[Lv1] Zombie 10/20❤"), None);
     assert_eq!(blaze_max_health("[Lv1] \u{e07c} Blaze x/20❤"), None);
     assert_eq!(blaze_max_health("[Lv1] \u{e07c} Blaze 10/❤"), None);
 }
