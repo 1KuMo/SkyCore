@@ -259,6 +259,18 @@ pub fn panels() -> Vec<Panel> {
                     vec![],
                 ),
                 group(
+                    "Livid Helper",
+                    Some("/boss_overlays/livid_helper/enabled"),
+                    vec![
+                        toggle("Invulnerability Timer", "/boss_overlays/livid_helper/timer"),
+                        Item {
+                            label: "Move / Resize",
+                            path: "/boss_overlays/livid_helper",
+                            kind: Kind::HudEditor("boss_overlays/livid_helper"),
+                        },
+                    ],
+                ),
+                group(
                     "Odin Tick Timers",
                     Some("/boss_overlays/odin_tick_timers/enabled"),
                     vec![
@@ -756,15 +768,21 @@ pub fn panels() -> Vec<Panel> {
         .unwrap();
     boss.groups
         .extend(crate::odin_tick_timers::TIMERS.map(|timer| {
-            group(
-                timer.label,
-                Some(timer.toggle),
-                vec![Item {
-                    label: "Move / Resize",
-                    path: timer.toggle,
-                    kind: Kind::HudEditor(timer.layout),
-                }],
-            )
+            let mut items = vec![Item {
+                label: "Move / Resize",
+                path: timer.toggle,
+                kind: Kind::HudEditor(timer.layout),
+            }];
+            if timer.key == "goldor" {
+                items.push(slider(
+                    "Phase Advance (ticks)",
+                    "/boss_overlays/odin_tick_timers/goldor_offset",
+                    0.0,
+                    59.0,
+                    1.0,
+                ));
+            }
+            group(timer.label, Some(timer.toggle), items)
         }));
     panels
 }

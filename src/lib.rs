@@ -104,7 +104,13 @@ pub fn hide_block_particles() -> bool {
     HIDE_BLOCK_PARTICLES.load(Ordering::Relaxed)
 }
 mod boss_hud;
+mod livid_helper;
+pub use livid_helper::{
+    WOOL as LIVID_WOOL, observe_blindness as observe_livid_blindness,
+    observe_wool as observe_livid_wool,
+};
 mod odin_tick_timers;
+pub use odin_tick_timers::observe_world_tick as odin_timer_world_tick;
 pub use odin_tick_timers::observed_chat as odin_timer_chat;
 pub use odin_tick_timers::server_ping as odin_timer_ping;
 mod party_finder_classes;
@@ -145,6 +151,7 @@ mod menu_fps;
 mod prism_audio;
 pub mod prism_crosshair;
 mod prism_hud;
+mod skyblock_election;
 pub use prism_hud::observe_prism_tab_key;
 mod zoom;
 pub use devices::{observe_active_device_name, take_device_completion_title};
@@ -3118,6 +3125,9 @@ impl Hooks for State {
             && let Some(level) = dungeon_map_level(host)
         {
             odin_tick_timers::hud(event.draw, &config.boss_overlays.hud.ticks, level);
+            if self.dungeon_splits.lock().unwrap().floor_number() == 5 {
+                livid_helper::hud(event.draw, level, &config.boss_overlays.hud.livid);
+            }
         }
         if !in_catacombs {
             return;

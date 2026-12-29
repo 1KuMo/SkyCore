@@ -11,6 +11,12 @@ fn observe(game: &Game<'_>, packet: &C) {
     let content = match packet {
         C::SystemChat(p) if !p.overlay => &p.content,
         C::DisguisedChat(p) => &p.message,
+        C::SetTime(p) => {
+            if let Some(level) = game.native_client_level() {
+                skyblock_core::odin_timer_world_tick(level, p.game_time);
+            }
+            return;
+        }
         _ => return,
     };
     if let Some(level) = game.native_client_level() {

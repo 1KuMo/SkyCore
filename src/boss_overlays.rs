@@ -75,6 +75,17 @@ pub(super) struct Candidates {
 }
 
 impl Candidates {
+    pub(super) fn entities<'a>(
+        &'a self,
+        host: &'a dyn ClientHost,
+        level: mod_api::LevelRef,
+    ) -> impl Iterator<Item = mod_api::EntityRef> + 'a {
+        self.ids.iter().filter_map(move |id| {
+            let entity = host.entity(*id)?;
+            (self.level == Some(level) && entity.level(host) == Some(level)).then_some(entity)
+        })
+    }
+
     pub(super) fn refresh(&mut self, host: &dyn ClientHost, level: Option<mod_api::LevelRef>) {
         if self.level != level {
             self.checked_at = None;
@@ -116,10 +127,7 @@ pub(super) fn render(
     if !settings.enabled || floor == 0 || candidates.level != Some(level) {
         return;
     }
-    for entity in candidates.ids.iter().filter_map(|id| host.entity(*id)) {
-        if entity.level(host) != Some(level) {
-            continue;
-        }
+    for entity in candidates.entities(host, level) {
         let Some(raw_name) = entity.name(host) else {
             continue;
         };
@@ -127,6 +135,9 @@ pub(super) fn render(
         else {
             continue;
         };
+        if label == "Livid" && settings.hud.livid.enabled {
+            continue;
+        }
         let Some(position) = entity.position(host) else {
             continue;
         };

@@ -13,15 +13,26 @@ de salles embarquées servent de repli quand les données du client manquent.
 Voir le [tracker](OPTIMIZATION_TRACKER.md#validation-de-la-branche-horizon-263)
 pour la validation de ce build et le [guide](INSTALL.md) pour le lancer.
 
-**F8 → Boss Overlays** : Goldor Tick (60 ticks) et Storm PY (95 ticks à
-partir de la première annonce de Storm, comme Odin 0.2.2) sont activés
-par défaut. Goldor Start (104 ticks), Storm Pad, Lightning (560 ticks),
+**F8 → Boss Overlays** : Goldor Tick (60 ticks) et Storm PY (55 ticks à
+partir de la première des deux annonces de Storm, comme Odin 0.3.6) sont activés
+par défaut. Goldor Start (64 ticks), Storm Pad, Lightning (520 ticks),
 Storm Ticks, Professor Fire Freeze et Server Lag sont optionnels. Chaque
 compteur a son interrupteur et son bouton **Move / Resize** : déplacer
 avec la souris et redimensionner à la molette. Les compteurs lisent les
 répliques serveur avant les filtres de chat et avancent uniquement sur
 les pings non nuls ; un nouveau monde les réinitialise. Le format par
 défaut est en secondes, comme Odin ; les préférences existantes sont conservées.
+Pour Goldor, le ping qui clôt la réplique fixe le départ du compteur ; la
+mesure de fin de phase dans le journal compare les pings aux ticks du monde
+reçus, sans modifier le compteur.
+**Goldor Tick → Phase Advance (ticks)** ajuste le zéro sans changer la
+période. Le préréglage `30` reprend le décalage d’un demi-cycle signalé en
+partie ; `0` retire cette correction. Ce décalage reste à confirmer en jeu.
+
+**F8 → Boss Overlays → Livid Helper** reprend le solveur d’Odin 0.3.6 en
+F5/M5 : la laine en `(5, 108, 43)` désigne le clone à encadrer. Les autres
+clones ne reçoivent pas les boîtes génériques. Le compte à rebours
+d’invulnérabilité de 340 ticks est optionnel et déplaçable.
 
 Dans **Diagonal**, deux relevés de diagnostic retrouvaient bien les trois
 tuiles, l’orientation et les secrets. Le masquage automatique ne traite
@@ -202,10 +213,13 @@ et contrôle sans surlignage dans un coffre ordinaire.
   Custom Scoreboard 1.14.2. Les lignes visibles du scoreboard courant sont
   lues dans l’ordre serveur avant d’appliquer l’ordre des sections Prism.
   Les détails d’objectif et d’événement restent groupés et les lignes
-  inconnues restent visibles. Le Tab alimente son propre HUD ; il ne remplit
-  pas les sections absentes du scoreboard. Hors scoreboard SkyBlock, le
-  rendu natif garde la main. Les données calculées par SkyBlockAPI et les
-  actions Java ne font pas partie de cette adaptation.
+  inconnues restent visibles. Le port reprend la date et l’heure SkyBlock,
+  les variantes de zone et le format du lobby. Les champs confirmés dans la
+  section Info du Tab complètent l’île, le type de profil et la banque.
+  Le maire, le ministre et leurs avantages viennent de l’API publique Hypixel.
+  Hors scoreboard SkyBlock, le rendu natif garde la main. Les autres données
+  dérivées par SkyBlockAPI, les événements spécifiques à chaque île et les
+  actions Java ne sont pas tous portés.
 - **F8 → HUD & Layout → Skyblocker Custom Tab** : Tab vanilla par défaut ;
   maintenir **M** avec la touche de liste des joueurs ouvre la vue
   personnalisée, style Minimal centré à 91 %, avec cartes de zone et de

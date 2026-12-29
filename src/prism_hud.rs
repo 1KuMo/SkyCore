@@ -3,7 +3,7 @@ use mod_api::{ClientHost, ClientTabList, DrawContext, GuiDraw, Text, client::hud
 use std::{
     collections::HashMap,
     sync::{
-        Mutex,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -82,14 +82,26 @@ fn line_rank(line: &str) -> u8 {
         "Cold" => 16,
         "North Stars" => 17,
         "Soulflow" => 18,
-        "Objective" => OBJECTIVE,
+        "Objective" | "Quest" => OBJECTIVE,
         "Slayer" | "Slayer Quest" | "Slayer Quest Started" => SLAYER,
         "Quiver" | "Arrows" => 21,
         "Mayor" => 23,
         "Minister" => 24,
-        _ if line.starts_with("⏣") || line.starts_with("ф ") => 4,
+        _ if line.starts_with(['⏣', 'ф', '\u{e067}', '\u{e020}'])
+            || line.starts_with("Plot -")
+            || line.starts_with("✌ (")
+            || line == "Locked" =>
+        {
+            5
+        }
         _ if line.starts_with("www.hypixel.net") || line.starts_with("alpha.hypixel.net") => FOOTER,
-        _ if line.ends_with("am") || line.ends_with("pm") => 3,
+        _ if line.split_whitespace().next().is_some_and(|time| {
+            (time.ends_with("am") || time.ends_with("pm")) && time.contains(':')
+        }) =>
+        {
+            3
+        }
+        _ if season(line).is_some() => 2,
         _ if line.split_whitespace().next().is_some_and(|date| {
             let mut fields = date.split('/');
             (0..3).all(|_| {
@@ -135,7 +147,30 @@ struct SidebarRow {
     text: Text,
 }
 
-fn sidebar_rows(sidebar: &Sidebar) -> Vec<SidebarRow> {
+fn season(line: &str) -> Option<&'static str> {
+    let line = line
+        .strip_prefix("Early ")
+        .or_else(|| line.strip_prefix("Late "))
+        .unwrap_or(line);
+    [
+        ("Spring ", "green"),
+        ("Summer ", "yellow"),
+        ("Autumn ", "gold"),
+        ("Winter ", "aqua"),
+    ]
+    .into_iter()
+    .find_map(|(name, color)| {
+        line.strip_prefix(name)?
+            .starts_with(|c: char| c.is_ascii_digit())
+            .then_some(color)
+    })
+}
+
+fn sidebar_rows(
+    sidebar: &Sidebar,
+    tab: Option<&ClientTabList>,
+    election: Option<&serde_json::Value>,
+) -> Vec<SidebarRow> {
     let mut rows = vec![SidebarRow {
         rank: TITLE,
         text: sidebar.title.clone(),
@@ -156,7 +191,8 @@ fn sidebar_rows(sidebar: &Sidebar) -> Vec<SidebarRow> {
             }
         } else {
             details = match rank {
-                OBJECTIVE | SLAYER => Some((rank, 2)),
+                OBJECTIVE => Some((rank, usize::MAX)),
+                SLAYER => Some((rank, 2)),
                 EVENTS if value.starts_with("Jacob's Contest") => Some((rank, 3)),
                 EVENTS if value.starts_with("Dark Auction") || value.starts_with("Event:") => {
                     Some((rank, 1))
@@ -168,28 +204,111 @@ fn sidebar_rows(sidebar: &Sidebar) -> Vec<SidebarRow> {
             && let Some((date, lobby)) = value.split_once(char::is_whitespace)
         {
             let lobby = lobby.trim();
-            if lobby.strip_prefix(['m', 's']).is_some_and(|instance| {
-                instance.starts_with(|c: char| c.is_ascii_digit())
-                    && instance.bytes().all(|c| c.is_ascii_alphanumeric())
-            }) {
+            if date.contains('/') && lobby.starts_with(|c: char| c.is_ascii_alphabetic()) {
                 rows.push(SidebarRow {
                     rank: 1,
-                    text: colored(format!("Lobby: {lobby}"), "gray", false),
-                });
-                rows.push(SidebarRow {
-                    rank,
-                    text: colored(date, "gray", false),
+                    text: colored(format!("{date} "), "gray", false).append(colored(
+                        lobby,
+                        "dark_gray",
+                        false,
+                    )),
                 });
                 continue;
             }
         }
         rows.push(SidebarRow {
             rank,
-            text: line.clone(),
+            text: season(value).map_or_else(|| line.clone(), |color| colored(value, color, false)),
         });
+    }
+    if let Some(tab) = tab {
+        sidebar_info(&mut rows, tab);
+    }
+    if !rows.iter().any(|row| row.rank == 23)
+        && !rows
+            .iter()
+            .any(|row| matches!(row.rank, 4 | 5) && plain(&row.text).contains("Rift"))
+        && let Some(election) = election
+    {
+        election_rows(&mut rows, election);
     }
     rows.sort_by_key(|row| row.rank);
     rows
+}
+
+fn sidebar_info(rows: &mut Vec<SidebarRow>, tab: &ClientTabList) {
+    // Only named fields in the server's Info column can supply sidebar data.
+    let info = tab
+        .entries
+        .iter()
+        .skip_while(|entry| plain(&entry.display).trim() != "Info")
+        .skip(1);
+    for entry in info {
+        let raw = plain(&entry.display);
+        let Some((label, detail)) = raw.trim().split_once(':') else {
+            continue;
+        };
+        let detail = detail.trim();
+        if detail.is_empty() || detail == "None" {
+            continue;
+        }
+        let (rank, text) = match label {
+            "Island" | "Area" => (
+                4,
+                colored("㋖ ", "gray", false).append(colored(detail, "green", false)),
+            ),
+            "Profile Type" if !detail.eq_ignore_ascii_case("unknown") => {
+                let (symbol, color) = match detail {
+                    "Ironman" => ("♲ ", "gray"),
+                    "Stranded" => ("☀ ", "green"),
+                    "Bingo" => ("Ⓑ ", "aqua"),
+                    _ => ("", "yellow"),
+                };
+                (6, colored(format!("{symbol}{detail}"), color, false))
+            }
+            "Bank" | "Bank Balance" if detail.starts_with(|c: char| c.is_ascii_digit()) => (
+                9,
+                colored("Bank: ", "white", false).append(colored(detail, "gold", false)),
+            ),
+            _ => continue,
+        };
+        if !rows.iter().any(|row| row.rank == rank) {
+            rows.push(SidebarRow { rank, text });
+        }
+    }
+}
+
+fn election_rows(rows: &mut Vec<SidebarRow>, election: &serde_json::Value) {
+    let mayor = &election["mayor"];
+    let minister = &mayor["minister"];
+    let perks = mayor["perks"].as_array().into_iter().flatten();
+    for (rank, candidate, perks) in [
+        (23, mayor, perks.collect::<Vec<_>>()),
+        (24, minister, vec![&minister["perk"]]),
+    ] {
+        let Some(name) = candidate["name"].as_str() else {
+            continue;
+        };
+        let color = match name {
+            "Aatrox" => "dark_aqua",
+            "Diana" => "dark_green",
+            "Diaz" => "gold",
+            "Finnegan" | "Paul" => "red",
+            "Foxy" | "Scorpius" | "Jerry" | "Derpy" => "light_purple",
+            "Marina" => "aqua",
+            _ => "yellow",
+        };
+        rows.push(SidebarRow {
+            rank,
+            text: colored(name, color, false),
+        });
+        for perk in perks.into_iter().filter_map(|perk| perk["name"].as_str()) {
+            rows.push(SidebarRow {
+                rank,
+                text: colored(" - ", "gray", false).append(colored(perk, color, false)),
+            });
+        }
+    }
 }
 
 fn colored(value: impl Into<String>, color: &str, bold: bool) -> Text {
@@ -619,6 +738,7 @@ fn tab_draws(cards: &[Card], host: &dyn ClientHost, draw: &mut dyn DrawContext) 
 #[derive(Default)]
 pub(super) struct View {
     sidebar: Option<Sidebar>,
+    election: Option<Arc<serde_json::Value>>,
     tab: Option<ClientTabList>,
     dungeon: bool,
     rows: Vec<SidebarRow>,
@@ -628,9 +748,20 @@ pub(super) struct View {
 impl View {
     pub fn update(&mut self, sidebar: Option<Sidebar>, tab: Option<&ClientTabList>, dungeon: bool) {
         let changed_tab = self.tab.as_ref() != tab || self.dungeon != dungeon;
-        if self.sidebar != sidebar {
-            self.rows = sidebar.as_ref().map_or_else(Vec::new, sidebar_rows);
+        let election = sidebar
+            .as_ref()
+            .and_then(|_| crate::skyblock_election::cached());
+        let changed_election = match (&self.election, &election) {
+            (Some(old), Some(new)) => !Arc::ptr_eq(old, new),
+            (None, None) => false,
+            _ => true,
+        };
+        if self.sidebar != sidebar || changed_tab || changed_election {
+            self.rows = sidebar.as_ref().map_or_else(Vec::new, |sidebar| {
+                sidebar_rows(sidebar, tab, election.as_deref())
+            });
             self.sidebar = sidebar;
+            self.election = election;
         }
         if changed_tab {
             self.cards =
@@ -693,7 +824,7 @@ mod tests {
             .map(Text::literal)
             .collect(),
         };
-        let rows = sidebar_rows(&board);
+        let rows = sidebar_rows(&board, None, None);
         let lines: Vec<_> = rows.iter().map(|row| row.text.plain()).collect();
         assert_eq!(
             lines,
@@ -716,6 +847,53 @@ mod tests {
         assert!(skyblock_title(&Text::literal("§6SKYBLOCK ♫")));
         assert!(!skyblock_title(&Text::literal("HYPIXEL")));
         assert!(!skyblock_title(&Text::literal("SKYWARS")));
+    }
+
+    #[test]
+    fn sidebar_recovers_prism_fields_from_confirmed_sources() {
+        let board = Sidebar {
+            title: Text::literal("SKYBLOCK"),
+            lines: [
+                "12/29/26 m123A",
+                "Late Autumn 15th",
+                "5:40pm ☀",
+                "⏣ Village",
+                "www.hypixel.net",
+            ]
+            .map(Text::literal)
+            .to_vec(),
+        };
+        let tab = tab(&[
+            "Bank: 999",
+            "Info",
+            "Area: Hub",
+            "Bank: 1.2M",
+            "Profile Type: Ironman",
+        ]);
+        let election = serde_json::json!({"mayor": {
+            "name": "Aatrox", "perks": [{"name": "Pathfinder"}],
+            "minister": {"name": "Finnegan", "perk": {"name": "Grand Feast"}}
+        }});
+        let rows = sidebar_rows(&board, Some(&tab), Some(&election));
+        let lines: Vec<_> = rows.iter().map(|row| row.text.plain()).collect();
+        assert_eq!(
+            lines,
+            [
+                "SKYBLOCK",
+                "12/29/26 m123A",
+                "Late Autumn 15th",
+                "5:40pm ☀",
+                "㋖ Hub",
+                "⏣ Village",
+                "♲ Ironman",
+                "Bank: 1.2M",
+                "Aatrox",
+                " - Pathfinder",
+                "Finnegan",
+                " - Grand Feast",
+                "www.hypixel.net",
+            ]
+        );
     }
 
     #[test]

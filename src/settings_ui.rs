@@ -136,6 +136,16 @@ const HUDS: &[HudSpec] = &[
     odin_timer_spec(5),
     odin_timer_spec(6),
     odin_timer_spec(7),
+    HudSpec {
+        label: "Livid Invulnerability",
+        section: "boss_overlays/livid_helper",
+        x: "x",
+        y: "y",
+        scale: "scale",
+        size: [72.0, 14.0],
+        fallback: crate::livid_helper::POSITION,
+        gate: "/boss_overlays/livid_helper/timer",
+    },
 ];
 const fn odin_timer_spec(index: usize) -> HudSpec {
     let timer = crate::odin_tick_timers::TIMERS[index];

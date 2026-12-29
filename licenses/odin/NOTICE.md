@@ -35,9 +35,12 @@ server block updates and fixed-size 3D text in Horizon.
 the Goldor cycle and optional start delay, Storm PY, Pad, Lightning and
 elapsed ticks, Professor Fire Freeze, and server lag. SkyCore uses Horizon's
 existing nonzero server-ping observer and independent draggable HUDs; no
-packets are added by the timers. The shared boss timers use the countdown
-boundaries and delays from the reference
-[`Odin 0.2.2`](https://github.com/odtheking/Odin/blob/a9f58c8d88e065d3990a06560ac074476e6352fb/src/main/kotlin/com/odtheking/odin/features/impl/boss/TickTimers.kt).
+packets are added by the timers. The shared boss timers follow
+[`Odin Fabric 0.3.6`](https://github.com/odtheking/OdinFabric/blob/833e0533ef9c47529b790612627a65618ebd5a58/src/main/kotlin/com/odtheking/odin/features/impl/boss/TickTimers.kt),
+including Storm PY (55 ticks) and Goldor Start (64 ticks).
+`src/livid_helper.rs` adapts the wool-to-clone mapping, outline and optional
+invulnerability timer from
+[`LividSolver` in the same version](https://github.com/odtheking/OdinFabric/blob/833e0533ef9c47529b790612627a65618ebd5a58/src/main/kotlin/com/odtheking/odin/features/impl/boss/LividSolver.kt).
 
 The room notifications in `src/map_style.rs` reference Odin 0.3.6 `RoomClear`
 and `PlayerUtils.alert`: white `Room Cleared!`, green `Room Complete!`,

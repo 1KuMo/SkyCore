@@ -127,14 +127,16 @@ impl State {
         if !in_catacombs || !config.puzzle_quiz {
             *self.quiz.lock().unwrap() = QuizState::default();
         }
+        let floor = self.dungeon_splits.lock().unwrap().floor_number();
         let boss_level = if in_catacombs
-            && config.boss_overlays.enabled
-            && (config.boss_overlays.boxes
-                || config.boss_overlays.titles
-                || config.boss_overlays.tracers)
-            && self.dungeon_splits.lock().unwrap().floor_number() != 0
+            && floor != 0
+            && ((config.boss_overlays.enabled
+                && (config.boss_overlays.boxes
+                    || config.boss_overlays.titles
+                    || config.boss_overlays.tracers))
+                || (floor == 5 && config.boss_overlays.hud.livid.enabled))
         {
-            host.level("minecraft:overworld")
+            dungeon_map_level(host)
         } else {
             None
         };

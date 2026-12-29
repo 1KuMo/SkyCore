@@ -69,14 +69,27 @@ impl State {
                     event.draw,
                 );
             }
-            if config.boss_overlays.enabled
-                && let Some(level) = host.level("minecraft:overworld")
-            {
+            if let Some(level) = player.level(host) {
+                let (floor, in_boss) = {
+                    let splits = self.dungeon_splits.lock().unwrap();
+                    (splits.floor_number(), splits.in_boss())
+                };
+                let candidates = self.boss_candidates.lock().unwrap();
+                if floor == 5 && in_boss && config.boss_overlays.hud.livid.enabled {
+                    livid_helper::render(
+                        host,
+                        level,
+                        &config.boss_overlays.hud.livid,
+                        &candidates,
+                        &mut lines,
+                        &mut quads,
+                    );
+                }
                 boss_overlays::render(
                     host,
                     level,
-                    self.dungeon_splits.lock().unwrap().floor_number(),
-                    &self.boss_candidates.lock().unwrap(),
+                    floor,
+                    &candidates,
                     pos,
                     &config.boss_overlays,
                     &mut lines,
