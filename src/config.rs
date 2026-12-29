@@ -34,8 +34,20 @@ pub(super) fn read_json(
             }
         }
     }
-    eprintln!("skyblock_core: data not found: {resource_name}");
-    None
+    // A remote world may not expose its data pack stack to the client.
+    let bundled: &[u8] = match resource_name {
+        ROOMS_PATH => include_bytes!("../data/skyblock_core/rooms.json"),
+        ODIN_PATH => include_bytes!("../data/skyblock_core/odin_waypoints.json"),
+        ODIN_CLEAR_PATH => include_bytes!("../data/skyblock_core/odin_clear_waypoints.json"),
+        "skyblock_core:stella_routes.json" => {
+            include_bytes!("../data/skyblock_core/stella_routes.json")
+        }
+        _ => {
+            eprintln!("skyblock_core: data not found: {resource_name}");
+            return None;
+        }
+    };
+    serde_json::from_slice(bundled).ok()
 }
 
 pub(super) fn bool_field(

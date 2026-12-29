@@ -350,14 +350,11 @@ impl State {
             let doors = self.dungeon_doors.lock().unwrap();
             let fairy = *self.fairy_entry.lock().unwrap();
             if let Some(door) = fairy.filter(|_| config.fairy_entrance.enabled) {
-                let color = doors
-                    .get(&door)
-                    .map_or(config.fairy_entrance.color, |kind| door_color(kind));
                 let (min, max) = door_bounds(door);
                 outline_edges(
                     &mut lines,
                     box_corners(min, max),
-                    color,
+                    config.fairy_entrance.color,
                     WorldDepth::ThroughWalls,
                     3.0,
                 );
