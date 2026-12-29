@@ -30,7 +30,7 @@ def main():
             assert all("\t" not in f and "\n" not in f for f in fields)
             lines.append("\t".join(fields))
     (ROOT / "data/skyblock_core/enchant_palette.tsv").write_text(
-        "\n".join(lines) + "\n"
+        "\n".join(lines) + "\n", encoding="utf-8", newline="\n"
     )
     notice = ROOT / "licenses/skyhanni"
     notice.mkdir(parents=True, exist_ok=True)

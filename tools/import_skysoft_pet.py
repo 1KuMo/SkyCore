@@ -38,7 +38,8 @@ def main():
     )
     args = parser.parse_args()
     data = extract(args.jar)
-    args.output.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    args.output.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+                           encoding="utf-8", newline="\n")
     # Only public model descriptions, never textures downloaded from a player
     # account or the private Skysoft profile store.
     with zipfile.ZipFile(args.jar) as jar:
@@ -64,7 +65,8 @@ def main():
         "animations": animations["skins"],
     }
     args.output.with_name("skysoft_pet_visuals.json").write_text(
-        json.dumps(visuals, ensure_ascii=False, separators=(",", ":")) + "\n")
+        json.dumps(visuals, ensure_ascii=False, separators=(",", ":")) + "\n",
+        encoding="utf-8", newline="\n")
     print(f"Extracted public pet constants into {args.output}")
 
 

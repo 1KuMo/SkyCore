@@ -28,7 +28,7 @@ def main():
     p.add_argument("--jar", required=True, type=pathlib.Path)
     p.add_argument("--output", required=True, type=pathlib.Path)
     a = p.parse_args()
-    result = extract_buttons(json.loads(a.config.read_text()))
+    result = extract_buttons(json.loads(a.config.read_text(encoding="utf-8-sig")))
     requested = {b["icon"][9:] for b in result["buttons"]
                  if isinstance(b.get("icon"), str) and b["icon"].startswith("skyblock:")}
     models = {}
@@ -57,10 +57,12 @@ def main():
             if "item" in info:
                 models[f"skyblock:{ident}"] = info["item"]
     a.output.parent.mkdir(parents=True, exist_ok=True)
-    a.output.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+    a.output.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n",
+                        encoding="utf-8", newline="\n")
     a.output.with_name("inventory_button_icons.json").write_text(
         json.dumps({"source": "SkySoft 0.1.33 public item-list models", "models": models},
-                   ensure_ascii=False, indent=2) + "\n")
+                   ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
     print(f"Imported {len(result['buttons'])} slots, "
           f"{sum(bool(b.get('command')) for b in result['buttons'])} active commands, "
           f"{len(models)} public icons")

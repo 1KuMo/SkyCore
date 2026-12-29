@@ -19,11 +19,17 @@ def run(*args, cwd=None, capture=False):
 def link_directory(link, target):
     """Create a directory link without Windows Developer Mode privileges."""
     if os.name == "nt":
-        env = dict(os.environ, SKYCORE_LINK=str(link), SKYCORE_TARGET=str(target.resolve()))
+        env = dict(
+            os.environ,
+            SKYCORE_LINK_PARENT=str(link.parent.resolve()),
+            SKYCORE_LINK_NAME=link.name,
+            SKYCORE_TARGET=str(target.resolve(strict=True)),
+        )
         subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
              "$ErrorActionPreference = 'Stop'; "
-             "New-Item -ItemType Junction -Path $env:SKYCORE_LINK "
+             "Set-Location -LiteralPath $env:SKYCORE_LINK_PARENT; "
+             "New-Item -ItemType Junction -Path '.' -Name $env:SKYCORE_LINK_NAME "
              "-Target $env:SKYCORE_TARGET | Out-Null"],
             env=env, check=True,
         )
@@ -61,6 +67,8 @@ def main():
     else:
         sdk.mkdir(parents=True)
         run("git", "init", "--quiet", str(sdk))
+        if os.name == "nt":
+            run("git", "config", "--local", "core.longpaths", "true", cwd=sdk)
         run("git", "remote", "add", "origin", URL, cwd=sdk)
         run("git", "fetch", "--depth=1", "origin", revision, cwd=sdk)
         run("git", "checkout", "--detach", "--quiet", "FETCH_HEAD", cwd=sdk)
