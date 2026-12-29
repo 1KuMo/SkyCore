@@ -145,9 +145,11 @@ Windows:
     Horizon Windows launcher and place its executable on PATH, or provide its
     absolute `.exe` path. Never download an unverified launcher.
 
-Run the launcher version command and capture stdout/stderr. If the output does
-not identify `7ec3f5b`, stop. Do not edit manifests or use `--update` to force
-a different base.
+Record the launcher version, then run `<LAUNCHER> versions --installed` to
+identify the game revision. Use the `horizon-26.3` branch and the `7ec3f5b`
+base; if the release list no longer pins that SDK, see the
+[local 26.3 build procedure](INSTALL.md#when-the-launcher-no-longer-lists-the-263-sdk).
+Do not edit manifests or use `--update` to force a different base.
 
 PHASE 2 — VERIFY THE INSTANCE WITHOUT OVERWRITING IT
 ====================================================

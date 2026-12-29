@@ -24,14 +24,15 @@ and Python 3.11+:
 python3 tools/bootstrap_sdk.py
 cargo fmt --check
 cargo test --locked
-bash tools/test_geometry.sh
+bash tools/test_geometry.sh "$PWD/.horizon/sdk/api/crates/horizon-mod-api"
 python3 tools/check_repo.py
 git diff --check
 ```
 
 `test_geometry.sh` runs the library test suite, including solver/geometry tests.
-It no longer creates machine-specific SDK links or restores a modified lockfile.
-Tests must work with `--locked`; resolve dependency changes deliberately.
+Pass the bootstrapped API directory explicitly if it is different from the
+launcher's cached source. Tests must work with `--locked`; resolve dependency
+changes deliberately.
 
 For an existing trusted source checkout only:
 
@@ -52,6 +53,8 @@ python3 tools/build_native.py --instance SkyCore-Test --trust-native-code
 The instance must exist and have the compatible base. Do not infer native
 compatibility from Cargo tests. Trait identity, mixins, exports and dependency
 provider conflicts can fail only in the official native build.
+If the signed release list has dropped the 26.3 SDK, use the
+[local SDK and developer build procedure](INSTALL.md#when-the-launcher-no-longer-lists-the-263-sdk).
 
 For agent runs, use isolated launcher/game homes and an offscreen client;
 see [AGENTS.md](../AGENTS.md). CI does not log in, run Hypixel, or claim visual

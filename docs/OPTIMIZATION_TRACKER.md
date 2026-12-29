@@ -1,6 +1,16 @@
 # SkyCore — tracker d’optimisation
 
-## Reprise immédiate
+## Validation de la branche Horizon 26.3
+
+- SkyCore `c161b6a` reprend les fonctionnalités récentes sur Horizon natif
+  `7ec3f5b`. Le [guide d’installation](INSTALL.md) indique la branche,
+  le chemin de compilation Linux et la procédure Windows expérimentale.
+- Sur Linux x86-64 : format, hygiène, géométrie et tests Cargo validés
+  (**306 réussis, 2 ignorés**). Le build natif public a compilé sans mod omis.
+- Le client du build personnel a démarré. Ces vérifications ne couvrent pas
+  chaque fonctionnalité en donjon sur Hypixel, ni le runtime Windows ou macOS.
+
+## Reprise de l’audit d’origine (historique)
 
 - **Point d’entrée actuel** : ce tracker et son journal G1–G8. `docs/HANDOFF_SOL.md` et `docs/AUDIT_PREP.md` décrivent le plan Item List d’origine ; leurs numéros de ligne et leur ordre de reprise S1–S7 sont historiques.
 - **État au démarrage de l’audit (21-12-2026 02:10 CET)** : branche `master`, HEAD `ba4b2be` (`feat: add passive dungeon boss overlays`). Le dépôt contenait déjà de nombreuses modifications et fichiers non suivis ; elles sont préexistantes et n’ont pas été écrasées. Aucun commit ni push n’a été effectué par cette préparation.

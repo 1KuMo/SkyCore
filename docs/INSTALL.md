@@ -5,10 +5,11 @@ a **native Rust mod for Horizon**, not a Fabric/Forge mod and not a Java
 `.jar`. Native code is not sandboxed: it runs with the permissions of the
 launcher user. Read the source and dependencies before granting trust.
 
-Target documented by this repository:
+Target of the **`horizon-26.3`** branch:
 
 - Minecraft **26.3**;
 - Horizon revision **`7ec3f5b`**;
+- Native protocol **777**, with no protocol override or lava workaround;
 - instance name **`skyblock`**;
 - Linux x86-64 is the reference environment;
 - Windows is not yet validated; follow the Windows steps only as an
@@ -79,8 +80,9 @@ HORIZON_LAUNCHER="$(command -v horizon-launcher)"
 "$HORIZON_LAUNCHER" --version
 ```
 
-The output must identify a build compatible with Horizon `7ec3f5b`. Do not
-continue with a different nightly just because it has a similar name.
+The output identifies the launcher, not the game revision. Use
+`"$HORIZON_LAUNCHER" versions --installed` to check for
+`nightly-2026-12-13-7ec3f5b`. A moving `nightly` alias is not a substitute.
 
 ### Step 4: verify the instance
 
@@ -98,7 +100,7 @@ instance automatically if the user may already have worlds or settings.
 For a fresh clone:
 
 ```bash
-git clone https://github.com/1KuMo/SkyCore.git skyblock-core-mod
+git clone --branch horizon-26.3 https://github.com/1KuMo/SkyCore.git skyblock-core-mod
 cd skyblock-core-mod
 ```
 
@@ -112,7 +114,8 @@ git remote -v
 
 Expected: the repository contains `Cargo.toml`, `horizon-mod.toml`, `src/`,
 `data/` and `assets/`. If `git status` shows work you did not create, back it
-up and do not reset, clean or overwrite it.
+up and do not reset, clean or overwrite it. If this checkout is on another
+branch, use a separate clone of `horizon-26.3`.
 
 ### Step 6: check line endings and files
 
@@ -133,13 +136,18 @@ tracked files.
 From the repository root, use:
 
 ```bash
-"$HORIZON_LAUNCHER" native-build "$PWD" --instance skyblock --trust-native-code
+"$HORIZON_LAUNCHER" prepare --version nightly-2026-12-13-7ec3f5b
+"$HORIZON_LAUNCHER" instance version skyblock nightly-2026-12-13-7ec3f5b
+python3 tools/build_native.py --launcher "$HORIZON_LAUNCHER" --instance skyblock --trust-native-code
 ```
 
 Expected: the command ends with exit status 0, reports a native build tag
 based on `native-7ec3f5b-...`, and selects/installs that build for `skyblock`.
 The first build may download a managed toolchain and take substantial disk
 space and time. `--trust-native-code` is a deliberate security decision.
+If the launcher says the release list does not pin `horizon@7ec3f5b…`, use
+the [local 26.3 build procedure](#when-the-launcher-no-longer-lists-the-263-sdk)
+instead.
 
 ### Step 8: verify the produced build
 
@@ -166,11 +174,63 @@ CLI and you recorded a tag:
 ```
 
 Replace `<EXACT_NATIVE_TAG>` with the tag actually printed by Step 7; do not
-type the placeholder. In-game, open the Horizon mod list/options and verify
+type the placeholder. If you previously used `HORIZON_SERVER_PROTOCOL` or
+`HORIZON_LEGACY_LAVA_EXIT`, remove them from the shell and instance launch
+environment. In-game, open the Horizon mod list/options and verify
 `skyblock_core`, then press F8. A successful Cargo test is not proof that the
 mod loaded into the running client.
 
-### Step 10: keep personal data private
+## When the launcher no longer lists the 26.3 SDK
+
+The public Nightly list can drop the pinned source even when the game and
+an SDK cache are installed. The Linux x86-64 build for this branch was
+verified using the launcher's local developer workflow with the **unchanged
+26.3 engine**. Use an installed copy of the exact official 26.3 base, including
+its companion programs, WASM standard library and `exporters` directory.
+The commands use the launcher's Rust 1.99.1 toolchain on `PATH`.
+
+From the SkyCore checkout, set the paths and build in a separate instance:
+
+```bash
+SKYCORE="$PWD"
+HORIZON_SRC="$HOME/horizon-26.3-source"
+SDK="$HOME/horizon-26.3-native-sdk"
+BASE="${HORIZON_LAUNCHER_HOME:-$HOME/.local/share/horizon-launcher}/versions/nightly-2026-12-13-7ec3f5b"
+
+git clone https://github.com/horizon-rust/horizon.git "$HORIZON_SRC"
+git -C "$HORIZON_SRC" checkout --detach 7ec3f5b46c2cd06bff377e8080bffef3e7edff19
+cp -a "$BASE/exporters" "$HORIZON_SRC/"
+(cd "$HORIZON_SRC" && python3 tools/prebuilt_game.py build "$SDK")
+
+"$HORIZON_LAUNCHER" developer-install "$HORIZON_SRC" \
+  --program "$BASE/horizon-client" --trust-unsigned
+```
+
+`developer-install` prints a `developer-…` tag. Use it below in place of
+`DEVELOPER_TAG`; prepare it with Minecraft 26.3 resources you own:
+
+```bash
+"$HORIZON_LAUNCHER" prepare --version DEVELOPER_TAG
+"$HORIZON_LAUNCHER" instance create SkyCore-26.3
+"$HORIZON_LAUNCHER" instance version SkyCore-26.3 DEVELOPER_TAG
+HORIZON_LAUNCHER_DEVELOPER_SDK="$SDK" \
+  python3 "$SKYCORE/tools/build_native.py" --launcher "$HORIZON_LAUNCHER" \
+  --instance SkyCore-26.3 --trust-native-code
+```
+
+You can then use the exact resulting `native-…` tag with
+`play --instance skyblock --version …` to keep the existing profile and its
+selected version. This still uses the normal launcher account flow.
+`--trust-unsigned` authorizes local packaging and `--trust-native-code`
+authorizes the mod build. Do not download binaries from an unverified source.
+
+If a **legacy native tag** is rejected as containing a missing or disabled
+mod, build from the explicit SkyCore source folder with the wrapper above
+and play the newly printed tag. An HTTP `429` during login is a temporary
+Minecraft session-service rate limit; wait before retrying instead of
+rebuilding or repeatedly signing in.
+
+## Instance data and privacy
 
 The launcher defaults to `~/.local/share/horizon-launcher` for launcher data
 and `~/.local/share/horizon` for game data. This checkout's observed mod-data
@@ -234,11 +294,11 @@ managed Rust toolchain; this local target is for repository-side checks.
 ### Step 3: locate and verify Horizon
 
 ```powershell
-$Launcher = Get-Command horizon-launcher -ErrorAction SilentlyContinue
-if ($null -eq $Launcher) {
+$Launcher = (Get-Command horizon-launcher -ErrorAction SilentlyContinue).Source
+if (-not $Launcher) {
     Write-Error "horizon-launcher is not on PATH. Set `$Launcher manually to the official .exe."
 } else {
-    & $Launcher.Source --version
+    & $Launcher --version
 }
 ```
 
@@ -249,9 +309,8 @@ $Launcher = 'C:\Path\To\horizon-launcher.exe'
 & $Launcher --version
 ```
 
-Expected: the launcher reports a build compatible with `7ec3f5b`. The
-`horizon-launcher-7ec3f5b.exe` name is an example, not a guaranteed download
-filename.
+Check the installed game revision with `& $Launcher versions --installed`.
+The launcher version alone does not establish SDK compatibility.
 
 ### Step 4: verify the instance
 
@@ -268,7 +327,7 @@ command. Do not overwrite an existing instance directory.
 ```powershell
 New-Item -ItemType Directory -Force C:\src | Out-Null
 Set-Location C:\src
-git clone https://github.com/1KuMo/SkyCore.git skyblock-core-mod
+git clone --branch horizon-26.3 https://github.com/1KuMo/SkyCore.git skyblock-core-mod
 Set-Location C:\src\skyblock-core-mod
 git status --short --branch
 ```
@@ -295,7 +354,11 @@ save JSON through a legacy PowerShell 5 default encoding.
 
 ```powershell
 $Repo = (Resolve-Path .).Path
-& $Launcher native-build $Repo --instance skyblock --trust-native-code
+& $Launcher prepare --version nightly-2026-12-13-7ec3f5b
+if ($LASTEXITCODE -ne 0) { throw "Horizon preparation failed with exit code $LASTEXITCODE" }
+& $Launcher instance version skyblock nightly-2026-12-13-7ec3f5b
+if ($LASTEXITCODE -ne 0) { throw "Horizon version selection failed with exit code $LASTEXITCODE" }
+py -3 "$Repo\tools\build_native.py" --launcher $Launcher --instance skyblock --trust-native-code
 if ($LASTEXITCODE -ne 0) { throw "native-build failed with exit code $LASTEXITCODE" }
 ```
 

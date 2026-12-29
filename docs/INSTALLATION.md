@@ -3,9 +3,12 @@
 ## Supported installation route
 
 SkyCore is native Rust source for Horizon, not a Fabric/Forge JAR.
-Follow the [README](../README.md#installation) using a **separate Horizon instance**.
-The launcher must provide the exact engine and prebuilt SDK pinned in
-`horizon-mod.toml`. Source-level compatibility alone is insufficient:
+Clone the `horizon-26.3` branch and follow the
+[installation guide](INSTALL.md) using a **separate Horizon instance**.
+The launcher must use the exact engine and native SDK pinned in
+`horizon-mod.toml`. If the release list no longer provides that SDK, see the
+[local 26.3 build procedure](INSTALL.md#when-the-launcher-no-longer-lists-the-263-sdk).
+Source-level compatibility alone is insufficient:
 native trait/type identities and internal mixin declarations are tied to that build.
 
 ### Prerequisites
@@ -87,7 +90,9 @@ or overwrite your Prism/Java-mod configuration.
 | Symptom | What to check |
 | --- | --- |
 | Missing `.horizon/sdk/api` during Cargo tests | Run `python3 tools/bootstrap_sdk.py`; it downloads the exact pinned source, not a current SDK |
-| Missing base version / prebuilt game | Install the matching official Horizon base; `nightly` is a moving alias and may no longer be the pinned commit |
+| Missing base version / prebuilt game | Use the matching 26.3 base and the [pinned SDK procedure](INSTALL.md#when-the-launcher-no-longer-lists-the-263-sdk); `nightly` moves |
+| Native build contains a missing or disabled mod | Rebuild from the explicit SkyCore source using the wrapper and use the new tag |
+| Login fails with HTTP 429 | Wait for the Minecraft session-service rate limit before trying again |
 | Launcher does not recognize native commands | Use an upstream launcher that supports this native SDK; check `native-build --help` |
 | Cargo.lock pinned-package / graph conflict | Do not blindly run `cargo update`; native dependencies must remain compatible with the exact prebuilt SDK |
 | Missing OpenSSL / pkg-config / linker | Install development packages for your platform, not just the OpenSSL command-line program |

@@ -42,6 +42,10 @@ These are ports/adaptations of selected behaviors, **not complete replacements f
 
 ## Compatibility
 
+This is the **`horizon-26.3`** branch: recent SkyCore features on the native
+26.3 engine and protocol. It does not need a lava patch or a forced server
+protocol. [`main`](https://github.com/1KuMo/SkyCore/tree/main) targets 26.4.1.
+
 | Component | Pinned / tested |
 | --- | --- |
 | Minecraft | **26.3** |
@@ -61,20 +65,21 @@ You need a legitimate Minecraft: Java Edition account, the **Horizon launcher**,
 
 Install the launcher from [Horizon](https://github.com/horizon-rust/horizon), sign in, and prepare its Minecraft resources using its normal setup.
 
-The tested base identifies itself as **Nightly 2026-12-13 · 7ec3f5b**. At the time this guide was written, upstream's `nightly` release pointed to that commit:
+Check that **Nightly 2026-12-13 · 7ec3f5b** is installed:
 
 ```bash
-horizon-launcher install nightly
 horizon-launcher versions --installed
-horizon-launcher instance create skyblock
 ```
 
-**`nightly` is a moving alias, not a reproducibility pin.** Verify that the installed base matches the full commit above. If it has moved, stop: obtain the matching official base/SDK or wait for a tested SkyCore compatibility update. Do not edit the manifest to a newer hash just to make a build start.
+Use your existing Horizon instance, or create one if needed. If the launcher
+no longer lists the pinned SDK for native builds, see the
+[local 26.3 build procedure](docs/INSTALL.md#when-the-launcher-no-longer-lists-the-263-sdk).
+`nightly` is a moving alias and does not reliably install this old revision.
 
 ### 2. Get the project
 
 ```bash
-git clone https://github.com/1KuMo/SkyCore.git
+git clone --branch horizon-26.3 https://github.com/1KuMo/SkyCore.git
 cd SkyCore
 ```
 
@@ -92,6 +97,8 @@ Python **3.11+** is required for the helper scripts. Install Horizon's own nativ
 
 ```bash
 horizon-launcher rust install
+horizon-launcher prepare --version nightly-2026-12-13-7ec3f5b
+horizon-launcher instance version skyblock nightly-2026-12-13-7ec3f5b
 python3 tools/build_native.py --instance skyblock --trust-native-code
 ```
 
@@ -109,7 +116,7 @@ horizon-launcher play --instance skyblock --version native-7ec3f5b-YOUR_BUILD_ID
 
 `YOUR_BUILD_ID` is a placeholder, not a downloadable release. Starting the base Nightly instead will not load the compiled mod.
 
-See the [installation and troubleshooting guide](docs/INSTALL.md) for Linux and Windows prerequisites, SDK problems, configuration, updates and uninstalling. For agent-assisted verification use [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md); [`docs/INSTALLATION.md`](docs/INSTALLATION.md) keeps the shorter historical notes.
+See the [installation and troubleshooting guide](docs/INSTALL.md) for Linux and Windows prerequisites, SDK problems, configuration, updates and uninstalling. For agent-assisted verification use [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md); [`docs/INSTALLATION.md`](docs/INSTALLATION.md) is the quick reference.
 
 ## Configuration & controls
 

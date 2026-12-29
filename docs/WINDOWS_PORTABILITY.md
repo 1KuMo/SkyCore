@@ -1,5 +1,10 @@
 # Windows portability
 
+These notes apply to `horizon-26.3` (Minecraft 26.3, Horizon `7ec3f5b`, Rust
+1.99.1). The [Windows installation steps](INSTALL.md#part-2--windows-copy-paste-path)
+are experimental. The local developer SDK procedure was verified only on
+Linux x86-64; a Linux SDK or game binary cannot be reused on Windows.
+
 ## SkyBlock stutter with high average FPS
 
 ### SkyCore costs found by source review
@@ -316,7 +321,7 @@ the native mod.
 
 ## Validation boundary
 
-Linux unit tests, geometry and the native build passed on the published tree;
-see [`OPTIMIZATION_TRACKER.md`](OPTIMIZATION_TRACKER.md) for the build tag and
-results (`native-7ec3f5b-09d775d9229e`, 268 passed / 2 ignored). The Windows
-junction path, compiler and game have not been run.
+The refreshed branch passed 306 tests (2 ignored), geometry, and the Linux
+x86-64 native build. See [`OPTIMIZATION_TRACKER.md`](OPTIMIZATION_TRACKER.md)
+for the validation record. The Windows junction path, compiler and game have
+not been run for this build; no macOS runtime validation was performed.

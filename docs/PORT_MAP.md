@@ -7,6 +7,12 @@ en gardant le moteur et le protocole natifs de Horizon 26.3. Le HUD Prism lit
 le scoreboard et les skins Tab déjà disponibles côté client ; Bigger Heads
 redimensionne le modèle GUI après son rendu par Horizon 26.3.
 
+Le port conserve aussi Spirit Leap, Croesus, les alertes 270/300, les sons et
+timers de masques, la porte Fairy rose et les solveurs de puzzles. Les tables
+de salles embarquées servent de repli quand les données du client manquent.
+Voir le [tracker](OPTIMIZATION_TRACKER.md#validation-de-la-branche-horizon-263)
+pour la validation de ce build et le [guide](INSTALL.md) pour le lancer.
+
 L’[architecture](ARCHITECTURE.md) indique les modules actuels, et le
 [tracker](OPTIMIZATION_TRACKER.md) donne le build et les résultats de validation
 de référence. Les notes datées ci-dessous décrivent leurs propres snapshots :
