@@ -37,7 +37,7 @@ helper = "src/mixins/prism_crosshair_spectator.rs"
 
 [[native.mixin]]
 id = "prism_tab_key"
-target = "horizon_client::game::hud::Game<'_>::hud_into"
+target = "horizon_client::game::Game<'_>::hud_into"
 kind = "HEAD"
 helper = "src/mixins/prism_tab_key.rs"
 bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
@@ -333,13 +333,13 @@ bindings = [
     { name = "hand", ty = "CitHand", value = "hand" },
 ]
 
-# Keep unchanged API stacks decoded only at the GUI drawing boundary.
+# Scale GUI heads after Horizon has drawn the original item model.
 [[native.mixin]]
 id = "scale_gui_heads"
 target = "horizon_client::game::item_draw::Game<'_>::draw_item_model"
 kind = "HEAD"
 cancellable = true
-helper = "src/mixins/detexturify_gui.rs"
+helper = "src/mixins/gui_head_scale.rs"
 bindings = [
     { name = "game", ty = "&Game<'_>", value = "&*self" },
     { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" },
@@ -348,6 +348,7 @@ bindings = [
     { name = "y", ty = "f32", value = "y" },
 ]
 
+# Keep unchanged API stacks decoded only at the GUI drawing boundary.
 [[native.mixin]]
 id = "memoize_gui_stack_conversion"
 target = "horizon_client::game::host::draw::<GameDrawContext as DrawContext>::item_stack"

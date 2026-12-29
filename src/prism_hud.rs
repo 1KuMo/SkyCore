@@ -1,9 +1,36 @@
 //! Render the active Prism sidebar and Skyblocker Minimal Tab presets from received data.
-use mod_api::{
-    ClientHost, ClientSidebar, ClientTabList, DrawContext, GuiDraw, Text,
-    client::hud_layout::PoseOp,
+use mod_api::{ClientHost, ClientTabList, DrawContext, GuiDraw, Text, client::hud_layout::PoseOp};
+use std::{
+    collections::HashMap,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
-use std::sync::atomic::{AtomicBool, Ordering};
+
+#[derive(PartialEq, Clone)]
+pub(super) struct Sidebar {
+    title: Text,
+    lines: Vec<Text>,
+}
+
+static SIDEBAR: Mutex<Option<(mod_api::LevelRef, Sidebar)>> = Mutex::new(None);
+static TAB_SKINS: Mutex<Option<(mod_api::LevelRef, HashMap<u128, String>)>> = Mutex::new(None);
+
+pub fn observe_sidebar(level: mod_api::LevelRef, sidebar: Option<(Text, Vec<Text>)>) {
+    *SIDEBAR.lock().unwrap() = sidebar.map(|(title, lines)| (level, Sidebar { title, lines }));
+}
+
+pub fn observe_tab_skins(level: mod_api::LevelRef, skins: HashMap<u128, String>) {
+    *TAB_SKINS.lock().unwrap() = Some((level, skins));
+}
+
+pub(super) fn sidebar_snapshot(host: &dyn ClientHost) -> Option<Sidebar> {
+    let level = host.local_player()?.level(host)?;
+    let snapshot = SIDEBAR.lock().unwrap();
+    let (observed, sidebar) = snapshot.as_ref()?;
+    (*observed == level).then(|| sidebar.clone())
+}
 
 static PLAYER_LIST_DOWN: AtomicBool = AtomicBool::new(false);
 
@@ -94,14 +121,14 @@ struct SidebarRow {
     text: Text,
 }
 
-fn sidebar_rows(sidebar: &ClientSidebar, tab: Option<&ClientTabList>) -> Vec<SidebarRow> {
+fn sidebar_rows(sidebar: &Sidebar, tab: Option<&ClientTabList>) -> Vec<SidebarRow> {
     let mut rows = vec![SidebarRow {
         rank: TITLE,
         text: sidebar.title.clone(),
     }];
     let mut previous = UNKNOWN;
     for line in &sidebar.lines {
-        let value = plain(&line.name);
+        let value = plain(line);
         let value = value.trim();
         if value.is_empty() {
             previous = UNKNOWN;
@@ -135,7 +162,7 @@ fn sidebar_rows(sidebar: &ClientSidebar, tab: Option<&ClientTabList>) -> Vec<Sid
         }
         rows.push(SidebarRow {
             rank,
-            text: line.name.clone(),
+            text: line.clone(),
         });
         previous = rank;
     }
@@ -512,6 +539,7 @@ fn tab_draws(cards: &[Card], host: &dyn ClientHost, draw: &mut dyn DrawContext) 
         PoseOp::Scale(scale, scale),
     ])];
     let mut icons = Vec::new();
+    let mut faces = Vec::new();
     let mut col_x = 0;
     for (index, (col_width, col_height, column)) in columns.iter().enumerate() {
         let mut y = (height + TAB_GAP - col_height) / 2;
@@ -536,15 +564,7 @@ fn tab_draws(cards: &[Card], host: &dyn ClientHost, draw: &mut dyn DrawContext) 
                 let row_y = y + 12 + row_index as i32 * 11;
                 let mut row_x = x + 4;
                 if let Some(uuid) = row.face {
-                    commands.push(GuiDraw::PlayerFace {
-                        uuid,
-                        x: row_x,
-                        y: row_y,
-                        size: 8,
-                        hat: true,
-                        flip: false,
-                        color: u32::MAX,
-                    });
+                    faces.push((uuid, row_x, row_y));
                     row_x += 12;
                 } else if let Some(id) = row.icon {
                     icons.push((id, row_x, row_y - 1));
@@ -559,6 +579,23 @@ fn tab_draws(cards: &[Card], host: &dyn ClientHost, draw: &mut dyn DrawContext) 
     commands.push(GuiDraw::Pop);
     if draw.gui_paint(&commands).is_err() {
         return false;
+    }
+    if let Some(level) = host.local_player().and_then(|player| player.level(host))
+        && let Some((observed, skins)) = TAB_SKINS.lock().unwrap().as_ref()
+        && *observed == level
+    {
+        for (uuid, x, y) in faces {
+            if let Some(skin) = skins.get(&uuid) {
+                let dst = [
+                    left + x as f32 * scale,
+                    top + y as f32 * scale,
+                    8.0 * scale,
+                    8.0 * scale,
+                ];
+                draw.sprite(skin, [8.0, 8.0, 8.0, 8.0], dst, None);
+                draw.sprite(skin, [40.0, 8.0, 8.0, 8.0], dst, None);
+            }
+        }
     }
     for (id, x, y) in icons {
         if let Ok(id) = mod_api::Identifier::parse(id)
@@ -576,7 +613,7 @@ fn tab_draws(cards: &[Card], host: &dyn ClientHost, draw: &mut dyn DrawContext) 
 
 #[derive(Default)]
 pub(super) struct View {
-    sidebar: Option<ClientSidebar>,
+    sidebar: Option<Sidebar>,
     tab: Option<ClientTabList>,
     dungeon: bool,
     rows: Vec<SidebarRow>,
@@ -584,12 +621,7 @@ pub(super) struct View {
 }
 
 impl View {
-    pub fn update(
-        &mut self,
-        sidebar: Option<ClientSidebar>,
-        tab: Option<&ClientTabList>,
-        dungeon: bool,
-    ) {
+    pub fn update(&mut self, sidebar: Option<Sidebar>, tab: Option<&ClientTabList>, dungeon: bool) {
         let changed_tab = self.tab.as_ref() != tab || self.dungeon != dungeon;
         if changed_tab || self.sidebar != sidebar {
             self.rows = sidebar
@@ -617,7 +649,7 @@ impl View {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mod_api::{ClientSidebarLine, ClientTabListEntry, GameMode};
+    use mod_api::{ClientTabListEntry, GameMode};
 
     fn tab(lines: &[&str]) -> ClientTabList {
         ClientTabList::new(
@@ -641,18 +673,18 @@ mod tests {
 
     #[test]
     fn sidebar_groups_received_fields_without_dropping_unknown_server_rows() {
-        let board = ClientSidebar::new(
-            Text::literal("SKYBLOCK"),
-            [
+        let board = Sidebar {
+            title: Text::literal("SKYBLOCK"),
+            lines: [
                 "www.hypixel.net",
                 "Purse: 2,000",
                 "Server message",
                 "⏣ Village",
             ]
             .into_iter()
-            .map(|line| ClientSidebarLine::new(Text::literal(line), Text::literal(""), 0))
+            .map(Text::literal)
             .collect(),
-        );
+        };
         let source = tab(&["Profile: Apple", "Bank: 10,000", "Purse: 0", "Mayor: Diana"]);
         let rows = sidebar_rows(&board, Some(&source));
         let lines: Vec<_> = rows.iter().map(|row| row.text.plain()).collect();

@@ -1,5 +1,12 @@
 # Port map
 
+## Branche Horizon 26.3
+
+Cette branche reprend les fonctionnalités SkyCore publiées après la migration
+en gardant le moteur et le protocole natifs de Horizon 26.3. Le HUD Prism lit
+le scoreboard et les skins Tab déjà disponibles côté client ; Bigger Heads
+redimensionne le modèle GUI après son rendu par Horizon 26.3.
+
 L’[architecture](ARCHITECTURE.md) indique les modules actuels, et le
 [tracker](OPTIMIZATION_TRACKER.md) donne le build et les résultats de validation
 de référence. Les notes datées ci-dessous décrivent leurs propres snapshots :

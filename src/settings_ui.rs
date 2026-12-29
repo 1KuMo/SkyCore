@@ -1344,7 +1344,8 @@ mod tests {
         frame(&mut s);
         assert_eq!(s.hovered([210.0, 305.0]), Some(Target::Item(0, 2, 0))); // 140+2*50+50+14
         assert_eq!(s.hovered([25.0, 305.0]), Some(Target::PanelBody));
-        assert_eq!(s.hovered([210.0, 805.0]), Some(Target::Group(0, 3)));
+        let next_group = 305.0 + ROW * s.panels[0].groups[2].items.len() as f32;
+        assert_eq!(s.hovered([210.0, next_group]), Some(Target::Group(0, 3)));
     }
     #[test]
     fn search_filters_rows_and_clipped_rows_cannot_receive_clicks() {

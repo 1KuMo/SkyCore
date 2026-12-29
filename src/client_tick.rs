@@ -169,7 +169,7 @@ impl State {
             });
         command_completion::scope(skyblock, hypixel);
         let sidebar = if skyblock && config.custom_scoreboard {
-            host.client_session().client_sidebar()
+            prism_hud::sidebar_snapshot(host)
         } else {
             None
         };

@@ -252,6 +252,8 @@ pub fn protected_drop_decision(
 
 static SKYBLOCK_SIDEBAR: Mutex<Option<(mod_api::LevelRef, Instant, bool)>> = Mutex::new(None);
 
+pub use prism_hud::{observe_sidebar as observe_prism_sidebar, observe_tab_skins};
+
 /// Passive scoreboard observer shared by dungeon timers and inventory availability.
 pub fn observe_dungeon_sidebar(level: mod_api::LevelRef, lines: &[String]) {
     dungeon_splits::observe_sidebar(level, lines);

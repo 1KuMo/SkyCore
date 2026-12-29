@@ -1,4 +1,4 @@
-fn restore(
+fn scale_heads(
     game: &Game<'_>,
     batch: &mut HudBatch,
     stack: &ItemStack,
