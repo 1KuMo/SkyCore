@@ -62,13 +62,7 @@ pub(super) fn blaze_stands(
             {
                 return None;
             }
-            let name = entity
-                .custom_name(host)
-                .ok()
-                .flatten()
-                .map(|name| name.plain())
-                .or_else(|| entity.name(host))?;
-            let name = clean_zone_text(&name);
+            let name = clean_zone_text(&entity.name(host)?);
             let health = blaze_max_health(&name)?;
             Some((health, entity))
         })
