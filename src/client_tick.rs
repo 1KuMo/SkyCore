@@ -220,7 +220,7 @@ impl State {
         }
         skysoft_layout::configure(&config.skysoft_layout);
         let local_name = client_local_name(host).unwrap_or_default();
-        if in_catacombs {
+        if in_catacombs || self.spirit_leap_open(host) {
             self.leap_party
                 .lock()
                 .unwrap()
@@ -249,9 +249,6 @@ impl State {
             skyblock && config.item_protection,
             in_catacombs,
         );
-        if !in_catacombs {
-            *self.leap_party.lock().unwrap() = leap::Party::default();
-        }
         if !skyblock || host.screen_menu().is_none() {
             self.inventory.lock().unwrap().reset_input();
         }
