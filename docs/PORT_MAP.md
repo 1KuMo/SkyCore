@@ -50,6 +50,11 @@ sur le serveur. La précision du premier zéro sur Hypixel reste à vérifier.
   Le point d’arrivée se fond sur 100 ms et un changement de prédiction
   repart de la position affichée, même si plusieurs paquets arrivent
   entre deux images.
+- **Arrow Align** : sur le tableau 5×5 F7/M7, maintenir sa touche
+  d’accroupissement laisse passer les clics manuels même après résolution.
+  Après sept rotations depuis la position finale, le solveur réaffiche un
+  clic restant dès réception de la rotation serveur. Debout, la protection
+  tient toujours compte des clics en attente.
 
 **F8 → Dungeons → Puzzle Solvers → Draft Reminder** reconnaît les deux
 formats d’échec de NoammAddons, dont une mauvaise réponse à Oruo. Le rappel

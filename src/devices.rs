@@ -297,7 +297,7 @@ static ALIGN_GUARD: Mutex<AlignGuard> = Mutex::new(AlignGuard {
     pending_turns: [None; 25],
 });
 impl AlignGuard {
-    fn block(&mut self, pos: Pos, rotations: &[i8; 25], now: Instant) -> bool {
+    fn block(&mut self, pos: Pos, rotations: &[i8; 25], sneaking: bool, now: Instant) -> bool {
         let Some((index, remaining)) = align_remaining(rotations)
             .into_iter()
             .find(|(i, _)| frame_position(*i) == pos)
@@ -323,24 +323,27 @@ impl AlignGuard {
             // not refresh this timeout.
             pending.count = 0;
         }
-        if remaining == 0 {
-            pending.count = 0;
-            return true;
-        }
         // Account for ALL accepted manual turns still in flight, not only
         // clicks made while the server already showed one turn remaining.
         // No frame is changed and no interaction is generated here.
-        if pending.count >= remaining {
+        if !sneaking && pending.count >= remaining {
             return true;
         }
-        pending.count += 1;
+        // Keep tracking intentional turns while crouching. Releasing Sneak
+        // before the server replies must not permit an extra standing click.
+        pending.count = pending.count.saturating_add(1);
         pending.at = now;
         false
     }
 }
 /// Called immediately before native remote_use_entity, using live received
 /// frames, never a remembered "completed" flag or the Goldor phase.
-pub fn block_completed_arrow(level: Option<LevelRef>, pos: Pos, frames: &[(Pos, i8)]) -> bool {
+pub fn block_completed_arrow(
+    level: Option<LevelRef>,
+    pos: Pos,
+    frames: &[(Pos, i8)],
+    sneaking: bool,
+) -> bool {
     let mut guard = ALIGN_GUARD.lock().unwrap();
     if !guard.enabled || level.is_none() || guard.level != level {
         return false;
@@ -355,7 +358,7 @@ pub fn block_completed_arrow(level: Option<LevelRef>, pos: Pos, frames: &[(Pos, 
             *current = *rotation;
         }
     }
-    guard.block(pos, &rotations, Instant::now())
+    guard.block(pos, &rotations, sneaking, Instant::now())
 }
 
 #[derive(Default)]
@@ -721,13 +724,18 @@ mod tests {
             let pos = frame_position(0);
             for click in 0..needed {
                 assert!(
-                    !guard.block(pos, &board, now + Duration::from_millis(click as u64)),
+                    !guard.block(
+                        pos,
+                        &board,
+                        false,
+                        now + Duration::from_millis(click as u64)
+                    ),
                     "manual turn {click} of {needed} must be permitted"
                 );
             }
             for extra in 0..20 {
                 assert!(
-                    guard.block(pos, &board, now + Duration::from_millis(10 + extra)),
+                    guard.block(pos, &board, false, now + Duration::from_millis(10 + extra)),
                     "turn beyond {needed} must be blocked before server acknowledgment"
                 );
             }
@@ -741,22 +749,22 @@ mod tests {
         board[0] = 0;
         let mut guard = AlignGuard::default();
         for n in 0..7 {
-            assert!(!guard.block(pos, &board, now + Duration::from_millis(n)));
+            assert!(!guard.block(pos, &board, false, now + Duration::from_millis(n)));
         }
         // Server confirms three of our seven manual turns. Four are still
         // in flight, so the apparent four remaining turns are already spent.
         board[0] = 3;
-        assert!(guard.block(pos, &board, now + Duration::from_millis(100)));
+        assert!(guard.block(pos, &board, false, now + Duration::from_millis(100)));
         board[0] = 6;
-        assert!(guard.block(pos, &board, now + Duration::from_millis(120)));
+        assert!(guard.block(pos, &board, false, now + Duration::from_millis(120)));
         board[0] = 7;
-        assert!(guard.block(pos, &board, now + Duration::from_millis(140)));
+        assert!(guard.block(pos, &board, false, now + Duration::from_millis(140)));
         // A teammate rotates it past solved: all seven new turns are usable.
         board[0] = 0;
         for n in 0..7 {
-            assert!(!guard.block(pos, &board, now + Duration::from_millis(160 + n)));
+            assert!(!guard.block(pos, &board, false, now + Duration::from_millis(160 + n)));
         }
-        assert!(guard.block(pos, &board, now + Duration::from_millis(180)));
+        assert!(guard.block(pos, &board, false, now + Duration::from_millis(180)));
     }
     #[test]
     fn finished_arrow_blocks_but_another_players_overclick_immediately_unlocks_it() {
@@ -764,14 +772,14 @@ mod tests {
         let mut guard = AlignGuard::default();
         let mut board = ALIGN[0];
         let pos = frame_position(0);
-        assert!(guard.block(pos, &board, now));
+        assert!(guard.block(pos, &board, false, now));
         // The server reports another player's one-turn overclick: seven left.
         board[0] = 0;
-        assert!(!guard.block(pos, &board, now));
+        assert!(!guard.block(pos, &board, false, now));
         // Still seven: no sticky completed flag and no global board lock.
-        assert!(!guard.block(pos, &board, now));
+        assert!(!guard.block(pos, &board, false, now));
         board[0] = 7;
-        assert!(guard.block(pos, &board, now));
+        assert!(guard.block(pos, &board, false, now));
     }
     #[test]
     fn final_click_is_allowed_once_and_a_real_changed_rotation_releases_the_wait() {
@@ -780,19 +788,41 @@ mod tests {
         let mut board = ALIGN[0];
         board[0] = 6;
         let pos = frame_position(0);
-        assert!(!guard.block(pos, &board, now));
-        assert!(guard.block(pos, &board, now + Duration::from_millis(20)));
+        assert!(!guard.block(pos, &board, false, now));
+        assert!(guard.block(pos, &board, false, now + Duration::from_millis(20)));
         board[0] = 7;
-        assert!(guard.block(pos, &board, now + Duration::from_millis(40)));
+        assert!(guard.block(pos, &board, false, now + Duration::from_millis(40)));
         board[0] = 0;
-        assert!(!guard.block(pos, &board, now + Duration::from_millis(60)));
+        assert!(!guard.block(pos, &board, false, now + Duration::from_millis(60)));
         // A dropped final-click packet may be retried after the bounded wait.
         board[0] = 6;
-        assert!(!guard.block(pos, &board, now + Duration::from_secs(1)));
-        assert!(!guard.block(pos, &board, now + Duration::from_secs(2)));
+        assert!(!guard.block(pos, &board, false, now + Duration::from_secs(1)));
+        assert!(!guard.block(pos, &board, false, now + Duration::from_secs(2)));
         // Unknown/partial layouts never authorize blocking.
-        assert!(!guard.block(pos, &[-1; 25], now));
+        assert!(!guard.block(pos, &[-1; 25], false, now));
     }
+    #[test]
+    fn sneak_can_leave_a_solved_arrow_one_turn_short_without_breaking_the_guard() {
+        let now = Instant::now();
+        let pos = frame_position(0);
+        let other_pos = frame_position(1);
+        let mut board = ALIGN[0];
+        let mut guard = AlignGuard::default();
+        assert!(guard.block(pos, &board, false, now));
+        for i in 0..7 {
+            assert!(!guard.block(pos, &board, true, now + Duration::from_millis(i)));
+        }
+        assert!(guard.block(other_pos, &board, false, now));
+        assert!(guard.block(pos, &board, false, now + Duration::from_millis(20)));
+        // A batched acknowledgment leaves precisely one real click available.
+        board[0] = (board[0] + 7) % 8;
+        assert_eq!(align_clicks(&board), vec![(0, 1)]);
+        assert!(!guard.block(pos, &board, false, now + Duration::from_millis(40)));
+        assert!(guard.block(pos, &board, false, now + Duration::from_millis(60)));
+        board[0] = ALIGN[0][0];
+        assert!(guard.block(pos, &board, false, now + Duration::from_millis(80)));
+    }
+
     #[test]
     fn i4_completion_is_room_phase_and_once_scoped_and_resets_the_overlay() {
         assert_eq!(

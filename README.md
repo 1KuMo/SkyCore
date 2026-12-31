@@ -147,6 +147,7 @@ Common default controls:
 | Inventory | `L` slot lock / `O` slot-binding interaction |
 | Class ability | `V` sends one manual class-ability request during an active dungeon run |
 | Terminal click | Drop or hotbar key while hovering a suggested slot; one manual click per press |
+| Arrow Align (F7/M7) | Hold your Sneak key and right-click to turn a protected arrow manually, even on a solved board |
 
 Key behavior is context-sensitive. Item List editing consumes typing before inventory shortcuts. Public defaults contain **no protected item UUIDs or preconfigured personal slot bindings**.
 
@@ -182,7 +183,20 @@ Toggle or move the FPS, ping, TPS and local clock blocks under **F8 →
 HUD & Layout → SkySoft Server Info / SkySoft Local Clock**.
 
 Under **F8 → Boss Overlays**, every Odin tick timer has its own switch and
-**Move / Resize** button. Goldor Tick and Storm PY are on by default.
+**Move / Resize** button. Goldor Tick (60-tick cycle) and Storm PY (70 ticks)
+are on by default. Goldor starts at “Who dares trespass into my domain?”;
+its first zero appears after 60 server tick signals, without waiting for a
+mask. Zero is a client-side timing cue.
+
+**F8 → Dungeons → Devices → Block Completed Arrows** prevents extra turns
+on the Arrow Align board. Sneaking lets each manual right-click through.
+To leave a solved arrow one turn short, make seven manual turns; the
+Arrow Align solver shows one turn remaining when the server rotation arrives.
+
+**F8 → Dungeons → Puzzle Solvers → Draft Reminder** shows a clickable
+Architect’s First Draft reminder in every chat tab after a supported puzzle
+failure. Clicking it sends `/gfs ARCHITECT_FIRST_DRAFT 1` to withdraw a Draft
+from the Dungeon Sack.
 
 SkySoft settings also use `skyblock_core/skysoft_hud.json`. The experimental
 HUD and pet are enabled in the bundled preset. Existing instance overrides

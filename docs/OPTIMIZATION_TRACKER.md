@@ -2,13 +2,18 @@
 
 ## Validation de la branche Horizon 26.3
 
-- SkyCore `c161b6a` reprend les fonctionnalités récentes sur Horizon natif
-  `7ec3f5b`. Le [guide d’installation](INSTALL.md) indique la branche,
-  le chemin de compilation Linux et la procédure Windows expérimentale.
-- Sur Linux x86-64 : format, hygiène, géométrie et tests Cargo validés
-  (**306 réussis, 2 ignorés**). Le build natif public a compilé sans mod omis.
-- Le client du build personnel a démarré. Ces vérifications ne couvrent pas
-  chaque fonctionnalité en donjon sur Hypixel, ni le runtime Windows ou macOS.
+- La branche utilise Horizon natif `7ec3f5b`. Voir le
+  [guide d’installation](INSTALL.md) pour Linux et Windows.
+- Sur Linux x86-64 : SDK, format, hygiène, géométrie et tests Cargo validés
+  (**321 réussis, 2 ignorés**). Le build natif public
+  `native-7ec3f5b-65d9773c6e62` a compilé avec le hook Arrow Align.
+- Les tests couvrent notamment les rotations Arrow Align et leurs
+  confirmations différées, les cycles Goldor et PY, le rappel Draft, la
+  géométrie des portes, les rôles Spirit Leap et l’interpolation Blood Camp.
+  Les 30 pads de Teleport Maze ont été comparés dans l’ordre au JAR Odin 0.3.6.
+- Ce build n’a pas été lancé. Le premier impact de Goldor, le clic accroupi
+  sur le dispositif terminé et le rendu des overlays restent à vérifier en
+  partie. Windows et macOS n’ont pas été validés en client natif.
 
 ## Reprise de l’audit d’origine (historique)
 
