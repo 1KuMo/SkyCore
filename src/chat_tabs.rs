@@ -237,6 +237,9 @@ impl Tabs {
             return true;
         }
         let text = text.trim();
+        if client && crate::architect_draft::is_chat_prompt(text) {
+            return true;
+        }
         let routes = self.observe(id, text, now);
         self.selected == Channel::All
             || (client && text.starts_with("[Skysoft] "))
@@ -617,6 +620,16 @@ mod tests {
         });
         t.select(channel);
         t
+    }
+
+    #[test]
+    fn only_a_local_draft_prompt_bypasses_channel_filtering() {
+        let line = "[SkyCore] Puzzle raté. [Récupérer 1 Architect's First Draft du Dungeon Sack]";
+        for channel in [Channel::All, Channel::Dm, Channel::Party, Channel::Guild] {
+            let mut tabs = active(channel);
+            assert!(tabs.visible(id(1), line, true, 0));
+            assert_eq!(tabs.visible(id(2), line, false, 0), channel == Channel::All);
+        }
     }
 
     #[test]

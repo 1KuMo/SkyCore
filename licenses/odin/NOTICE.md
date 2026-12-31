@@ -37,7 +37,9 @@ elapsed ticks, Professor Fire Freeze, and server lag. SkyCore uses Horizon's
 existing nonzero server-ping observer and independent draggable HUDs; no
 packets are added by the timers. The shared boss timers follow
 [`Odin Fabric 0.3.6`](https://github.com/odtheking/OdinFabric/blob/833e0533ef9c47529b790612627a65618ebd5a58/src/main/kotlin/com/odtheking/odin/features/impl/boss/TickTimers.kt),
-including Storm PY (55 ticks) and Goldor Start (64 ticks).
+including Storm PY (55 ticks upstream, plus 15 in SkyCore) and Goldor Start
+(64 ticks). SkyCore also resynchronizes Goldor's cycle to the server's
+barrier-hit message when observed.
 `src/livid_helper.rs` adapts the wool-to-clone mapping, outline and optional
 invulnerability timer from
 [`LividSolver` in the same version](https://github.com/odtheking/OdinFabric/blob/833e0533ef9c47529b790612627a65618ebd5a58/src/main/kotlin/com/odtheking/odin/features/impl/boss/LividSolver.kt).

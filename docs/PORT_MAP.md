@@ -13,8 +13,8 @@ de salles embarquées servent de repli quand les données du client manquent.
 Voir le [tracker](OPTIMIZATION_TRACKER.md#validation-de-la-branche-horizon-263)
 pour la validation de ce build et le [guide](INSTALL.md) pour le lancer.
 
-**F8 → Boss Overlays** : Goldor Tick (60 ticks) et Storm PY (55 ticks à
-partir de la première des deux annonces de Storm, comme Odin 0.3.6) sont activés
+**F8 → Boss Overlays** : Goldor Tick (60 ticks) et Storm PY (70 ticks à
+partir de la première des deux annonces de Storm : 55 d’Odin 0.3.6 + 15) sont activés
 par défaut. Goldor Start (64 ticks), Storm Pad, Lightning (520 ticks),
 Storm Ticks, Professor Fire Freeze et Server Lag sont optionnels. Chaque
 compteur a son interrupteur et son bouton **Move / Resize** : déplacer
@@ -22,12 +22,16 @@ avec la souris et redimensionner à la molette. Les compteurs lisent les
 répliques serveur avant les filtres de chat et avancent uniquement sur
 les pings non nuls ; un nouveau monde les réinitialise. Le format par
 défaut est en secondes, comme Odin ; les préférences existantes sont conservées.
-Pour Goldor, le ping qui clôt la réplique fixe le départ du compteur ; la
-mesure de fin de phase dans le journal compare les pings aux ticks du monde
-reçus, sans modifier le compteur.
-**Goldor Tick → Phase Advance (ticks)** ajuste le zéro sans changer la
-période. Le préréglage `30` reprend le décalage d’un demi-cycle signalé en
-partie ; `0` retire cette correction. Ce décalage reste à confirmer en jeu.
+Pour Goldor, **Phase Advance (ticks)** ajuste la prévision initiale (50
+par défaut). Quand le serveur envoie « What do you think you are doing
+there! » pendant cette phase, le HUD recale son zéro sur le tick de la
+barrière et poursuit le cycle de 60 ticks. Un déclenchement de masque dû
+à un autre dégât ne recale pas le HUD. La précision en partie reste à vérifier.
+
+**F8 → Dungeons → Puzzle Solvers → Draft Reminder** reconnaît les deux
+formats d’échec de NoammAddons, dont une mauvaise réponse à Oruo. Le rappel
+local reste visible dans chaque onglet de chat. Seul un clic sur le bouton
+envoie `/gfs ARCHITECT_FIRST_DRAFT 1` pour récupérer un Draft du Dungeon Sack.
 
 **F8 → Boss Overlays → Livid Helper** reprend le solveur d’Odin 0.3.6 en
 F5/M5 : la laine en `(5, 108, 43)` désigne le clone à encadrer. Les autres

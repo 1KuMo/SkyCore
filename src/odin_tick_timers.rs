@@ -9,9 +9,10 @@ use std::{
 };
 
 const GOLDOR_PERIOD: u64 = 60;
+const GOLDOR_INITIAL_ADVANCE: u64 = 50;
 // Odin 0.3.6, the version in the active Prism preset.
 const GOLDOR_START: u64 = 64;
-const PY_DELAY: u64 = 55;
+const PY_DELAY: u64 = 55 + 15;
 const LIGHTNING_DELAY: u64 = 520;
 const STORM_LENGTH: u64 = 540;
 const FREEZE_DELAY: u64 = 160;
@@ -97,7 +98,7 @@ impl Settings {
             prefix: flag("show_prefix", true),
             goldor_offset: value["goldor_offset"]
                 .as_u64()
-                .unwrap_or(30)
+                .unwrap_or(GOLDOR_INITIAL_ADVANCE)
                 .min(GOLDOR_PERIOD - 1),
             visible: TIMERS.map(|timer| flag(timer.key, timer.enabled)),
             positions: TIMERS.map(|timer| timer.position(value)),
@@ -124,6 +125,7 @@ struct Clock {
     lag_base: Option<(u64, Instant)>,
     lag: u64,
     goldor_cycle: Option<u64>,
+    goldor_danger_tick: Option<u64>,
     goldor_start: Option<u64>,
     goldor_samples: Option<GoldorClockSamples>,
     storm_start: Option<u64>,
@@ -162,7 +164,15 @@ impl Clock {
                 // server tick. That first ping is the phase boundary, not a
                 // full tick elapsed after the announcement.
                 self.goldor_cycle = Some(self.tick + 1);
+                self.goldor_danger_tick = None;
                 self.goldor_samples = None;
+            }
+            "[BOSS] Goldor: What do you think you are doing there!"
+                if self.goldor_cycle.is_some() =>
+            {
+                // This is the server's barrier-hit message. A mask proc alone
+                // could come from unrelated damage and must not shift the cycle.
+                self.goldor_danger_tick = Some(self.tick + 1);
             }
             "The Core entrance is opening!" => {
                 if let Some(samples) = self.goldor_samples.take() {
@@ -176,6 +186,7 @@ impl Clock {
                 }
                 self.goldor_start = None;
                 self.goldor_cycle = None;
+                self.goldor_danger_tick = None;
             }
             "[BOSS] Storm: I should have known that I stood no chance." => {
                 self.goldor_start = Some(self.tick + 1 + GOLDOR_START);
@@ -209,11 +220,16 @@ impl Clock {
         let value = match timer {
             0 => {
                 let start = self.goldor_cycle?;
-                let elapsed = self.tick.saturating_sub(start) + goldor_offset;
-                let ticks = if elapsed == 0 {
-                    GOLDOR_PERIOD
-                } else {
+                let ticks = if let Some(danger) = self.goldor_danger_tick {
+                    let elapsed = self.tick.saturating_sub(danger);
                     (GOLDOR_PERIOD - elapsed % GOLDOR_PERIOD) % GOLDOR_PERIOD
+                } else {
+                    let elapsed = self.tick.saturating_sub(start) + goldor_offset;
+                    if elapsed == 0 {
+                        GOLDOR_PERIOD
+                    } else {
+                        (GOLDOR_PERIOD - elapsed % GOLDOR_PERIOD) % GOLDOR_PERIOD
+                    }
                 };
                 Reading::ticks("Tick", ticks, GOLDOR_PERIOD)
             }
@@ -426,16 +442,41 @@ mod tests {
     }
 
     #[test]
+    fn goldor_danger_reanchors_the_cycle_and_ignores_other_damage() {
+        let warning = "[BOSS] Goldor: What do you think you are doing there!";
+        let mut clock = Clock::default();
+        clock.chat(warning);
+        assert_eq!(clock.reading(0, 50), None);
+        clock.chat("[BOSS] Goldor: Who dares trespass into my domain?");
+        clock.tick = 71;
+        assert_eq!(clock.reading(0, 30), Some(Reading::ticks("Tick", 20, 60)));
+        assert_eq!(clock.reading(0, 50), Some(Reading::ticks("Tick", 0, 60)));
+        clock.chat("Second Wind Activated! Your Spirit Mask saved your life!");
+        assert_eq!(clock.reading(0, 30), Some(Reading::ticks("Tick", 20, 60)));
+        clock.chat(warning);
+        assert_eq!(clock.reading(0, 30), Some(Reading::ticks("Tick", 0, 60)));
+        clock.ping(Instant::now());
+        assert_eq!(clock.reading(0, 30), Some(Reading::ticks("Tick", 0, 60)));
+        clock.ping(Instant::now());
+        assert_eq!(clock.reading(0, 30), Some(Reading::ticks("Tick", 59, 60)));
+        clock.tick = 132;
+        assert_eq!(clock.reading(0, 30), Some(Reading::ticks("Tick", 0, 60)));
+        clock.chat("The Core entrance is opening!");
+        clock.chat(warning);
+        assert_eq!(clock.reading(0, 30), None);
+    }
+
+    #[test]
     fn py_starts_once_and_only_counts_server_ticks() {
         let mut clock = Clock::default();
         clock.chat(" [BOSS] Storm: THUNDER LET ME BE YOUR CATALYST! ");
-        assert_eq!(clock.reading(1, 30), Some(Reading::ticks("PY", 55, 55)));
+        assert_eq!(clock.reading(1, 30), Some(Reading::ticks("PY", 70, 70)));
         clock.ping(Instant::now());
         clock.chat("[BOSS] Storm: ENERGY HEED MY CALL!");
-        assert_eq!(clock.reading(1, 30), Some(Reading::ticks("PY", 54, 55)));
-        clock.tick = 55;
-        assert_eq!(clock.reading(1, 30), Some(Reading::ticks("PY", 0, 55)));
-        clock.tick = 56;
+        assert_eq!(clock.reading(1, 30), Some(Reading::ticks("PY", 69, 70)));
+        clock.tick = 70;
+        assert_eq!(clock.reading(1, 30), Some(Reading::ticks("PY", 0, 70)));
+        clock.tick = 71;
         assert_eq!(clock.reading(1, 30), None);
         clock.chat("[BOSS] Storm: THUNDER LET ME BE YOUR CATALYST!");
         assert_eq!(clock.reading(1, 30), None);

@@ -4,6 +4,20 @@ use mod_api::{ClientHost, LevelRef, Text, text::TextClick};
 use std::time::{Duration, Instant};
 
 const WITHDRAW: &str = "/gfs ARCHITECT_FIRST_DRAFT 1";
+const PREFIX: &str = "[SkyCore] Puzzle raté. ";
+const BUTTON: &str = "[Récupérer 1 Architect's First Draft du Dungeon Sack]";
+
+pub(super) fn is_chat_prompt(line: &str) -> bool {
+    line.strip_prefix(PREFIX) == Some(BUTTON)
+}
+
+fn prompt() -> Text {
+    let mut button = Text::literal(BUTTON);
+    button.style.color = Some("green".into());
+    button.style.underlined = Some(true);
+    button.style.click = Some(TextClick::RunCommand(WITHDRAW.into()));
+    Text::literal(PREFIX).append(button)
+}
 
 #[derive(Default)]
 pub(super) struct Reminder(Option<(LevelRef, String, Instant)>);
@@ -37,11 +51,7 @@ impl Reminder {
             return;
         }
         self.0 = Some((level, line.to_owned(), Instant::now()));
-        let mut button = Text::literal("[Prendre 1 Draft depuis les sacks]");
-        button.style.color = Some("green".into());
-        button.style.underlined = Some(true);
-        button.style.click = Some(TextClick::RunCommand(WITHDRAW.into()));
-        let _ = host.chat_line(Text::literal("[SkyCore] Puzzle raté. ").append(button));
+        let _ = host.chat_line(prompt());
     }
 }
 
@@ -59,5 +69,16 @@ mod tests {
             "Party > Alex: PUZZLE FAIL! Alex failed the puzzle!"
         ));
         assert!(!failed("PUZZLE FAIL! Alex"));
+    }
+
+    #[test]
+    fn prompt_runs_exactly_one_draft_with_a_click() {
+        let text = prompt();
+        assert!(is_chat_prompt(&text.plain()));
+        assert!(text.style.click.is_none());
+        assert_eq!(
+            text.children[0].style.click,
+            Some(TextClick::RunCommand(WITHDRAW.into()))
+        );
     }
 }
