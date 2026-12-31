@@ -183,7 +183,7 @@ impl Party {
             if matches!(kind, mod_api::MenuSlotKind::Player(_)) {
                 continue;
             }
-            let Some(stack) = menu.slot(host, index)? else {
+            let Some(stack) = menu.slot(host, index).flatten() else {
                 continue;
             };
             if mod_api::__private::item_key_id(stack.item()).as_deref()
@@ -192,7 +192,8 @@ impl Party {
                 continue;
             }
             let name = super::clean_zone_text(&stack.display_name_plain(host).unwrap_or_default());
-            let name = name.trim();
+            let name = menu_player_name(&name);
+            let Some(name) = name else { continue };
             if name.eq_ignore_ascii_case(&own) {
                 continue;
             }
@@ -200,23 +201,76 @@ impl Party {
                 .members
                 .iter()
                 .filter(|(known, _)| known.eq_ignore_ascii_case(name));
-            let (name, member) = matching.next()?;
-            if matching.next().is_some() {
-                return None;
-            }
-            let role = member.role?;
+            let member = matching
+                .next()
+                .map(|(_, member)| member)
+                .filter(|_| matching.next().is_none());
             // The currently open server menu is authoritative for availability.
             // A delayed or temporarily missing Tab row must not veto a head.
-            let status = lore_status(stack.lore(host).into_iter().map(|line| line.plain()));
+            let lore: Vec<_> = stack
+                .lore(host)
+                .into_iter()
+                .map(|line| super::clean_zone_text(&line.plain()))
+                .collect();
+            let status = lore_status(&lore);
             targets.push(Target {
-                name: name.clone(),
-                role,
+                name: name.to_owned(),
+                role: member
+                    .and_then(|member| member.role)
+                    .or_else(|| lore_role(&lore)),
                 status,
                 slot: index,
             });
         }
         Some(targets)
     }
+
+    pub fn menu_assignments(&self, targets: &[Target]) -> [Option<String>; 4] {
+        let mut assigned = self.assigned_names();
+        let positions = slots(self.own);
+        for target in targets.iter().filter(|target| target.status.is_none()) {
+            if assigned
+                .iter()
+                .flatten()
+                .any(|name| name.eq_ignore_ascii_case(&target.name))
+            {
+                continue;
+            }
+            let open = |i: usize| {
+                assigned[i]
+                    .as_deref()
+                    .is_none_or(|name| target_named(targets, name).is_none())
+            };
+            let position = (0..4)
+                .find(|&i| open(i) && target.role == positions.get(i).copied())
+                .or_else(|| (0..4).find(|&i| assigned[i].is_none()))
+                .or_else(|| (0..4).find(|&i| open(i)));
+            if let Some(position) = position {
+                assigned[position] = Some(target.name.clone());
+            }
+        }
+        assigned
+    }
+}
+
+fn menu_player_name(label: &str) -> Option<&str> {
+    let mut name = label.trim();
+    if name.starts_with('[') {
+        name = name.split_once("] ")?.1.trim();
+    }
+    ((1..=16).contains(&name.len()) && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_'))
+        .then_some(name)
+}
+
+fn lore_role(lore: &[String]) -> Option<Role> {
+    lore.iter().find_map(|line| {
+        let line = line.trim();
+        Role::parse(line).or_else(|| {
+            let (key, value) = line.split_once(':')?;
+            key.eq_ignore_ascii_case("Class").then_some(())?;
+            Role::parse(value.split_whitespace().next()?)
+        })
+    })
 }
 
 fn lore_status(lore: impl IntoIterator<Item = impl AsRef<str>>) -> Option<&'static str> {
@@ -240,7 +294,7 @@ fn lore_status(lore: impl IntoIterator<Item = impl AsRef<str>>) -> Option<&'stat
 
 pub struct Target {
     pub name: String,
-    pub role: Role,
+    pub role: Option<Role>,
     pub status: Option<&'static str>,
     pub slot: usize,
 }
@@ -330,13 +384,13 @@ mod tests {
         let targets = vec![
             Target {
                 name: "a".into(),
-                role: Role::Mage,
+                role: Some(Role::Mage),
                 status: None,
                 slot: 1,
             },
             Target {
                 name: "b".into(),
-                role: Role::Mage,
+                role: Some(Role::Mage),
                 status: None,
                 slot: 2,
             },
@@ -344,6 +398,34 @@ mod tests {
         assert_eq!(target_named(&targets, "a").unwrap().slot, 1);
         assert_eq!(target_named(&targets, "b").unwrap().slot, 2);
         assert!(target_named(&targets, "missing").is_none());
+    }
+
+    #[test]
+    fn menu_targets_stay_usable_before_the_tab_loads() {
+        let targets = [
+            Target {
+                name: "Tank".into(),
+                role: Some(Role::Tank),
+                status: None,
+                slot: 12,
+            },
+            Target {
+                name: "Live".into(),
+                role: None,
+                status: None,
+                slot: 14,
+            },
+        ];
+        let mut party = Party::default();
+        assert!(overlay_ready(&targets, &party.menu_assignments(&targets)));
+        party.own = Some(Role::Mage);
+        assert_eq!(party.menu_assignments(&targets)[3].as_deref(), Some("Tank"));
+        assert_eq!(menu_player_name("[MVP+] A_player"), Some("A_player"));
+        assert_eq!(menu_player_name("Spirit Leap"), None);
+        assert_eq!(
+            lore_role(&["Class: Berserk XII".into()]),
+            Some(Role::Berserker)
+        );
     }
 
     #[test]

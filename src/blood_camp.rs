@@ -5,6 +5,7 @@ use serde_json::Value;
 use std::{
     collections::{HashMap, HashSet},
     sync::{Mutex, OnceLock},
+    time::Instant,
 };
 
 #[derive(Clone, Debug)]
@@ -71,13 +72,26 @@ struct Track {
     start: Pos,
     current: Pos,
     previous: Pos,
-    delta: Pos,
     end: Pos,
     last_end: Pos,
     speed: Pos,
-    updated: i64,
+    updated: Instant,
     started: i64,
     first: bool,
+    has_endpoint: bool,
+}
+
+impl Track {
+    fn blend(&self, from: Pos, to: Pos, now: Instant, milliseconds: f64) -> Pos {
+        let fraction = (now.saturating_duration_since(self.updated).as_secs_f64() * 1000.0
+            / milliseconds)
+            .clamp(0.0, 1.0);
+        std::array::from_fn(|i| from[i] + (to[i] - from[i]) * fraction)
+    }
+
+    fn endpoint(&self, now: Instant) -> Pos {
+        self.blend(self.last_end, self.end, now, 100.0)
+    }
 }
 #[derive(Default)]
 struct Blood {
@@ -161,43 +175,47 @@ impl Blood {
         {
             return;
         }
+        let now = Instant::now();
         let track = self.tracks.entry(id).or_insert(Track {
             start: new,
             current: new,
             previous: new,
-            delta: [0.0; 3],
             end: new,
             last_end: new,
             speed: [0.0; 3],
-            updated: self.clock,
+            updated: now,
             started: self.clock,
             first: self.first,
+            has_endpoint: false,
         });
-        let delta: Pos = std::array::from_fn(|i| new[i] - track.current[i]);
-        if delta.iter().any(|d| *d != 0.0) {
-            for i in 0..3 {
-                track.delta[i] += delta[i];
+        if track.current == new {
+            return;
+        }
+        // Retarget from the point currently on screen, rather than snapping
+        // to the previous packet's prediction every time a new packet arrives.
+        track.previous = track.blend(track.previous, track.current, now, 50.0);
+        track.current = new;
+        let delta: Pos = std::array::from_fn(|i| new[i] - track.start[i]);
+        let length = delta.iter().map(|d| d * d).sum::<f64>().sqrt();
+        track.last_end = track.endpoint(now);
+        // Normalizing a tiny initial displacement magnifies network
+        // quantization into a many-block endpoint jump. Wait for travel.
+        if length >= 0.75 {
+            track.end = std::array::from_fn(|i| {
+                track.start[i] + delta[i] / length * if track.first { 16.1 } else { 11.9 }
+            });
+            if !track.has_endpoint {
+                track.last_end = track.end;
+                track.has_endpoint = true;
             }
         }
-        let length = track.delta.iter().map(|d| d * d).sum::<f64>().sqrt();
-        track.previous = track.current;
-        track.current = new;
-        track.last_end = track.end;
-        track.end = std::array::from_fn(|i| {
-            track.start[i]
-                + if length > 0.0 {
-                    track.delta[i] / length * if track.first { 16.1 } else { 11.9 }
-                } else {
-                    0.0
-                }
-        });
         let elapsed = self.clock - track.started;
         if elapsed > 0 {
             track.speed = std::array::from_fn(|i| (new[i] - track.start[i]) / elapsed as f64);
         }
-        track.updated = self.clock;
+        track.updated = now;
     }
-    fn plans(&self, latency: f64, partial: f32) -> Vec<Plan> {
+    fn plans(&self, latency: f64, now: Instant) -> Vec<Plan> {
         if !self.active || !self.settings.assist {
             return Vec::new();
         }
@@ -205,7 +223,7 @@ impl Blood {
             .values()
             .filter_map(|t| {
                 let elapsed = self.clock - t.started;
-                if elapsed <= 0 {
+                if elapsed <= 0 || !t.has_endpoint {
                     return None;
                 }
                 let remaining = if t.first { 2000 } else { 0 } + self.settings.tick * 50 - elapsed
@@ -215,17 +233,13 @@ impl Blood {
                 } else {
                     self.settings.manual_offset
                 };
-                let current: Pos = std::array::from_fn(|i| {
-                    let at = if self.settings.interpolation {
-                        t.previous[i] + (t.current[i] - t.previous[i]) * partial as f64
-                    } else {
-                        t.current[i]
-                    };
-                    at + t.speed[i] * offset
-                });
-                let blend = ((self.clock - t.updated).min(100) as f64 / 100.0).clamp(0.0, 1.0);
-                let end =
-                    std::array::from_fn(|i| t.last_end[i] + (t.end[i] - t.last_end[i]) * blend);
+                let at = if self.settings.interpolation {
+                    t.blend(t.previous, t.current, now, 50.0)
+                } else {
+                    t.current
+                };
+                let current = std::array::from_fn(|i| at[i] + t.speed[i] * offset);
+                let end = t.endpoint(now);
                 Some(Plan {
                     current,
                     end,
@@ -298,7 +312,7 @@ pub(super) fn render(
             s.settings.clone(),
             s.plans(
                 host.client_session().client_latency().unwrap_or(0) as f64,
-                event.view.partial_tick,
+                Instant::now(),
             ),
         )
     };
@@ -498,13 +512,14 @@ mod tests {
     fn first_and_later_skulls_use_odins_distance_timing_and_ping_prediction() {
         let mut b = blood();
         b.moved(10, [9.0, 100.0, 0.0], [10.0, 100.0, 0.0]);
-        assert!(b.plans(100.0, 1.0).is_empty()); // no division by zero
+        assert!(b.plans(100.0, Instant::now()).is_empty()); // no division by zero
         b.ping(1);
         b.ping(1);
         b.moved(10, [10.0, 100.0, 0.0], [11.0, 100.0, 0.0]);
         b.ping(1);
         b.ping(1);
-        let p = &b.plans(100.0, 1.0)[0];
+        let later = || Instant::now() + std::time::Duration::from_millis(100);
+        let p = &b.plans(100.0, later())[0];
         assert!((p.end[0] - 26.1).abs() < 1e-8);
         assert!((p.current[0] - 12.0).abs() < 1e-8);
         assert!((p.seconds - 3.7).abs() < 1e-8);
@@ -517,7 +532,7 @@ mod tests {
         b.ping(1);
         b.ping(1);
         let p = b
-            .plans(100.0, 1.0)
+            .plans(100.0, later())
             .into_iter()
             .find(|p| p.end[0] > 30.0)
             .unwrap();
@@ -527,12 +542,29 @@ mod tests {
             b.ping(1);
         }
         assert!(
-            b.plans(100.0, 1.0)
+            b.plans(100.0, later())
                 .iter()
                 .find(|p| p.end[0] > 30.0)
                 .unwrap()
                 .merged
         );
+    }
+
+    #[test]
+    fn changing_the_prediction_does_not_jump_to_a_previous_endpoint() {
+        let mut b = blood();
+        b.moved(10, [9.0, 100.0, 0.0], [10.0, 100.0, 0.0]);
+        b.ping(1);
+        b.moved(10, [10.0, 100.0, 0.0], [10.01, 100.0, 0.0]);
+        assert!(b.plans(0.0, Instant::now()).is_empty());
+        b.moved(10, [10.01, 100.0, 0.0], [11.0, 100.0, 0.0]);
+        let first = b.tracks[&10].end;
+        b.moved(10, [11.0, 100.0, 0.0], [11.5, 100.0, 0.3]);
+        let track = &b.tracks[&10];
+        assert_eq!(track.endpoint(track.updated), first);
+        assert_ne!(track.end, first);
+        let settled = track.updated + std::time::Duration::from_millis(100);
+        assert_eq!(track.endpoint(settled), track.end);
     }
     #[test]
     fn empty_unchanged_invalid_positions_and_nonblood_profiles_do_not_create_predictions() {

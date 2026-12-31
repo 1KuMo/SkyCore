@@ -40,6 +40,16 @@ packets are added by the timers. The shared boss timers follow
 including Storm PY (55 ticks upstream, plus 15 in SkyCore) and Goldor Start
 (64 ticks). SkyCore also resynchronizes Goldor's cycle to the server's
 barrier-hit message when observed.
+Goldor's initial 60-tick cycle was cross-checked against
+[NoammAddons TickTimers](https://github.com/Noamm9/NoammAddons/blob/b87501e977f35c384ff4ec01ed39f5dee377f931/src/main/kotlin/com/github/noamm9/features/impl/floor7/TickTimers.kt),
+[Odin Legacy GoldorTimer](https://github.com/odtheking/OdinLegacy/blob/830880c91c87e7add61f7d692288806a017f457c/odinmain/src/main/kotlin/me/odinmain/features/impl/floor7/p3/GoldorTimer.kt),
+and [NoFrills GoldorTickTimer](https://github.com/WhatYouThing/NoFrills/blob/2a9b1ba86d89f28240557ca632414c507f122768/src/main/java/nofrills/hud/elements/GoldorTickTimer.java).
+The prior configurable phase advance was removed.
+
+`src/teleport_maze.rs` adapts
+[`TPMazeSolver`](https://github.com/odtheking/Odin/blob/833e0533ef9c47529b790612627a65618ebd5a58/src/main/kotlin/com/odtheking/odin/features/impl/dungeon/puzzlesolvers/TPMazeSolver.kt)
+from Odin Fabric 0.3.6: pad layout, received teleport position and look,
+candidate intersections and the local tracer.
 `src/livid_helper.rs` adapts the wool-to-clone mapping, outline and optional
 invulnerability timer from
 [`LividSolver` in the same version](https://github.com/odtheking/OdinFabric/blob/833e0533ef9c47529b790612627a65618ebd5a58/src/main/kotlin/com/odtheking/odin/features/impl/boss/LividSolver.kt).

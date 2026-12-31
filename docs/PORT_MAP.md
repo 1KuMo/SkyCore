@@ -22,11 +22,29 @@ avec la souris et redimensionner à la molette. Les compteurs lisent les
 répliques serveur avant les filtres de chat et avancent uniquement sur
 les pings non nuls ; un nouveau monde les réinitialise. Le format par
 défaut est en secondes, comme Odin ; les préférences existantes sont conservées.
-Pour Goldor, **Phase Advance (ticks)** ajuste la prévision initiale (50
-par défaut). Quand le serveur envoie « What do you think you are doing
-there! » pendant cette phase, le HUD recale son zéro sur le tick de la
-barrière et poursuit le cycle de 60 ticks. Un déclenchement de masque dû
-à un autre dégât ne recale pas le HUD. La précision en partie reste à vérifier.
+Goldor démarre son cycle de 60 ticks dès « Who dares trespass into my
+domain? », comme Odin, NoammAddons et NoFrills. L’ancienne avance empirique
+n’est plus lue. Le premier zéro arrive après 60 pings non nuls, sans
+attendre de déclenchement de masque. Un avertissement de la barrière reste
+utilisable ensuite pour le recalage ; un message de masque seul ne suffit
+pas. La précision du premier zéro sur Hypixel reste à vérifier.
+
+- **Portes du Blood Rush** : les passages verrouillés sont détectés sur les
+  tuiles chargées autour du joueur, indépendamment de la reconnaissance des
+  salles et des secrets. La porte Fairy reste rose à côté des autres portes
+  et disparaît quand on entre dans Fairy. Les annonces de clés ramassées
+  alimentent le même état rouge/vert.
+- **Spirit Leap** : les têtes du menu serveur restent utilisables même
+  si le Tab n’a pas encore donné la classe locale ou le roster complet.
+  Les classes connues restent sous les têtes si le menu serveur est conservé.
+- **Teleport Maze** : le solveur Odin 0.3.6 utilise les 30 pads ordonnés,
+  position et orientation des téléportations serveur, candidats et tracer.
+  Les pads visités sont rouges, le candidat unique est vert et plusieurs
+  candidats sont orange.
+- **Blood Camp** : les distances et le timing d’Odin restent inchangés.
+  Le point d’arrivée se fond sur 100 ms et un changement de prédiction
+  repart de la position affichée, même si plusieurs paquets arrivent
+  entre deux images.
 
 **F8 → Dungeons → Puzzle Solvers → Draft Reminder** reconnaît les deux
 formats d’échec de NoammAddons, dont une mauvaise réponse à Oruo. Le rappel
@@ -1331,7 +1349,7 @@ reçoit ses observations client via le mixin natif passif décrit plus haut.
 | Ice Path | Odin/Skyblocker board traversal | `ice_path_solution` | Désactivé par défaut (`puzzle_solvers.ice_path=false`) à la demande ; aucune logique active de rendu ou d'interaction. |
 | Quiz | NoammAddons `QuizSolver` et `quizSolutions.json` | `puzzle_quiz.rs` | Le chat système détermine la réponse dès réception du choix correspondant, indépendamment de la détection de la salle. L'année SkyBlock est calculée selon la formule Noamm. Le HUD affiche la lettre et le texte ; une seule boîte verte apparaît lorsque l'orientation de la salle est connue. Les coordonnées Noamm relatives au centre sont converties en coordonnées de coin déjà vérifiées dans Horizon. Les transitions d'Oruo effacent l'ancien choix. Pas de clic automatique ni de blocage. Cette révision n'a pas été compilée ni testée en jeu. |
 | Water Board | Skyblocker `WaterboardOneFlow`, `Waterboard.LeverType` et NoammAddons `WaterBoardSolver` / `waterSolutions.json` | `water_room_local`, `scan_water_board_state`, `observe_water_click` | Les offsets NoammAddons sont relatifs au **centre**, contrairement au coin Skyblocker employé par `project_room_block` : `(x,z) += (15,15)`. Ainsi `gate(0,56,4)→(15,56,19)`, `pattern(-1,77,12)→(14,77,27)`, et les sept leviers coïncident avec les `leverPos` Skyblocker (`quartz=(20,61,20)`, `water=(15,60,5)`). Scan à hauteur exacte y56/77/78, les sept blocs levier doivent être réellement lisibles ; pas de fallback inventé. Séquence JSON conservée, clics et début d'eau conservés entre rescans du même pattern/gates, texte « CLICK/attendre » à partir de l'heure client indicative ; **pas d'horloge serveur exposée**, donc timing à valider en jeu. Aucun clic automatique. |
-| Teleport Maze | NoammAddons `TeleportMazeSolver`, delta de position client | `scan_teleport_pads`, `record_teleport_jump` | Les `end_portal_frame` sont lus dans la projection. Un saut de position supérieur à 3 blocs observé par `client_tick_post` marque le pad d'arrivée visité en rouge ; les pads non visités restent verts. Aucun paquet n'est envoyé. |
+| Teleport Maze | Odin Fabric 0.3.6 `TPMazeSolver` | `src/teleport_maze.rs` | Les 30 pads sont vérifiés dans la salle. Les téléportations serveur fournissent la position et le regard ; la direction filtre les candidats, et le tracer vise un pad non visité du groupe. Aucun paquet n’est envoyé. |
 
 La question « How many Fairy Souls are there in Dungeon Hub? » ne déclenche
 plus une sortie des Catacombes : une réplique qui mentionne cette zone ne
@@ -1694,7 +1712,7 @@ l'instance `skyblock`. Le déclenchement réel des touches attend un essai en je
   `puzzle_solvers.{blaze,three_weirdos,tic_tac_toe,boulder,creeper_beams,quiz,ice_fill,ice_path,water_board,teleport_maze}`
   isolates those features; changes require a mod reload. Ice Path is disabled
   by default. Water Board remains visual-only because server-side lever timing
-  is unavailable, while Teleport Maze uses client position deltas.
+  is unavailable, while Teleport Maze uses server teleport packets and camera direction.
 - Horizon's native build **requires** the manifest SDK path
   `.horizon/sdk/api/crates/horizon-mod-api` (`E_SDK_SOURCE` for any other path).
   `bash tools/test_geometry.sh` creates an ignored local link to the matching

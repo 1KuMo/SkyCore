@@ -108,7 +108,16 @@ impl State {
         update_hud_from_tab(&mut self.hud.lock().unwrap(), &lower_tab);
         update_dungeon_keys_from_tab(&mut self.dungeon_keys.lock().unwrap(), &lower_tab);
         drop(_hud_timer);
-        if let Some(kind) = tab_zone_kind(&lower_tab) {
+        let sidebar_dungeon = dungeon_map_level(host)
+            .and_then(dungeon_splits::observed_floor)
+            .is_some();
+        let tab_zone_kind = tab_zone_kind(&lower_tab);
+        let observed_zone = if sidebar_dungeon && tab_zone_kind != Some("Dungeon Hub") {
+            Some("Catacombs")
+        } else {
+            tab_zone_kind
+        };
+        if let Some(kind) = observed_zone {
             let mut zone = self.zone.lock().unwrap();
             if kind == "Catacombs" {
                 zone.name = kind.to_owned();
@@ -401,8 +410,6 @@ impl State {
                         *self.projection.lock().unwrap() = detection.projection.clone();
                         *self.room_detection.lock().unwrap() = detection;
                         *self.last_entity_scan.lock().unwrap() = None;
-                        self.dungeon_doors.lock().unwrap().clear();
-                        *self.fairy_entry.lock().unwrap() = None;
                     } else if locked
                         .as_ref()
                         .is_some_and(|projection| needs_tile_refresh(projection, rooms))
@@ -427,26 +434,13 @@ impl State {
                     if let Some(projection) = self.projection.lock().unwrap().clone() {
                         self.map_context.lock().unwrap().observe_room(&projection);
                         if let Some(level) = host.level("minecraft:overworld") {
-                            let fairy_visited = {
+                            {
                                 let mut visited = self.explored_tiles.lock().unwrap();
                                 for tile in &projection.tiles {
                                     visited.insert(*tile, projection.room.clone());
                                 }
-                                visited.values().any(|room| room == "Fairy")
-                            };
+                            }
                             if due_after(&self.last_entity_scan, Duration::from_millis(250)) {
-                                let keys = self.dungeon_keys.lock().unwrap();
-                                let doors = scan_doors(host, level, &projection, &keys);
-                                let fairy_entry = if config.fairy_entrance.enabled
-                                    && !keys.blood_open
-                                    && !fairy_visited
-                                {
-                                    fairy_entry_door(host, level, &projection, rooms, &doors)
-                                } else {
-                                    None
-                                };
-                                *self.dungeon_doors.lock().unwrap() = doors;
-                                *self.fairy_entry.lock().unwrap() = fairy_entry;
                                 if config.dungeon_secrets
                                     && config.waypoints.auto_hide_found
                                     && projection.terracotta_found
@@ -649,33 +643,20 @@ impl State {
                     }
                     {
                         let mut maze = self.teleport_maze.lock().unwrap();
-                        if room != Some("Teleport Maze")
-                            || current_scope.is_none()
-                            || !config.puzzle_teleport_maze
+                        if room == Some("Teleport Maze")
+                            && config.puzzle_teleport_maze
+                            && let Some(level) = player.level(host)
                         {
-                            *maze = TeleportMazeState::default();
-                            *self.last_player_position.lock().unwrap() = None;
-                        } else if let (Some(projection), Some(scope), Some(position)) = (
-                            active_projection.as_ref().filter(|projection| {
-                                projection.room == "Teleport Maze" && projection.terracotta_found
-                            }),
-                            current_scope,
-                            Some(position),
-                        ) {
-                            if maze.scope != Some(scope) {
-                                maze.scope = Some(scope);
-                                maze.pads = scan_teleport_pads(host, projection);
-                                maze.status = if maze.pads.is_empty() {
-                                    SolverStatus::InsufficientEvidence
-                                } else {
-                                    SolverStatus::Unknown
-                                };
-                                maze.visited.clear();
-                            }
-                            if let Some(previous) = *self.last_player_position.lock().unwrap() {
-                                record_teleport_jump(&mut maze, previous, position);
-                            }
-                            *self.last_player_position.lock().unwrap() = Some(position);
+                            maze.update(
+                                host,
+                                level,
+                                tile,
+                                active_projection.as_ref().and_then(|projection| {
+                                    projection.terracotta_found.then_some(projection.rotation)
+                                }),
+                            );
+                        } else {
+                            *maze = teleport_maze::Maze::default();
                         }
                     }
                     {
@@ -738,14 +719,60 @@ impl State {
             self.secret_entity_positions.lock().unwrap().clear();
             self.explored_tiles.lock().unwrap().clear();
             *self.last_party_scan.lock().unwrap() = None;
-            self.dungeon_doors.lock().unwrap().clear();
             *self.map_image.lock().unwrap() = None;
             *self.map_context.lock().unwrap() = map_style::MapHudContext::default();
             *self.last_map_update.lock().unwrap() = None;
-            *self.dungeon_keys.lock().unwrap() = DungeonKeys::default();
-            *self.fairy_entry.lock().unwrap() = None;
+            if !in_catacombs {
+                *self.dungeon_keys.lock().unwrap() = DungeonKeys::default();
+            }
             self.reset_puzzle_solvers();
             *self.hud.lock().unwrap() = HudState::default();
+        }
+        let keys = self.dungeon_keys.lock().unwrap().clone();
+        if in_catacombs
+            && !keys.blood_open
+            && !self.dungeon_splits.lock().unwrap().in_boss()
+            && let Some(player) = host.local_player()
+            && let (Some(level), Some(position)) =
+                (player.level(host), player.entity().position(host))
+        {
+            let tile = (dungeon_tile(position[0]), dungeon_tile(position[2]));
+            if due_tile(&self.last_door_scan, tile, Duration::from_millis(250)) {
+                let tiles = (tile.0 - 1..=tile.0 + 1)
+                    .flat_map(|x| (tile.1 - 1..=tile.1 + 1).map(move |z| (x, z)));
+                let doors = dungeon_rooms::scan_door_tiles(host, level, tiles, &keys);
+                let fairy = if config.fairy_entrance.enabled
+                    && !self
+                        .explored_tiles
+                        .lock()
+                        .unwrap()
+                        .values()
+                        .any(|room| room == "Fairy")
+                {
+                    let projection = self.projection.lock().unwrap();
+                    let connected = projection
+                        .as_ref()
+                        .filter(|room| room.tiles.contains(&tile));
+                    fairy_entry_door(
+                        host,
+                        level,
+                        tile,
+                        std::iter::once(tile).chain(connected.into_iter().flat_map(|room| {
+                            room.tiles.iter().copied().filter(|&other| other != tile)
+                        })),
+                        rooms,
+                        &doors,
+                    )
+                } else {
+                    None
+                };
+                *self.dungeon_doors.lock().unwrap() = doors;
+                *self.fairy_entry.lock().unwrap() = fairy;
+            }
+        } else {
+            *self.last_door_scan.lock().unwrap() = None;
+            self.dungeon_doors.lock().unwrap().clear();
+            *self.fairy_entry.lock().unwrap() = None;
         }
         if in_catacombs && config.dungeon_star_scan && config.star_mobs {
             if due_after(&self.last_star_scan, Duration::from_millis(250)) {

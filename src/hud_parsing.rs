@@ -41,6 +41,7 @@ pub(super) fn update_dungeon_keys(keys: &mut DungeonKeys, text: &str) {
         keys.wither_tab_present = true;
     } else if lower.contains("has obtained wither key")
         || lower.contains("has obtained the wither key")
+        || lower.trim() == "a wither key was picked up!"
     {
         keys.wither = true;
     }
@@ -52,6 +53,7 @@ pub(super) fn update_dungeon_keys(keys: &mut DungeonKeys, text: &str) {
         }
     } else if lower.contains("has obtained blood key")
         || lower.contains("has obtained the blood key")
+        || lower.trim() == "a blood key was picked up!"
     {
         keys.blood = true;
     }

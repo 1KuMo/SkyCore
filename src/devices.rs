@@ -636,7 +636,7 @@ fn completion_player(line: &str) -> Option<&str> {
 // RenderUtils.drawStyledBox FILLED_OUTLINE halves fill alpha and inflates
 // the fill by 5e-5; its outline retains the configured alpha and is 3px wide.
 // ArrowsDevice uses drawFilledBox, with no outline at all.
-fn device_box(
+pub(super) fn device_box(
     lines: &mut Vec<WorldLine>,
     quads: &mut Vec<WorldQuad>,
     min: [f64; 3],

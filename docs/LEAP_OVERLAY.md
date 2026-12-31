@@ -20,8 +20,12 @@ announcements=false. The installed Odin and Noamm Leap overlays were disabled.
   including when multiple players share a class. A click is not a class-based
   guess. Dead, offline and duplicate-name targets are not clicked. If a
   unique, available target moves, the click follows that player's current slot.
-- Keep the server's original menu usable while the custom view cannot show
-  every available target, including when the Tab roster is incomplete.
+- Use the server menu's named heads even if the Tab roster or local class is
+  still missing. Keep fixed class positions when known; otherwise use open
+  positions and leave unknown roles marked `?`.
+- Keep the server's original menu usable when the custom view cannot safely
+  represent or resolve all targets. In that case, place known role labels
+  under the native head slots using the live slot rectangles.
 - Send one Pickup click only for a manual mouse/key gesture. Revalidate menu,
   world, target, status and a 250-ms expiry before dispatch. Escape/Inventory
   close the server menu. No `/pc` announcements.
@@ -29,11 +33,10 @@ announcements=false. The installed Odin and Noamm Leap overlays were disabled.
 
 ## Known validation limits
 
-No Rust compilation, native build or game launch was run for this change.
-Geometry/name-resolution regression tests were added but not executed.
-Static wiring review of `leap_ui.rs`, `map_style.rs`, `leap.rs` and the
-screen/tick hooks found no blocking signature or lock-order mismatch; this is
-not native validation.
+The branch's Rust suite covers geometry, name resolution, fixed assignments
+and menus opened before the Tab roster arrives. The Linux native build
+compiles; the role labels and intermittent menu recovery still need a live
+Hypixel comparison.
 The button sprites are byte-for-byte copies of the reference; this is **not**
 yet a claim that the complete native screen is pixel-identical. Background
 blur, font rasterization, skin loading and texture slicing need a graphical

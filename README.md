@@ -17,14 +17,14 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Area | Included |
 | --- | --- |
 | Dungeon navigation | Received-map HUD, room detection, secret waypoints, door and starred-mob highlights |
-| Dungeon puzzles | Blaze, Three Weirdos, Quiz, Boulder, Creeper Beams, Ice Fill, Water Board, Tic-Tac-Toe and teleport-maze helpers |
+| Dungeon puzzles | Blaze, Three Weirdos, Quiz, Boulder, Creeper Beams, Ice Fill, Water Board, Tic-Tac-Toe and Odin's packet-based Teleport Maze helper |
 | Dungeon assistance | Blood Camp markers and timer, Mage Beam particle restoration, manual class-ability trigger, M4 Thorn Mob Counter (25-ring F4 with Include F4) and F6/M6 Terracotta Timer |
 | F7/M7 terminals | Starts With, Select All Colors, Numbers, Panes, Rubix and Melody, with an optional Odin-style GUI; Custom Terminal Interface supports Maximum custom terminals and a 1–3× zoom factor, with hitboxes derived from the same grid as the drawing |
 | F7/M7 devices | Simon Says, Arrow Align and Arrows Device / I4 |
 | Run information | Dungeon splits, live score and alerts, Odin tick timers (Goldor and Storm PY on by default), Thorn counter, F6/M6 Terracotta timers and simultaneous M7 dragon overlays |
 | Inventory | Local Item List with search, Info / Recipes / Uses, favorites, slot protection and bindings |
 | Inventory usability | Scrollable text tooltips, enchantment tier/chroma colors, cached Ender Chest/backpack hover previews and manual BIN-price clipboard suggestions |
-| Spirit Leap | Skyblocker-style map and class menu with manual head/keyboard selection |
+| Spirit Leap | Skyblocker-style map and class menu with manual head/keyboard selection, plus class labels on the native menu when needed |
 | Economy | Dungeon-chest and Croesus profit, Lowest BIN / estimated item value, selectable Bazaar price lines |
 | Croesus runs | Green/yellow/red opening states and a green used-Kismet checkmark |
 | Visual filtering | Configurable particles, lightning bolts and sky flashes, fire overlay, falling-block models and Detexturify item models |

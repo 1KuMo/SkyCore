@@ -469,8 +469,18 @@ pub(super) fn scan_doors(
     room: &RoomProjection,
     keys: &DungeonKeys,
 ) -> HashMap<[i32; 3], &'static str> {
+    scan_door_tiles(host, level, room.tiles.iter().copied(), keys)
+}
+
+pub(super) fn scan_door_tiles(
+    host: &dyn ClientHost,
+    level: mod_api::LevelRef,
+    tiles: impl IntoIterator<Item = (i32, i32)>,
+    keys: &DungeonKeys,
+) -> HashMap<[i32; 3], &'static str> {
     let mut doors = HashMap::new();
-    for &tile in &room.tiles {
+    let mut checked = HashSet::new();
+    for tile in tiles {
         for next in [
             (tile.0 + 1, tile.1),
             (tile.0 - 1, tile.1),
@@ -479,6 +489,9 @@ pub(super) fn scan_doors(
         ] {
             let x = (dungeon_center(tile.0) + dungeon_center(next.0)) / 2;
             let z = (dungeon_center(tile.1) + dungeon_center(next.1)) / 2;
+            if !checked.insert((x, z)) {
+                continue;
+            }
             let mut kind = None;
             let mut opening = [false; 3];
             for y in 69..=73 {
@@ -545,14 +558,20 @@ pub(super) fn door_bounds([x, y, z]: [i32; 3]) -> ([f64; 3], [f64; 3]) {
 pub(super) fn fairy_entry_door(
     host: &dyn ClientHost,
     level: mod_api::LevelRef,
-    projection: &RoomProjection,
+    current: (i32, i32),
+    tiles: impl IntoIterator<Item = (i32, i32)>,
     rooms: &[RoomInfo],
     doors: &HashMap<[i32; 3], &'static str>,
 ) -> Option<[i32; 3]> {
-    if projection.room == "Fairy" {
+    let fairy = rooms.iter().find(|room| room.name == "Fairy")?;
+    let is_fairy = |(x, z)| {
+        scan_core(host, level, dungeon_center(x), dungeon_center(z)).is_some_and(|scan| {
+            fairy.cores.contains(&scan.hash) || fairy.cores.contains(&scan.legacy_hash)
+        })
+    };
+    if is_fairy(current) {
         return None;
     }
-    let fairy = rooms.iter().find(|room| room.name == "Fairy")?;
     let is_air = |at| {
         level
             .block(host, at)
@@ -564,7 +583,7 @@ pub(super) fn fairy_entry_door(
                 )
             })
     };
-    for &(tile_x, tile_z) in &projection.tiles {
+    for (tile_x, tile_z) in tiles {
         for next in [
             (tile_x + 1, tile_z),
             (tile_x - 1, tile_z),
@@ -586,11 +605,7 @@ pub(super) fn fairy_entry_door(
             {
                 continue;
             }
-            let Some(scan) = scan_core(host, level, dungeon_center(next.0), dungeon_center(next.1))
-            else {
-                continue;
-            };
-            if fairy.cores.contains(&scan.hash) || fairy.cores.contains(&scan.legacy_hash) {
+            if is_fairy(next) {
                 return Some(door);
             }
         }

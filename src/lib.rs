@@ -12,11 +12,12 @@ mod puzzle_ice_fill;
 mod puzzle_quiz;
 mod puzzle_tic_tac_toe;
 mod puzzle_water_board;
+mod teleport_maze;
 use dungeon_puzzles::{
     beams_render_pairs, blaze_stands, boulder_render_step, consume_boulder_click,
     handle_weirdo_npc_message, invalidate_beams_scope, invalidate_boulder_scope,
     invalidate_weirdos_scope, parse_npc_message, project_room_block, projection_scope,
-    record_teleport_jump, scan_beams_state, scan_boulder_state, scan_teleport_pads,
+    scan_beams_state, scan_boulder_state,
 };
 use dungeon_rooms::{
     detect_projection, door_bounds, door_color, dungeon_center, dungeon_origin, dungeon_tile,
@@ -37,6 +38,7 @@ use puzzle_water_board::{
     observe_water_click, scan_water_board_state, water_board_color, water_lever_key, water_pending,
     water_room_local,
 };
+pub use teleport_maze::observe as observe_maze_teleport;
 mod hud_parsing;
 use hud_parsing::{
     clean_zone_text, point_is_in_zone, tab_zone, tab_zone_kind, update_dungeon_keys,
@@ -898,14 +900,6 @@ struct IceSolverState {
 }
 
 #[derive(Clone, Debug, Default)]
-struct TeleportMazeState {
-    scope: Option<(i32, i32)>,
-    status: SolverStatus,
-    pads: Vec<[i32; 3]>,
-    visited: HashSet<[i32; 3]>,
-}
-
-#[derive(Clone, Debug, Default)]
 struct WaterBoardState {
     scope: Option<(i32, i32)>,
     status: SolverStatus,
@@ -1199,7 +1193,7 @@ fn dungeon_map_debug(host: &dyn ClientHost, level: mod_api::LevelRef) -> String 
     )
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct DungeonKeys {
     wither: bool,
     blood: bool,
@@ -1263,6 +1257,7 @@ struct State {
     explored_tiles: Mutex<HashMap<(i32, i32), String>>,
     last_party_scan: Mutex<Option<Instant>>,
     dungeon_doors: Mutex<HashMap<[i32; 3], &'static str>>,
+    last_door_scan: Mutex<Option<((i32, i32), Instant)>>,
     fairy_entry: Mutex<Option<[i32; 3]>>,
     map_image: Mutex<Option<DungeonMapImage>>,
     map_context: Mutex<map_style::MapHudContext>,
@@ -1280,8 +1275,7 @@ struct State {
     draft_reminder: Mutex<architect_draft::Reminder>,
     ice_fill: Mutex<IceSolverState>,
     ice_path: Mutex<IceSolverState>,
-    teleport_maze: Mutex<TeleportMazeState>,
-    last_player_position: Mutex<Option<[f64; 3]>>,
+    teleport_maze: Mutex<teleport_maze::Maze>,
     last_ice_fill_scan: Mutex<Option<Instant>>,
     water_board: Mutex<WaterBoardState>,
     last_water_scan: Mutex<Option<Instant>>,
@@ -1332,6 +1326,7 @@ impl Default for State {
             explored_tiles: Mutex::new(HashMap::new()),
             last_party_scan: Mutex::new(None),
             dungeon_doors: Mutex::new(HashMap::new()),
+            last_door_scan: Mutex::new(None),
             fairy_entry: Mutex::new(None),
             map_image: Mutex::new(None),
             map_context: Mutex::new(map_style::MapHudContext::default()),
@@ -1349,8 +1344,7 @@ impl Default for State {
             draft_reminder: Mutex::new(architect_draft::Reminder::default()),
             ice_fill: Mutex::new(IceSolverState::default()),
             ice_path: Mutex::new(IceSolverState::default()),
-            teleport_maze: Mutex::new(TeleportMazeState::default()),
-            last_player_position: Mutex::new(None),
+            teleport_maze: Mutex::default(),
             last_ice_fill_scan: Mutex::new(None),
             water_board: Mutex::new(WaterBoardState::default()),
             last_water_scan: Mutex::new(None),
@@ -1385,10 +1379,7 @@ impl State {
     }
 
     fn leap_menu_open(&self, host: &dyn ClientHost) -> bool {
-        self.zone.lock().unwrap().in_catacombs
-            && self.config.get().is_none_or(|c| c.leap_menu)
-            && self.spirit_leap_open(host)
-            && self.leap_party.lock().unwrap().own.is_some()
+        self.config.get().is_none_or(|c| c.leap_menu) && self.spirit_leap_open(host)
     }
 
     fn leap_active(&self, host: &dyn ClientHost) -> bool {
@@ -1439,8 +1430,8 @@ impl State {
         *self.tic_tac_toe.lock().unwrap() = TicTacToeState::default();
         *self.ice_fill.lock().unwrap() = IceSolverState::default();
         *self.ice_path.lock().unwrap() = IceSolverState::default();
-        *self.teleport_maze.lock().unwrap() = TeleportMazeState::default();
-        *self.last_player_position.lock().unwrap() = None;
+        *self.teleport_maze.lock().unwrap() = teleport_maze::Maze::default();
+        teleport_maze::clear_packets();
         *self.last_ice_fill_scan.lock().unwrap() = None;
         *self.water_board.lock().unwrap() = WaterBoardState::default();
         *self.last_water_scan.lock().unwrap() = None;
@@ -2248,14 +2239,15 @@ impl Hooks for State {
         let config = self.config.get_or_init(|| load_config(host));
         let scale = config.leap_scale;
         let party = self.leap_party.lock().unwrap();
-        let assigned = party.assigned_names();
-        let Some(targets) = party
-            .targets(host, menu)
-            .filter(|targets| leap::overlay_ready(targets, &assigned))
-        else {
+        let Some(targets) = party.targets(host, menu) else {
             *self.leap_view.lock().unwrap() = None;
             return Flow::Continue;
         };
+        let assigned = party.menu_assignments(&targets);
+        if !leap::overlay_ready(&targets, &assigned) {
+            *self.leap_view.lock().unwrap() = None;
+            return Flow::Continue;
+        }
         let show_map = config.leap_map && !self.dungeon_splits.lock().unwrap().in_boss();
         let image = self.map_image.lock().unwrap();
         let context = self.map_context.lock().unwrap();
@@ -2841,6 +2833,13 @@ impl Hooks for State {
         let in_inventory = event.screen.id == "inventory";
         let _profile = inventory_perf::Sample::start(inventory_perf::Pass::Post, in_inventory);
         auction_clipboard::render(event.draw);
+        if self.leap_menu_open(host)
+            && !self.leap_active(host)
+            && let Some(menu) = host.screen_menu()
+            && let Some(targets) = self.leap_party.lock().unwrap().targets(host, menu)
+        {
+            leap_ui::native_roles(host, event.draw, menu, &targets);
+        }
         if event.screen.id == "chat" {
             chat_tabs::render(event.draw, event.screen.mouse);
             return;
@@ -3223,6 +3222,12 @@ impl Hooks for State {
         _event: &mut mod_api::ClientLevelLoadEvent<'_>,
     ) {
         odin_tick_timers::reset();
+        self.reset_puzzle_solvers();
+        *self.dungeon_keys.lock().unwrap() = DungeonKeys::default();
+        *self.last_door_scan.lock().unwrap() = None;
+        self.dungeon_doors.lock().unwrap().clear();
+        *self.fairy_entry.lock().unwrap() = None;
+        *self.leap_party.lock().unwrap() = leap::Party::default();
     }
 
     fn client_chat_received(
@@ -3387,6 +3392,9 @@ impl Hooks for State {
                 zone.in_catacombs = true;
             }
             *self.dungeon_keys.lock().unwrap() = DungeonKeys::default();
+            *self.last_door_scan.lock().unwrap() = None;
+            self.dungeon_doors.lock().unwrap().clear();
+            *self.fairy_entry.lock().unwrap() = None;
             self.explored_tiles.lock().unwrap().clear();
             self.hidden_waypoints.lock().unwrap().clear();
             self.secret_entity_positions.lock().unwrap().clear();

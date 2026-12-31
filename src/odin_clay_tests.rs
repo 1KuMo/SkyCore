@@ -1332,21 +1332,6 @@ fn dungeon_hub_overrides_catacombs_mentions_and_exit_is_classified() {
 }
 
 #[test]
-fn teleport_maze_marks_only_arrival_pad_after_large_jump() {
-    let mut state = TeleportMazeState {
-        scope: Some((1, 1)),
-        status: SolverStatus::Unknown,
-        pads: vec![[0, 69, 0], [10, 69, 10]],
-        visited: HashSet::new(),
-    };
-    record_teleport_jump(&mut state, [1.0, 69.0, 1.0], [10.5, 69.0, 10.5]);
-    assert_eq!(state.status, SolverStatus::Suggested);
-    assert_eq!(state.visited, HashSet::from([[10, 69, 10]]));
-    record_teleport_jump(&mut state, [10.5, 69.0, 10.5], [11.0, 69.0, 10.5]);
-    assert_eq!(state.visited.len(), 1);
-}
-
-#[test]
 fn water_board_recognizes_wool_and_terracotta_variants() {
     assert_eq!(water_board_color("minecraft:red_wool"), Some(0xffff3333));
     assert_eq!(
