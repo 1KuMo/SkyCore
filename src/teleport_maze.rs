@@ -3,6 +3,7 @@
 use super::*;
 
 type Pad = [i32; 3];
+type Bounds = [[f64; 3]; 2];
 const PADS: [(i32, i32); 30] = [
     (4, 12),
     (4, 6),
@@ -38,7 +39,7 @@ const PADS: [(i32, i32); 30] = [
 
 struct Teleport {
     level: mod_api::LevelRef,
-    previous: [f64; 3],
+    player_box: Bounds,
     current: [f64; 3],
     yaw: f32,
     pitch: f32,
@@ -49,19 +50,13 @@ static PACKETS: Mutex<VecDeque<Teleport>> = Mutex::new(VecDeque::new());
 
 pub fn observe(
     level: mod_api::LevelRef,
-    previous: [f64; 3],
+    player_box: Bounds,
     current: [f64; 3],
     yaw: f32,
     pitch: f32,
 ) {
     let [x, y, z] = current;
-    if y != 69.5
-        || x % 0.5 != 0.0
-        || z % 0.5 != 0.0
-        || !yaw.is_finite()
-        || !pitch.is_finite()
-        || previous == current
-    {
+    if y != 69.5 || x % 0.5 != 0.0 || z % 0.5 != 0.0 || !yaw.is_finite() || !pitch.is_finite() {
         return;
     }
     let mut packets = PACKETS.lock().unwrap();
@@ -70,7 +65,7 @@ pub fn observe(
     }
     packets.push_back(Teleport {
         level,
-        previous,
+        player_box,
         current,
         yaw,
         pitch,
@@ -127,28 +122,36 @@ impl Maze {
         let packets = std::mem::take(&mut *PACKETS.lock().unwrap());
         for packet in packets {
             if packet.level == level && packet.received.elapsed() < Duration::from_secs(2) {
-                self.teleport(packet.previous, packet.current, packet.yaw, packet.pitch);
+                self.teleport(packet.player_box, packet.current, packet.yaw, packet.pitch);
             }
         }
     }
 
-    fn teleport(&mut self, previous: [f64; 3], current: [f64; 3], yaw: f32, pitch: f32) {
-        let near = |pad: &Pad, at: [f64; 3], width: f64| {
-            (pad[0] as f64 + 0.5 - at[0]).abs() < width
-                && (pad[2] as f64 + 0.5 - at[2]).abs() < width
-        };
-        let Some(index) = self.pads.iter().position(|pad| near(pad, current, 1.5)) else {
-            return;
-        };
+    fn teleport(&mut self, player_box: Bounds, current: [f64; 3], yaw: f32, pitch: f32) {
+        let destination = inflate_horizontal(unit_box(current), 1.0);
+        let origin = inflate_horizontal(player_box, 1.0);
         self.visited.extend(self.pads.iter().copied().filter(|pad| {
-            near(pad, current, 1.5)
-                || ((68.0..=71.0).contains(&previous[1]) && near(pad, previous, 1.8))
+            let bounds = unit_box(pad.map(f64::from));
+            intersects(destination, bounds) || intersects(origin, bounds)
         }));
         if self.candidates.is_empty() {
             self.candidates.clone_from(&self.pads);
         }
-        self.candidates
-            .retain(|pad| !self.visited.contains(pad) && faces_pad(*pad, current, yaw, pitch));
+        self.candidates.retain(|pad| {
+            !self.visited.contains(pad)
+                && faces_pad(*pad, current, yaw, pitch)
+                && !intersects(
+                    inflate_horizontal(unit_box(pad.map(f64::from)), 0.5),
+                    player_box,
+                )
+        });
+        let Some(index) = self
+            .pads
+            .iter()
+            .position(|pad| intersects(destination, unit_box(pad.map(f64::from))))
+        else {
+            return;
+        };
         self.best = None;
         if index >= 28 {
             return;
@@ -163,15 +166,21 @@ impl Maze {
         let error = |pad: Pad| {
             let dx = pad[0] as f64 + 0.5 - current[0];
             let dz = pad[2] as f64 + 0.5 - current[2];
-            ((dz.atan2(dx).to_degrees() - 90.0 - f64::from(yaw) + 180.0).rem_euclid(360.0) - 180.0)
-                .abs()
+            let wrap = |value: f32| (value + 180.0).rem_euclid(360.0) - 180.0;
+            (wrap(dz.atan2(dx).to_degrees() as f32 - 90.0) - wrap(yaw)).abs()
         };
         self.best = available()
             .find(|pad| self.candidates.contains(pad))
             .or_else(|| available().min_by(|&a, &b| error(a).total_cmp(&error(b))));
     }
 
-    pub fn draw(&self, camera: [f64; 3], lines: &mut Vec<WorldLine>, quads: &mut Vec<WorldQuad>) {
+    pub fn draw(
+        &self,
+        camera: [f64; 3],
+        look: Option<[f32; 2]>,
+        lines: &mut Vec<WorldLine>,
+        quads: &mut Vec<WorldQuad>,
+    ) {
         for &pad in &self.pads {
             let [x, y, z] = pad.map(f64::from);
             let (color, depth) = if self.candidates.contains(&pad) {
@@ -181,12 +190,12 @@ impl Maze {
                     } else {
                         0x7fffaa00
                     },
-                    WorldDepth::Tested,
+                    WorldDepth::ThroughWalls,
                 )
             } else if self.visited.contains(&pad) {
-                (0x7fff5555, WorldDepth::ThroughWalls)
+                (0x7fff5555, WorldDepth::Tested)
             } else {
-                (0x7fffffff, WorldDepth::ThroughWalls)
+                (0x7fffffff, WorldDepth::Tested)
             };
             devices::device_box(
                 lines,
@@ -198,13 +207,16 @@ impl Maze {
                 depth,
             );
         }
-        if let Some([x, y, z]) = self.best {
+        if let Some([x, y, z]) = self.best
+            && let Some([yaw, pitch]) = look
+        {
+            let direction = look_vector(yaw, pitch);
             lines.push(WorldLine::new(
-                [camera[0], camera[1] - 0.15, camera[2]],
+                std::array::from_fn(|i| camera[i] + direction[i]),
                 [x as f64 + 0.5, y as f64 + 0.8, z as f64 + 0.5],
                 0xff55ffff,
-                2.0,
-                WorldDepth::Tested,
+                3.0,
+                WorldDepth::ThroughWalls,
             ));
         }
     }
@@ -234,25 +246,44 @@ fn ordered_pads(
     layouts.next().is_none().then_some(unique)
 }
 
-fn faces_pad([x, _, z]: Pad, [px, _, pz]: [f64; 3], yaw: f32, pitch: f32) -> bool {
-    let (sin, cos) = f64::from(yaw).to_radians().sin_cos();
-    let reach = f64::from(pitch).to_radians().cos() * 32.0;
-    let mut near: f64 = 0.0;
-    let mut far: f64 = 1.0;
-    for (origin, delta, block) in [(px, -sin * reach, x), (pz, cos * reach, z)] {
-        let low = f64::from(block) - 0.75;
-        let high = f64::from(block) + 1.75;
-        if delta.abs() < 1e-8 {
-            if !(low..=high).contains(&origin) {
-                return false;
-            }
-        } else {
-            let (a, b) = ((low - origin) / delta, (high - origin) / delta);
-            near = near.max(a.min(b));
-            far = far.min(a.max(b));
-        }
+fn unit_box(min: [f64; 3]) -> Bounds {
+    [min, min.map(|v| v + 1.0)]
+}
+
+fn inflate_horizontal([mut min, mut max]: Bounds, amount: f64) -> Bounds {
+    for axis in [0, 2] {
+        min[axis] -= amount;
+        max[axis] += amount;
     }
-    near <= far
+    [min, max]
+}
+
+fn intersects([a_min, a_max]: Bounds, [b_min, b_max]: Bounds) -> bool {
+    (0..3).all(|axis| a_min[axis] < b_max[axis] && a_max[axis] > b_min[axis])
+}
+
+fn look_vector(yaw: f32, pitch: f32) -> [f64; 3] {
+    let (sin_yaw, cos_yaw) = yaw.to_radians().sin_cos();
+    let (sin_pitch, cos_pitch) = pitch.to_radians().sin_cos();
+    [
+        (-sin_yaw * cos_pitch).into(),
+        (-sin_pitch).into(),
+        (cos_yaw * cos_pitch).into(),
+    ]
+}
+
+fn faces_pad(pad: Pad, origin: [f64; 3], yaw: f32, pitch: f32) -> bool {
+    let [min, max] = inflate_horizontal(unit_box(pad.map(f64::from)), 0.75);
+    let direction = look_vector(yaw, pitch).map(|d| d * 32.0);
+    [(0, 2), (2, 0)].into_iter().any(|(axis, other)| {
+        let step = direction[axis];
+        step * step >= 1e-8
+            && [min[axis], max[axis]].into_iter().any(|edge| {
+                let t = (edge - origin[axis]) / step;
+                (0.0..=1.0).contains(&t)
+                    && (min[other]..=max[other]).contains(&(origin[other] + t * direction[other]))
+            })
+    })
 }
 
 #[cfg(test)]
@@ -275,13 +306,25 @@ mod tests {
             pads: pads.clone(),
             ..Maze::default()
         };
-        maze.teleport(at(9), at(1), 0.0, 0.0);
+        let player_box = |i| {
+            let [x, y, z] = at(i);
+            [[x - 0.3, y, z - 0.3], [x + 0.3, y + 1.8, z + 0.3]]
+        };
+        maze.teleport(player_box(9), at(1), 0.0, 0.0);
         assert!(maze.visited.contains(&pads[9]));
         assert!(maze.visited.contains(&pads[1]));
         assert!(maze.candidates.contains(&pads[0]));
         assert!(!maze.candidates.contains(&pads[2]));
         assert_eq!(maze.best, Some(pads[0]));
-        maze.teleport(at(0), at(28), 0.0, 0.0);
+        maze.teleport(player_box(0), at(28), 0.0, 0.0);
         assert_eq!(maze.best, None);
+    }
+
+    #[test]
+    fn odin_uses_a_destination_cube_not_a_symmetric_distance() {
+        let destination = inflate_horizontal(unit_box([4.5, 69.5, 4.5]), 1.0);
+        assert!(intersects(destination, unit_box([6.0, 69.0, 4.0])));
+        assert!(!intersects(destination, unit_box([2.0, 69.0, 4.0])));
+        assert!(!intersects(destination, unit_box([6.0, 68.0, 4.0])));
     }
 }

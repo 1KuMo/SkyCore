@@ -261,10 +261,12 @@ impl State {
             && config.puzzle_teleport_maze
             && current_room.as_deref() == Some("Teleport Maze")
         {
-            self.teleport_maze
-                .lock()
-                .unwrap()
-                .draw(event.view.camera, &mut lines, &mut quads);
+            self.teleport_maze.lock().unwrap().draw(
+                event.view.camera,
+                player.entity().rotation(host),
+                &mut lines,
+                &mut quads,
+            );
         }
         if in_catacombs
             && config.puzzle_water_board

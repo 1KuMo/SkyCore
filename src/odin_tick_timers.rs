@@ -431,6 +431,21 @@ mod tests {
     }
 
     #[test]
+    fn goldor_zero_repeats_every_sixty_pings_before_any_mask_or_barrier_message() {
+        let mut clock = Clock::default();
+        clock.chat("[BOSS] Goldor: Who dares trespass into my domain?");
+        let now = Instant::now();
+        for elapsed in 1..=240 {
+            clock.ping(now);
+            let remaining = (60 - elapsed % 60) % 60;
+            assert_eq!(
+                clock.reading(0),
+                Some(Reading::ticks("Tick", remaining, 60))
+            );
+        }
+    }
+
+    #[test]
     fn goldor_danger_reanchors_the_cycle_and_ignores_other_damage() {
         let warning = "[BOSS] Goldor: What do you think you are doing there!";
         let mut clock = Clock::default();

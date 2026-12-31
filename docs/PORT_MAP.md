@@ -27,7 +27,10 @@ domain? », comme Odin, NoammAddons et NoFrills. L’ancienne avance empirique
 n’est plus lue. Le premier zéro arrive après 60 pings non nuls, sans
 attendre de déclenchement de masque. Un avertissement de la barrière reste
 utilisable ensuite pour le recalage ; un message de masque seul ne suffit
-pas. La précision du premier zéro sur Hypixel reste à vérifier.
+pas. Un test parcourt quatre cycles avant tout avertissement et vérifie
+les zéros à 60, 120, 180 et 240 pings. Le zéro est un repère client :
+le temps de réception, de rendu et de déplacement réduit le temps restant
+sur le serveur. La précision du premier zéro sur Hypixel reste à vérifier.
 
 - **Portes du Blood Rush** : les passages verrouillés sont détectés sur les
   tuiles chargées autour du joueur, indépendamment de la reconnaissance des
@@ -39,8 +42,10 @@ pas. La précision du premier zéro sur Hypixel reste à vérifier.
   Les classes connues restent sous les têtes si le menu serveur est conservé.
 - **Teleport Maze** : le solveur Odin 0.3.6 utilise les 30 pads ordonnés,
   position et orientation des téléportations serveur, candidats et tracer.
-  Les pads visités sont rouges, le candidat unique est vert et plusieurs
-  candidats sont orange.
+  Les mêmes volumes d’intersection déterminent les pads visités et le
+  classement du prochain pad. Les pads visités sont rouges et masqués
+  par les murs ; les candidats vert/orange et le tracer restent visibles
+  à travers les murs, comme dans Odin.
 - **Blood Camp** : les distances et le timing d’Odin restent inchangés.
   Le point d’arrivée se fond sur 100 ms et un changement de prédiction
   repart de la position affichée, même si plusieurs paquets arrivent
