@@ -768,11 +768,20 @@ pub fn panels() -> Vec<Panel> {
         .unwrap();
     boss.groups
         .extend(crate::odin_tick_timers::TIMERS.map(|timer| {
-            let items = vec![Item {
+            let mut items = vec![Item {
                 label: "Move / Resize",
                 path: timer.toggle,
                 kind: Kind::HudEditor(timer.layout),
             }];
+            if timer.key == "goldor" {
+                items.push(slider(
+                    "Advance Cue (ticks)",
+                    "/boss_overlays/odin_tick_timers/goldor_advance_ticks",
+                    0.0,
+                    59.0,
+                    1.0,
+                ));
+            }
             group(timer.label, Some(timer.toggle), items)
         }));
     panels

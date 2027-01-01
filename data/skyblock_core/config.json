@@ -234,6 +234,7 @@
     "odin_tick_timers": {
       "enabled": true,
       "goldor": true,
+      "goldor_advance_ticks": 3,
       "goldor_start": false,
       "py": true,
       "storm_pad": false,

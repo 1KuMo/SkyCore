@@ -23,14 +23,15 @@ répliques serveur avant les filtres de chat et avancent uniquement sur
 les pings non nuls ; un nouveau monde les réinitialise. Le format par
 défaut est en secondes, comme Odin ; les préférences existantes sont conservées.
 Goldor démarre son cycle de 60 ticks dès « Who dares trespass into my
-domain? », comme Odin, NoammAddons et NoFrills. L’ancienne avance empirique
-n’est plus lue. Le premier zéro arrive après 60 pings non nuls, sans
-attendre de déclenchement de masque. Un avertissement de la barrière reste
-utilisable ensuite pour le recalage ; un message de masque seul ne suffit
-pas. Un test parcourt quatre cycles avant tout avertissement et vérifie
-les zéros à 60, 120, 180 et 240 pings. Le zéro est un repère client :
-le temps de réception, de rendu et de déplacement réduit le temps restant
-sur le serveur. La précision du premier zéro sur Hypixel reste à vérifier.
+domain? », comme Odin, NoammAddons et NoFrills. **Goldor Tick → Advance Cue
+(ticks)** avance le repère sans changer la cadence. Avec l’avance par
+défaut de 3 ticks, les zéros arrivent à 57, 117, 177 et 237 pings non nuls
+avant tout avertissement. L’ancien réglage `goldor_offset` n’est pas repris.
+Après un avertissement de la barrière, le recalage utilise le ping courant
+plutôt que le suivant. Les doublons rapprochés et les messages de masque
+seuls ne décalent pas le cycle. Le journal relève l’écart de phase à chaque
+impact confirmé ; les journaux antérieurs, à la seconde, ne suffisent pas
+pour mesurer l’avance exacte nécessaire en jeu.
 
 - **Portes du Blood Rush** : les passages verrouillés sont recherchés sur le
   périmètre de la salle actuelle, sur toutes ses tuiles reconnues ou sur la

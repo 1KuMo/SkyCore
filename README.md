@@ -186,9 +186,11 @@ HUD & Layout → SkySoft Server Info / SkySoft Local Clock**.
 
 Under **F8 → Boss Overlays**, every Odin tick timer has its own switch and
 **Move / Resize** button. Goldor Tick (60-tick cycle) and Storm PY (70 ticks)
-are on by default. Goldor starts at “Who dares trespass into my domain?”;
-its first zero appears after 60 server tick signals, without waiting for a
-mask. Zero is a client-side timing cue.
+are on by default. Goldor starts at “Who dares trespass into my domain?”.
+**Goldor Tick → Advance Cue (ticks)** moves the cue earlier, including the
+first cycle. The default of 3 gives the first cue after 57 server tick
+signals; `0` keeps the nominal 60-tick timing. A barrier hit can resync later
+cycles. Mask procs do not resync the timer.
 
 **F8 → Dungeons → Devices → Block Completed Arrows** prevents extra turns
 on the Arrow Align board. Sneaking lets each manual right-click through.

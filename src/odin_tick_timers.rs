@@ -9,6 +9,7 @@ use std::{
 };
 
 const GOLDOR_PERIOD: u64 = 60;
+const DEFAULT_GOLDOR_ADVANCE: u64 = 3;
 // Odin 0.3.6, the version in the active Prism preset.
 const GOLDOR_START: u64 = 64;
 const PY_DELAY: u64 = 55 + 15;
@@ -82,6 +83,7 @@ pub(super) struct Settings {
     ticks: bool,
     symbol: bool,
     prefix: bool,
+    goldor_advance: u64,
     visible: [bool; TIMERS.len()],
     positions: [[f32; 3]; TIMERS.len()],
 }
@@ -94,6 +96,10 @@ impl Settings {
             ticks: flag("display_in_ticks", false),
             symbol: flag("show_symbol", true),
             prefix: flag("show_prefix", true),
+            goldor_advance: value["goldor_advance_ticks"]
+                .as_u64()
+                .unwrap_or(DEFAULT_GOLDOR_ADVANCE)
+                .min(GOLDOR_PERIOD - 1),
             visible: TIMERS.map(|timer| flag(timer.key, timer.enabled)),
             positions: TIMERS.map(|timer| timer.position(value)),
         }
@@ -118,7 +124,7 @@ struct Clock {
     tick: u64,
     lag_base: Option<(u64, Instant)>,
     lag: u64,
-    goldor_cycle: Option<u64>,
+    goldor_cycle: Option<(u64, Instant)>,
     goldor_danger_tick: Option<u64>,
     goldor_start: Option<u64>,
     goldor_samples: Option<GoldorClockSamples>,
@@ -156,18 +162,35 @@ impl Clock {
             "[BOSS] Goldor: Who dares trespass into my domain?" => {
                 // Odin, Noamm and NoFrills all arm the 60-tick cycle on
                 // this boss line, independently of any later damage.
-                self.goldor_cycle = Some(self.tick);
+                self.goldor_cycle = Some((self.tick, Instant::now()));
                 self.goldor_danger_tick = None;
                 self.goldor_samples = None;
             }
             "[BOSS] Goldor: What do you think you are doing there!"
-                if self.goldor_cycle.is_some() =>
+                if let Some((start, armed)) = self.goldor_cycle =>
             {
                 // This is the server's barrier-hit message. A mask proc alone
                 // could come from unrelated damage and must not shift the cycle.
-                self.goldor_danger_tick = Some(self.tick + 1);
+                let last = self.goldor_danger_tick;
+                if last.is_some_and(|last| self.tick - last < GOLDOR_PERIOD / 2) {
+                    return;
+                }
+                let elapsed = self.tick - last.unwrap_or(start);
+                let phase = (elapsed % GOLDOR_PERIOD) as i64;
+                let error = if phase >= GOLDOR_PERIOD as i64 / 2 {
+                    phase - GOLDOR_PERIOD as i64
+                } else {
+                    phase
+                };
+                eprintln!(
+                    "skyblock_core: Goldor barrier: pings_since_start={}, ms_since_start={}, pings_since_anchor={elapsed}, phase_error_ticks={error}",
+                    self.tick - start,
+                    armed.elapsed().as_millis(),
+                );
+                // The hit already happened by the time this message arrived.
+                self.goldor_danger_tick = Some(self.tick);
             }
-            "The Core entrance is opening!" => {
+            "The Core entrance is opening!" | "[BOSS] Goldor: FINALLY! This took way too long." => {
                 if let Some(samples) = self.goldor_samples.take() {
                     let world_ticks = samples.last.0.saturating_sub(samples.first.0);
                     let ping_ticks = samples.last.1 - samples.first.1;
@@ -204,6 +227,17 @@ impl Clock {
         }
     }
 
+    fn goldor_reading(&self, advance: u64) -> Option<Reading> {
+        let (start, _) = self.goldor_cycle?;
+        let elapsed = self.tick - self.goldor_danger_tick.unwrap_or(start) + advance;
+        let ticks = if elapsed == 0 && self.goldor_danger_tick.is_none() {
+            GOLDOR_PERIOD
+        } else {
+            (GOLDOR_PERIOD - elapsed % GOLDOR_PERIOD) % GOLDOR_PERIOD
+        };
+        Some(Reading::ticks("Tick", ticks, GOLDOR_PERIOD))
+    }
+
     fn reading(&self, timer: usize) -> Option<Reading> {
         let left = |end: Option<u64>| end?.checked_sub(self.tick);
         let cycle = |start: Option<u64>, period| {
@@ -211,18 +245,6 @@ impl Clock {
             Some((period - elapsed % period) % period)
         };
         let value = match timer {
-            0 => {
-                let start = self.goldor_cycle?;
-                let ticks = if let Some(danger) = self.goldor_danger_tick {
-                    let elapsed = self.tick.saturating_sub(danger);
-                    (GOLDOR_PERIOD - elapsed % GOLDOR_PERIOD) % GOLDOR_PERIOD
-                } else if start == self.tick {
-                    GOLDOR_PERIOD
-                } else {
-                    cycle(Some(start), GOLDOR_PERIOD)?
-                };
-                Reading::ticks("Tick", ticks, GOLDOR_PERIOD)
-            }
             1 => Reading::ticks("PY", left(self.py)?, PY_DELAY),
             2 => {
                 let elapsed = self.tick - self.storm_start?;
@@ -374,9 +396,13 @@ pub(super) fn hud(draw: &mut dyn DrawContext, settings: &Settings, level: LevelR
             return;
         }
         std::array::from_fn::<_, { TIMERS.len() }, _>(|index| {
-            settings.visible[index]
-                .then(|| clock.reading(index))
-                .flatten()
+            if !settings.visible[index] {
+                None
+            } else if index == 0 {
+                clock.goldor_reading(settings.goldor_advance)
+            } else {
+                clock.reading(index)
+            }
         })
     };
     let mut commands = Vec::new();
@@ -409,24 +435,36 @@ mod tests {
         let mut clock = Clock::default();
         clock.chat("[BOSS] Storm: I should have known that I stood no chance.");
         assert_eq!(clock.reading(7), Some(Reading::ticks("Start", 64, 64)));
-        assert_eq!(clock.reading(0), None);
+        assert_eq!(clock.goldor_reading(0), None);
         clock.tick = 64;
         clock.chat("[BOSS] Goldor: Who dares trespass into my domain?");
-        assert_eq!(clock.reading(0), Some(Reading::ticks("Tick", 60, 60)));
+        assert_eq!(
+            clock.goldor_reading(0),
+            Some(Reading::ticks("Tick", 60, 60))
+        );
         clock.ping(Instant::now());
         assert_eq!(clock.reading(7), Some(Reading::ticks("Start", 0, 64)));
-        assert_eq!(clock.reading(0), Some(Reading::ticks("Tick", 59, 60)));
+        assert_eq!(
+            clock.goldor_reading(0),
+            Some(Reading::ticks("Tick", 59, 60))
+        );
         clock.ping(Instant::now());
-        assert_eq!(clock.reading(0), Some(Reading::ticks("Tick", 58, 60)));
+        assert_eq!(
+            clock.goldor_reading(0),
+            Some(Reading::ticks("Tick", 58, 60))
+        );
         assert_eq!(clock.reading(7), None);
         clock.tick = 123;
-        assert_eq!(clock.reading(0), Some(Reading::ticks("Tick", 1, 60)));
+        assert_eq!(clock.goldor_reading(0), Some(Reading::ticks("Tick", 1, 60)));
         clock.tick = 124;
-        assert_eq!(clock.reading(0), Some(Reading::ticks("Tick", 0, 60)));
+        assert_eq!(clock.goldor_reading(0), Some(Reading::ticks("Tick", 0, 60)));
         clock.tick = 125;
-        assert_eq!(clock.reading(0), Some(Reading::ticks("Tick", 59, 60)));
+        assert_eq!(
+            clock.goldor_reading(0),
+            Some(Reading::ticks("Tick", 59, 60))
+        );
         clock.chat("The Core entrance is opening!");
-        assert_eq!(clock.reading(0), None);
+        assert_eq!(clock.goldor_reading(0), None);
         assert_eq!(clock.reading(7), None);
     }
 
@@ -435,11 +473,13 @@ mod tests {
         let mut clock = Clock::default();
         clock.chat("[BOSS] Goldor: Who dares trespass into my domain?");
         let now = Instant::now();
+        let advance = Settings::load(&Value::Null).goldor_advance;
+        assert_eq!(advance, 3);
         for elapsed in 1..=240 {
             clock.ping(now);
-            let remaining = (60 - elapsed % 60) % 60;
+            let remaining = (60 - (elapsed + advance) % 60) % 60;
             assert_eq!(
-                clock.reading(0),
+                clock.goldor_reading(advance),
                 Some(Reading::ticks("Tick", remaining, 60))
             );
         }
@@ -450,23 +490,29 @@ mod tests {
         let warning = "[BOSS] Goldor: What do you think you are doing there!";
         let mut clock = Clock::default();
         clock.chat(warning);
-        assert_eq!(clock.reading(0), None);
+        assert_eq!(clock.goldor_reading(0), None);
         clock.chat("[BOSS] Goldor: Who dares trespass into my domain?");
-        clock.tick = 71;
-        assert_eq!(clock.reading(0), Some(Reading::ticks("Tick", 49, 60)));
+        clock.tick = 297;
+        assert_eq!(clock.goldor_reading(0), Some(Reading::ticks("Tick", 3, 60)));
         clock.chat("Second Wind Activated! Your Spirit Mask saved your life!");
-        assert_eq!(clock.reading(0), Some(Reading::ticks("Tick", 49, 60)));
+        assert_eq!(clock.goldor_reading(0), Some(Reading::ticks("Tick", 3, 60)));
         clock.chat(warning);
-        assert_eq!(clock.reading(0), Some(Reading::ticks("Tick", 0, 60)));
+        assert_eq!(clock.goldor_reading(0), Some(Reading::ticks("Tick", 0, 60)));
         clock.ping(Instant::now());
-        assert_eq!(clock.reading(0), Some(Reading::ticks("Tick", 0, 60)));
-        clock.ping(Instant::now());
-        assert_eq!(clock.reading(0), Some(Reading::ticks("Tick", 59, 60)));
-        clock.tick = 132;
-        assert_eq!(clock.reading(0), Some(Reading::ticks("Tick", 0, 60)));
-        clock.chat("The Core entrance is opening!");
+        clock.chat(warning); // duplicate must not push the next cue back
+        assert_eq!(
+            clock.goldor_reading(0),
+            Some(Reading::ticks("Tick", 59, 60))
+        );
+        clock.tick = 353;
+        assert_eq!(clock.goldor_reading(3), Some(Reading::ticks("Tick", 1, 60)));
+        clock.tick = 354;
+        assert_eq!(clock.goldor_reading(3), Some(Reading::ticks("Tick", 0, 60)));
+        clock.tick = 357;
+        assert_eq!(clock.goldor_reading(0), Some(Reading::ticks("Tick", 0, 60)));
+        clock.chat("[BOSS] Goldor: FINALLY! This took way too long.");
         clock.chat(warning);
-        assert_eq!(clock.reading(0), None);
+        assert_eq!(clock.goldor_reading(0), None);
     }
 
     #[test]

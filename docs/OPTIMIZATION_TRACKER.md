@@ -8,6 +8,10 @@
   passent la suite Linux (**324 réussis, 2 ignorés**), avec des régressions
   sur le relevé Slime à trois tuiles, l’ordre du scoreboard de donjon,
   l’horloge et les Bits. La session en cours utilise encore le build précédent.
+- Le réglage d’avance de Goldor et le recalage au ping de réception de
+  l’avertissement passent la même suite. Les anciens journaux donnent la
+  cadence des impacts à la seconde ; le journal de phase par impact permet
+  une mesure plus fine sur le prochain run, sans attendre la fin de Goldor.
 - Sur Linux x86-64 : SDK, format, hygiène, géométrie et tests Cargo validés
   (**321 réussis, 2 ignorés**). Le build natif public
   `native-7ec3f5b-65d9773c6e62` a compilé avec le hook Arrow Align.
