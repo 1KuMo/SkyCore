@@ -12,6 +12,11 @@
   l’avertissement passent la même suite. Les anciens journaux donnent la
   cadence des impacts à la seconde ; le journal de phase par impact permet
   une mesure plus fine sur le prochain run, sans attendre la fin de Goldor.
+- Le panneau Custom Scoreboard reprend les événements dans l’ordre du
+  preset Prism, les monnaies par île, le format co-op et les seuils du
+  carquois. Régressions sur les lignes et leur ordre : **326 tests réussis,
+  2 ignorés**. Une comparaison graphique du même instantané entre le
+  client Java et Horizon reste nécessaire pour conclure à l’identité.
 - Sur Linux x86-64 : SDK, format, hygiène, géométrie et tests Cargo validés
   (**321 réussis, 2 ignorés**). Le build natif public
   `native-7ec3f5b-65d9773c6e62` a compilé avec le hook Arrow Align.

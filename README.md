@@ -26,7 +26,7 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Inventory usability | Scrollable text tooltips, enchantment tier/chroma colors, cached Ender Chest/backpack hover previews and manual BIN-price clipboard suggestions |
 | Spirit Leap | Skyblocker-style map and class menu with manual head/keyboard selection, plus class labels on the native menu when needed |
 | Dungeon map and doors | Room names and secret counts anchored to the room on the map; Blood Rush door outlines for the current room |
-| Custom Scoreboard | Custom Scoreboard 1.14.2 layout with supported SkyBlock fields, including dungeon progress, in-game time and mayor information |
+| Custom Scoreboard | Custom Scoreboard 1.14.2 Prism sidebar layout, with island events, dungeon progress, currency, quiver, in-game time and mayor information |
 | Economy | Dungeon-chest and Croesus profit, Lowest BIN / estimated item value, selectable Bazaar price lines |
 | Croesus runs | Green/yellow/red opening states and a green used-Kismet checkmark |
 | Visual filtering | Configurable particles, lightning bolts and sky flashes, fire overlay, falling-block models and Detexturify item models |

@@ -258,9 +258,15 @@ et contrôle sans surlignage dans un coffre ordinaire.
   avantages viennent de l’API publique Hypixel ; la fin du mandat suit le
   calendrier SkyBlock (27 du troisième mois). La réserve de Bits est lue
   dans le menu Booster Cookie et diminue des gains observés dans ce monde.
-  Hors scoreboard SkyBlock, le rendu natif garde la main. Les autres données
-  dérivées par SkyBlockAPI, les événements spécifiques à chaque île et les
-  actions Java ne sont pas tous portés.
+  Le preset ordonne les événements par île et réintègre les widgets actifs
+  du Tab, les monnaies attendues même à zéro, les banques co-op au format
+  personnel/co-op et le carquois (couleurs par seuil et `∞` avec la
+  Skeleton Master Chestplate). Les libellés, lignes de 9 px, marges de 5 px
+  et coins de rayon 5 suivent la référence 1.14.2/Olympus. Hors SkyBlock,
+  le panneau natif garde la main. Les actions Java et certaines données
+  persistées côté SkyBlockAPI (dont les rotations de Jerry et le détail des
+  bonbons de Spooky) restent hors du port. La comparaison pixel à pixel
+  dans un même état de jeu reste à faire.
 - **F8 → HUD & Layout → Skyblocker Custom Tab** : Tab vanilla par défaut ;
   maintenir **M** avec la touche de liste des joueurs ouvre la vue
   personnalisée, style Minimal centré à 91 %, avec cartes de zone et de
