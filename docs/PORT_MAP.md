@@ -94,6 +94,10 @@ son aperçu partagent le rendu des segments d'`OverlayLayouts`. Le suivi repose 
 messages système, les emplacements du coffre et les prix SkyCore. L'historique
 est conservé dans `skyblock_core/drt_history.json`. Le bouton Reset All du HUD
 remet à zéro les compteurs de session sans effacer l'historique.
+Dans `Overview`, `Metric` ouvre les cinq choix de DRT 1.2.2 : `Cumulative Profit`,
+`Profit per Day`, `Runs Completed`, `Run Times` et `Profit per Run`.
+Les quatre périodes restent sélectionnables même en mode compact. Le profit
+par run requiert un lien confirmé entre le run et le coffre.
 `/drt overlay` permet de régler la taille du HUD de 20 à 200 %.
 `/drt croesus` affiche la dernière page reçue et les coffres du dernier run
 consulté. Les aperçus Croesus ne sont pas ajoutés au loot confirmé.

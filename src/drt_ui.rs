@@ -9,6 +9,13 @@ const SELECT: u32 = 0xff202a52;
 
 #[path = "drt_pages.rs"]
 mod pages;
+use pages::OverviewMetric;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OverviewMenu {
+    Metric,
+    Period,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Page {
@@ -89,9 +96,10 @@ enum Target {
     CancelPreview,
     ResetPosition,
     FloorOffset(isize),
-    Metric,
+    OpenOverviewMenu(OverviewMenu),
+    Metric(OverviewMetric),
     Period(usize),
-    CycleFloor,
+    OverviewFloor(Option<&'static str>),
     RunSort,
     Run(u64),
     RunLoot(usize),
@@ -113,8 +121,11 @@ pub(super) struct View {
     left_rect: [f32; 4],
     mouse: [f32; 2],
     floor_offset: usize,
-    metric: usize,
+    metric: OverviewMetric,
     period: usize,
+    overview_floor: Option<&'static str>,
+    overview_menu: Option<OverviewMenu>,
+    overview_anchor: Option<style::Rect>,
     run_sort: usize,
     run_search: String,
     selected_run: Option<u64>,
@@ -143,8 +154,11 @@ impl View {
             left_rect: [0.0; 4],
             mouse: [f32::MIN; 2],
             floor_offset: 0,
-            metric: 0,
+            metric: OverviewMetric::CumulativeProfit,
             period: 1,
+            overview_floor: None,
+            overview_menu: None,
+            overview_anchor: None,
             run_sort: 0,
             run_search: String::new(),
             selected_run: None,
@@ -179,6 +193,21 @@ impl View {
             .rev()
             .find(|(rect, _)| inside(*rect, mouse))
             .map(|(_, action)| *action);
+        if self.overview_menu.is_some()
+            && !matches!(
+                target,
+                Some(
+                    Target::OpenOverviewMenu(_)
+                        | Target::Metric(_)
+                        | Target::Period(_)
+                        | Target::Page(_)
+                        | Target::Close
+                )
+            )
+        {
+            self.overview_menu = None;
+            return Action::None;
+        }
         self.typing = matches!(target, Some(Target::Search));
         match target {
             Some(Target::Close) => return Action::Close,
@@ -214,17 +243,18 @@ impl View {
             Some(Target::FloorOffset(delta)) => {
                 self.floor_offset = self.floor_offset.saturating_add_signed(delta);
             }
-            Some(Target::Metric) => self.metric = (self.metric + 1) % 5,
-            Some(Target::Period(period)) => self.period = period,
-            Some(Target::CycleFloor) => {
-                self.floor = match self
-                    .floor
-                    .and_then(|floor| drt::FLOORS.iter().position(|&value| value == floor))
-                {
-                    Some(index) => drt::FLOORS.get(index + 1).copied(),
-                    None => drt::FLOORS.first().copied(),
-                };
+            Some(Target::OpenOverviewMenu(menu)) => {
+                self.overview_menu = (self.overview_menu != Some(menu)).then_some(menu);
             }
+            Some(Target::Metric(metric)) => {
+                self.metric = metric;
+                self.overview_menu = None;
+            }
+            Some(Target::Period(period)) => {
+                self.period = period;
+                self.overview_menu = None;
+            }
+            Some(Target::OverviewFloor(floor)) => self.overview_floor = floor,
             Some(Target::RunSort) => self.run_sort = (self.run_sort + 1) % 4,
             Some(Target::Run(id)) => self.selected_run = Some(id),
             Some(Target::RunLoot(index)) => {
@@ -238,6 +268,7 @@ impl View {
             Some(Target::Toggle(path)) => return Action::Toggle(path),
             Some(Target::Page(page)) => {
                 self.page = page;
+                self.overview_menu = None;
                 self.clear_armed = None;
                 self.loot_focus = None;
                 self.floor_offset = 0;
@@ -283,7 +314,7 @@ impl View {
 
     pub fn key(&mut self, key: &str) -> bool {
         if key == "key.keyboard.escape" {
-            return true;
+            return self.overview_menu.take().is_none();
         }
         if self.typing && key == "key.keyboard.backspace" {
             if self.page == Page::Runs {
@@ -364,6 +395,7 @@ impl View {
         self.hits.clear();
         self.loot_copy.clear();
         self.tooltip = None;
+        self.overview_anchor = None;
         self.mouse = mouse;
         let [screen_width, screen_height] = draw.size();
         let window = Window::new([screen_width, screen_height]);
@@ -385,6 +417,9 @@ impl View {
             let _ = draw.pop_clip();
         }
         self.clip_hits(content_start, window.content);
+        if self.page == Page::Overview {
+            self.draw_overview_menu(draw, window.rect);
+        }
         if let Some(label) = &self.tooltip {
             let [x, y, w, h] = window.rect;
             let label = style::truncate(draw, label, (w - 18.0).max(1.0));

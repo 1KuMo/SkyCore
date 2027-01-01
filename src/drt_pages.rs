@@ -4,8 +4,37 @@ use style::Rect;
 
 const ROW: f32 = 18.0;
 const SHORT_PERIODS: [&str; 4] = ["7D", "30D", "90D", "All"];
-const METRICS: [&str; 5] = ["Profit", "Daily", "Runs", "Times", "Run Profit"];
+const PERIOD_DAYS: [u64; 4] = [7, 30, 90, 0];
 const RUN_SORTS: [&str; 4] = ["Newest", "Oldest", "Fastest", "Score"];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OverviewMetric {
+    CumulativeProfit,
+    ProfitPerDay,
+    RunsCompleted,
+    RunTimes,
+    ProfitPerRun,
+}
+
+impl OverviewMetric {
+    const ALL: [Self; 5] = [
+        Self::CumulativeProfit,
+        Self::ProfitPerDay,
+        Self::RunsCompleted,
+        Self::RunTimes,
+        Self::ProfitPerRun,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::CumulativeProfit => "Cumulative Profit",
+            Self::ProfitPerDay => "Profit per Day",
+            Self::RunsCompleted => "Runs Completed",
+            Self::RunTimes => "Run Times",
+            Self::ProfitPerRun => "Profit per Run",
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 enum Setting {
@@ -441,17 +470,38 @@ impl View {
         history: &drt::History,
         [x, y, w, h]: Rect,
     ) {
-        let scope = self.floor.unwrap_or("All floors");
+        let available_floors: Vec<_> = drt::FLOORS
+            .into_iter()
+            .filter(|floor| {
+                history.runs.iter().any(|run| run.floor == *floor)
+                    || history
+                        .chests
+                        .iter()
+                        .any(|chest| chest.floor.as_deref() == Some(*floor))
+            })
+            .collect();
+        self.overview_floor = self
+            .overview_floor
+            .filter(|floor| available_floors.contains(floor));
+        let scope = self.overview_floor.unwrap_or("All floors");
+        let next_floor = match self.overview_floor {
+            Some(floor) => available_floors
+                .iter()
+                .copied()
+                .skip_while(|entry| *entry != floor)
+                .nth(1),
+            None => available_floors.first().copied(),
+        };
         let runs: Vec<_> = history
             .runs
             .iter()
-            .filter(|run| self.floor.is_none_or(|floor| run.floor == floor))
+            .filter(|run| self.overview_floor.is_none_or(|floor| run.floor == floor))
             .collect();
         let chests: Vec<_> = history
             .chests
             .iter()
             .filter(|chest| {
-                self.floor
+                self.overview_floor
                     .is_none_or(|floor| chest.floor.as_deref() == Some(floor))
             })
             .collect();
@@ -465,13 +515,24 @@ impl View {
             floors.entry(&run.floor).or_default().0 += 1;
         }
         let mut linked = BTreeMap::<u64, i64>::new();
+        let run_floors: BTreeMap<_, _> = runs
+            .iter()
+            .map(|run| (run.id, run.floor.as_str()))
+            .collect();
         for chest in &chests {
             if let Some(profit) = chest.profit() {
                 if let Some(floor) = chest.floor.as_deref() {
                     let value = &mut floors.entry(floor).or_default().1;
                     *value = value.saturating_add(profit);
                 }
-                if let Some(run) = chest.run {
+                if let Some(run) = chest.run
+                    && run_floors.get(&run).is_some_and(|floor| {
+                        chest
+                            .floor
+                            .as_deref()
+                            .is_none_or(|chest_floor| chest_floor == *floor)
+                    })
+                {
                     let value = linked.entry(run).or_default();
                     *value = value.saturating_add(profit);
                 }
@@ -554,66 +615,19 @@ impl View {
             graph_h
         };
         let graph = [x, graph_y, w, graph_h];
-        self.overview_controls(draw, graph, scope);
-        let days = [7u64, 30, 90, 0][self.period];
+        self.overview_controls(draw, graph, scope, next_floor);
+        let days = PERIOD_DAYS[self.period];
         let cutoff = if days == 0 {
             0
         } else {
             economy::now_ms().saturating_sub(days * 86_400_000)
         };
-        let mut points = BTreeMap::new();
-        match self.metric {
-            2 => {
-                for run in runs.iter().filter(|run| run.id >= cutoff) {
-                    points.insert(run.id, 1i64);
-                }
-            }
-            3 | 4 => {
-                for run in runs.iter().filter(|run| run.id >= cutoff) {
-                    let value = if self.metric == 3 {
-                        (run.millis > 0).then_some((run.millis / 1000) as i64)
-                    } else {
-                        linked.get(&run.id).copied()
-                    };
-                    if let Some(value) = value {
-                        points.insert(run.id, value);
-                    }
-                }
-            }
-            _ => {
-                for chest in &chests {
-                    let timestamp = if chest.timestamp > 0 {
-                        Some(chest.timestamp)
-                    } else {
-                        chest.run
-                    };
-                    if let (Some(timestamp), Some(profit)) = (
-                        timestamp.filter(|timestamp| *timestamp >= cutoff),
-                        chest.profit(),
-                    ) {
-                        let time = if self.metric == 1 {
-                            timestamp / 86_400_000 * 86_400_000
-                        } else {
-                            timestamp
-                        };
-                        let value = points.entry(time).or_insert(0i64);
-                        *value = value.saturating_add(profit);
-                    }
-                }
-            }
-        }
-        if self.metric == 0 || self.metric == 2 {
-            let mut total = 0i64;
-            for value in points.values_mut() {
-                total = total.saturating_add(*value);
-                *value = total;
-            }
-        }
+        let points = overview_points(self.metric, &runs, &chests, &linked, cutoff);
         if points.is_empty() {
             style::center(
                 draw,
                 graph,
-                if self.metric == 4 {
+                if self.metric == OverviewMetric::ProfitPerRun {
                     "No reliably linked run profits in this range"
                 } else {
                     "No recorded data in this range"
@@ -706,33 +720,48 @@ impl View {
         }
     }
 
-    fn overview_controls(&mut self, draw: &mut dyn DrawContext, rect: Rect, floor: &str) {
+    fn overview_controls(
+        &mut self,
+        draw: &mut dyn DrawContext,
+        rect: Rect,
+        floor: &str,
+        next_floor: Option<&'static str>,
+    ) {
         let [x, y, w, _] = rect;
         style::panel(draw, rect, PANEL, BORDER);
         let y = y + 6.0;
         let ty = style::text_y(y, 17.0);
         let metric_x = x + 13.0 + draw.text_width("Metric");
-        let metric_w = (draw.text_width(METRICS[self.metric]) + 14.0).clamp(66.0, 126.0);
-        draw.text("Metric", [x + 8.0, ty], MUTED, false);
-        self.button(
-            draw,
-            [metric_x, y, metric_w, 17.0],
-            METRICS[self.metric],
-            true,
-            Target::Metric,
-        );
+        let metric_w = (draw.text_width(self.metric.label()) + 20.0).max(80.0);
         let floor_w = (draw.text_width(floor) + 14.0).max(46.0);
         let floor_x = x + w - floor_w - 7.0;
+        let floor_label_x = floor_x - draw.text_width("Floor") - 5.0;
         let period_x = metric_x + metric_w + 11.0;
         let mut px = period_x + draw.text_width("Period") + 5.0;
-        let floor_label_x = floor_x - draw.text_width("Floor") - 5.0;
-        if px + 18.0 < floor_label_x {
+        let periods_w = SHORT_PERIODS
+            .iter()
+            .map(|label| draw.text_width(label) + 10.0)
+            .sum::<f32>()
+            + 9.0;
+        let inline_periods = px + periods_w <= floor_label_x - 3.0;
+        let compact_period_w = draw.text_width("90D") + 19.0;
+        let metric_right = if inline_periods {
+            metric_x + metric_w
+        } else {
+            floor_label_x - compact_period_w - 11.0
+        };
+        let metric_rect = [
+            metric_x,
+            y,
+            metric_w.min((metric_right - metric_x).max(26.0)),
+            17.0,
+        ];
+        draw.text("Metric", [x + 8.0, ty], MUTED, false);
+        self.overview_dropdown(draw, metric_rect, self.metric.label(), OverviewMenu::Metric);
+        if inline_periods {
             draw.text("Period", [period_x, ty], MUTED, false);
             for (index, label) in SHORT_PERIODS.into_iter().enumerate() {
                 let width = draw.text_width(label) + 10.0;
-                if px + width > floor_label_x - 3.0 {
-                    break;
-                }
                 self.button(
                     draw,
                     [px, y, width, 17.0],
@@ -742,6 +771,19 @@ impl View {
                 );
                 px += width + 3.0;
             }
+        } else {
+            let period_rect = [
+                floor_label_x - compact_period_w - 5.0,
+                y,
+                compact_period_w,
+                17.0,
+            ];
+            self.overview_dropdown(
+                draw,
+                period_rect,
+                SHORT_PERIODS[self.period],
+                OverviewMenu::Period,
+            );
         }
         draw.text("Floor", [floor_label_x, ty], MUTED, false);
         self.button(
@@ -749,8 +791,81 @@ impl View {
             [floor_x, y, floor_w, 17.0],
             floor,
             true,
-            Target::CycleFloor,
+            Target::OverviewFloor(next_floor),
         );
+    }
+
+    fn overview_dropdown(
+        &mut self,
+        draw: &mut dyn DrawContext,
+        [x, y, w, h]: Rect,
+        label: &str,
+        menu: OverviewMenu,
+    ) {
+        self.button(draw, [x, y, w, h], "", true, Target::OpenOverviewMenu(menu));
+        draw.text(
+            &style::truncate(draw, label, w - 19.0),
+            [x + 6.0, style::text_y(y, h)],
+            TEXT,
+            false,
+        );
+        draw.text("⌄", [x + w - 11.0, style::text_y(y, h)], ACCENT, false);
+        if self.overview_menu == Some(menu) {
+            self.overview_anchor = Some([x, y, w, h]);
+        }
+    }
+
+    pub(super) fn draw_overview_menu(&mut self, draw: &mut dyn DrawContext, [x, y, w, h]: Rect) {
+        let (Some(menu), Some(anchor)) = (self.overview_menu, self.overview_anchor) else {
+            return;
+        };
+        self.tooltip = None;
+        let options: Vec<_> = match menu {
+            OverviewMenu::Metric => OverviewMetric::ALL
+                .into_iter()
+                .map(|metric| {
+                    (
+                        metric.label(),
+                        self.metric == metric,
+                        Target::Metric(metric),
+                    )
+                })
+                .collect(),
+            OverviewMenu::Period => SHORT_PERIODS
+                .into_iter()
+                .enumerate()
+                .map(|(i, label)| (label, self.period == i, Target::Period(i)))
+                .collect(),
+        };
+        let width = options
+            .iter()
+            .map(|(label, _, _)| draw.text_width(label) + 16.0)
+            .fold(anchor[2], f32::max)
+            .min((w - 8.0).max(1.0));
+        let height = (options.len() as f32 * ROW) + 4.0;
+        let left = anchor[0].clamp(x + 4.0, (x + w - width - 4.0).max(x + 4.0));
+        let below = anchor[1] + anchor[3] + 2.0;
+        let top = if below + height > y + h - 4.0 {
+            anchor[1] - height - 2.0
+        } else {
+            below
+        };
+        let top = top.clamp(y + 4.0, (y + h - height - 4.0).max(y + 4.0));
+        style::panel(draw, [left, top, width, height], 0xff17172b, 0xff6268a8);
+        for (index, (label, selected, target)) in options.into_iter().enumerate() {
+            let rect = [left + 2.0, top + 2.0 + index as f32 * ROW, width - 4.0, ROW];
+            let hovered = inside(rect, self.mouse);
+            if selected || hovered {
+                style::rounded(draw, rect, 2.0, if selected { SELECT } else { 0xff292a50 });
+            }
+            draw.text(
+                &style::truncate(draw, label, width - 16.0),
+                [left + 8.0, style::text_y(rect[1], ROW)],
+                if selected || hovered { TEXT } else { SECONDARY },
+                false,
+            );
+            self.hits.push((rect, target));
+        }
     }
 
     pub(super) fn draw_runs(
@@ -1602,11 +1717,71 @@ fn grade(run: &drt::Run) -> &'static str {
     }
 }
 
+fn overview_points(
+    metric: OverviewMetric,
+    runs: &[&drt::Run],
+    chests: &[&drt::Chest],
+    linked: &BTreeMap<u64, i64>,
+    cutoff: u64,
+) -> BTreeMap<u64, i64> {
+    let mut points = BTreeMap::new();
+    match metric {
+        OverviewMetric::CumulativeProfit | OverviewMetric::ProfitPerDay => {
+            for chest in chests {
+                let timestamp = if chest.timestamp > 0 {
+                    Some(chest.timestamp)
+                } else {
+                    chest.run
+                };
+                let Some(timestamp) = timestamp.filter(|&time| time > 0 && time >= cutoff) else {
+                    continue;
+                };
+                let Some(profit) = chest.profit() else {
+                    continue;
+                };
+                let time = if metric == OverviewMetric::ProfitPerDay {
+                    timestamp / 86_400_000 * 86_400_000
+                } else {
+                    timestamp
+                };
+                let value = points.entry(time).or_insert(0i64);
+                *value = value.saturating_add(profit);
+            }
+        }
+        OverviewMetric::RunsCompleted | OverviewMetric::RunTimes | OverviewMetric::ProfitPerRun => {
+            for run in runs.iter().filter(|run| run.id > 0 && run.id >= cutoff) {
+                let value = match metric {
+                    OverviewMetric::RunsCompleted => Some(1),
+                    OverviewMetric::RunTimes => {
+                        i64::try_from(run.millis).ok().filter(|&value| value > 0)
+                    }
+                    OverviewMetric::ProfitPerRun => linked.get(&run.id).copied(),
+                    _ => unreachable!("only run metrics are handled here"),
+                };
+                if let Some(value) = value {
+                    points.insert(run.id, value);
+                }
+            }
+        }
+    }
+    if matches!(
+        metric,
+        OverviewMetric::CumulativeProfit | OverviewMetric::RunsCompleted
+    ) {
+        let mut total = 0i64;
+        for value in points.values_mut() {
+            total = total.saturating_add(*value);
+            *value = total;
+        }
+    }
+    points
+}
+
 fn chart(
     draw: &mut dyn DrawContext,
     [x, y, w, h]: Rect,
     points: &BTreeMap<u64, i64>,
-    metric: usize,
+    metric: OverviewMetric,
 ) {
     let Some((&first, _)) = points.first_key_value() else {
         return;
@@ -1617,7 +1792,7 @@ fn chart(
     let pad = ((max - min) / 12.0).max(1.0);
     let min = if min < 0.0 { min - pad } else { min };
     let max = max + pad;
-    let raw = (max - min) / 4.0;
+    let raw = ((max - min) / 4.0).max(1.0);
     let power = 10.0f64.powf(raw.log10().floor());
     let step = [1.0, 2.0, 5.0, 10.0]
         .into_iter()
@@ -1626,12 +1801,10 @@ fn chart(
         * power;
     let min = (min / step).floor() * step;
     let max = (max / step).ceil() * step;
-    let label = |val: f64| {
-        if metric == 3 {
-            drt::time((val.max(0.0) as u64).saturating_mul(1000))
-        } else {
-            style::coins(val as i64, false)
-        }
+    let label = |val: f64| match metric {
+        OverviewMetric::RunTimes => drt::time(val as u64),
+        OverviewMetric::RunsCompleted => (val as u64).to_string(),
+        _ => style::coins(val as i64, false),
     };
     let left = x
         + 15.0
@@ -1657,13 +1830,19 @@ fn chart(
     for (index, (&time, &value)) in points.iter().enumerate() {
         let px = if last == first {
             left + width * 0.5
-        } else if metric == 3 || metric == 4 {
+        } else if matches!(
+            metric,
+            OverviewMetric::RunTimes | OverviewMetric::ProfitPerRun
+        ) {
             left + width * index as f32 / (points.len() - 1) as f32
         } else {
             left + width * ((time - first) as f64 / (last - first) as f64) as f32
         };
         let py = coord_y(value as f64);
-        if metric == 1 || metric == 4 {
+        if matches!(
+            metric,
+            OverviewMetric::ProfitPerDay | OverviewMetric::ProfitPerRun
+        ) {
             let bar = (width / points.len() as f32 - 3.0).clamp(2.0, 24.0);
             draw.fill(
                 [
@@ -1675,10 +1854,26 @@ fn chart(
                 0xff555d91,
             );
         } else if let Some([ax, ay]) = previous {
-            let [bx, by] = if metric == 2 { [px, ay] } else { [px, py] };
-            draw.quad([[ax, ay], [bx, by], [bx, base], [ax, base]], 0x151e4b88);
+            let [bx, by] = if metric == OverviewMetric::RunsCompleted {
+                [px, ay]
+            } else {
+                [px, py]
+            };
+            if (ay - base) * (by - base) < 0.0 {
+                let crossing = ax + (bx - ax) * (base - ay) / (by - ay);
+                draw.quad(
+                    [[ax, ay], [crossing, base], [crossing, base], [ax, base]],
+                    0x151e4b88,
+                );
+                draw.quad(
+                    [[crossing, base], [bx, by], [bx, base], [crossing, base]],
+                    0x151e4b88,
+                );
+            } else {
+                draw.quad([[ax, ay], [bx, by], [bx, base], [ax, base]], 0x151e4b88);
+            }
             line(draw, [ax, ay], [bx, by], 0xff7887d6);
-            if metric == 2 {
+            if metric == OverviewMetric::RunsCompleted {
                 line(draw, [bx, by], [px, py], 0xff7887d6);
             }
         } else if points.len() == 1 {
@@ -1825,5 +2020,157 @@ fn loot_color(market: &economy::Market, id: Option<&str>) -> u32 {
         Some("MYTHIC") => 0xffff55ff,
         Some("DIVINE") => 0xff55ffff,
         _ => TEXT,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct OverviewDraw {
+        labels: Vec<String>,
+    }
+
+    impl DrawContext for OverviewDraw {
+        fn fill(&mut self, _: Rect, _: u32) {}
+        fn quad(&mut self, _: [[f32; 2]; 4], _: u32) {}
+        fn text_width(&self, label: &str) -> f32 {
+            label.chars().count() as f32 * 6.0
+        }
+        fn text(&mut self, label: &str, _: [f32; 2], _: u32, _: bool) {
+            self.labels.push(label.to_owned());
+        }
+    }
+
+    fn select(view: &mut View, matches: impl Fn(Target) -> bool) {
+        let ([x, y, w, h], _) = view
+            .hits
+            .iter()
+            .find(|(_, target)| matches(*target))
+            .expect("visible control");
+        view.click([x + w / 2.0, y + h / 2.0], 0);
+    }
+
+    #[test]
+    fn overview_exposes_all_metric_options_at_normal_and_compact_width() {
+        for width in [620.0, 296.0] {
+            let mut view = View::new(Page::Overview);
+            let mut draw = OverviewDraw::default();
+            let graph = [22.0, 160.0, width - 20.0, 100.0];
+            let window = [12.0, 12.0, width, 268.0];
+            for metric in OverviewMetric::ALL {
+                view.hits.clear();
+                view.overview_controls(&mut draw, graph, "All floors", None);
+                select(&mut view, |target| {
+                    matches!(target, Target::OpenOverviewMenu(OverviewMenu::Metric))
+                });
+                view.hits.clear();
+                view.overview_controls(&mut draw, graph, "All floors", None);
+                draw.labels.clear();
+                view.draw_overview_menu(&mut draw, window);
+                assert_eq!(draw.labels, OverviewMetric::ALL.map(OverviewMetric::label));
+                select(
+                    &mut view,
+                    |target| matches!(target, Target::Metric(option) if option == metric),
+                );
+                assert_eq!(view.metric, metric);
+                assert!(view.overview_menu.is_none());
+            }
+            if width < 300.0 {
+                view.hits.clear();
+                view.overview_controls(&mut draw, graph, "All floors", None);
+                select(&mut view, |target| {
+                    matches!(target, Target::OpenOverviewMenu(OverviewMenu::Period))
+                });
+                view.hits.clear();
+                view.overview_controls(&mut draw, graph, "All floors", None);
+                draw.labels.clear();
+                view.draw_overview_menu(&mut draw, window);
+                assert_eq!(draw.labels, SHORT_PERIODS);
+                select(&mut view, |target| matches!(target, Target::Period(3)));
+                assert_eq!(view.period, 3);
+            }
+        }
+    }
+
+    #[test]
+    fn overview_charts_use_the_selected_metric_and_cutoff() {
+        const DAY: u64 = 86_400_000;
+        let first = 2 * DAY + 100;
+        let second = 3 * DAY;
+        let runs = [
+            drt::Run {
+                id: first,
+                floor: "M7".into(),
+                millis: 168_250,
+                score: Some(305),
+            },
+            drt::Run {
+                id: second,
+                floor: "M7".into(),
+                millis: 0,
+                score: None,
+            },
+            drt::Run {
+                id: DAY,
+                floor: "M7".into(),
+                millis: 123_000,
+                score: None,
+            },
+        ];
+        let chest = |timestamp, cost, each, run| drt::Chest {
+            timestamp,
+            run,
+            floor: Some("M7".into()),
+            tier: "Bedrock".into(),
+            cost: Some(cost),
+            fees: Some(0),
+            loot: vec![drt::Loot {
+                name: "reward".into(),
+                id: None,
+                count: 1,
+                each,
+            }],
+        };
+        let chests = [
+            chest(first + 1, 200, Some(500), Some(first)),
+            chest(first + 2, 0, Some(50), Some(first)),
+            chest(second + 1, 170, Some(20), None),
+            chest(second + 2, 170, None, None),
+            chest(DAY + 1, 0, Some(1000), Some(DAY)),
+        ];
+        let runs: Vec<_> = runs.iter().collect();
+        let chests: Vec<_> = chests.iter().collect();
+        let linked = BTreeMap::from([(first, 350), (DAY, 1000)]);
+        for (metric, expected) in [
+            (
+                OverviewMetric::CumulativeProfit,
+                vec![(first + 1, 300), (first + 2, 350), (second + 1, 200)],
+            ),
+            (
+                OverviewMetric::ProfitPerDay,
+                vec![(2 * DAY, 350), (second, -150)],
+            ),
+            (OverviewMetric::RunsCompleted, vec![(first, 1), (second, 2)]),
+            (OverviewMetric::RunTimes, vec![(first, 168_250)]),
+            (OverviewMetric::ProfitPerRun, vec![(first, 350)]),
+        ] {
+            let points = overview_points(metric, &runs, &chests, &linked, 2 * DAY);
+            assert_eq!(
+                points
+                    .iter()
+                    .map(|(&time, &value)| (time, value))
+                    .collect::<Vec<_>>(),
+                expected,
+                "{metric:?}"
+            );
+            chart(
+                &mut OverviewDraw::default(),
+                [0.0, 0.0, 600.0, 120.0],
+                &points,
+                metric,
+            );
+        }
     }
 }
