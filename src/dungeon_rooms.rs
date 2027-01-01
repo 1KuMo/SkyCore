@@ -363,11 +363,13 @@ pub(super) fn refresh_projection_terracotta(
     }
 }
 
-// Slime's canonical secret coordinates do not share the blue-clay facing of
-// this room variant. A U replay proves SW (1/1 loaded chest) while the clay
-// corner gives NE (0/1). Use received chest evidence, keep the last verified
-// pivot when the chest unloads, and never apply a global rotation to other
-// rooms or guess from an unloaded block.
+// Slime's waypoint origin is opposite the blue clay. A loaded chest proved
+// this in the NE-clay layout; the same layout can have no matching chest.
+pub(super) fn slime_clay_rotation(projection: &RoomProjection) -> Option<u8> {
+    (projection.room == "Slime" && projection.tiles.len() == 3 && projection.terracotta_found)
+        .then(|| (physical_corner(projection, projection.terracotta) + 2) % 4)
+}
+
 pub(super) fn refresh_slime_pivot(
     host: &dyn ClientHost,
     level: mod_api::LevelRef,
@@ -381,25 +383,23 @@ pub(super) fn refresh_slime_pivot(
     let Some(room) = rooms.iter().find(|room| room.name == projection.room) else {
         return;
     };
-    if !points
-        .iter()
-        .any(|point| point_room_matches(point, &room.name) && point.category == "CHEST")
-    {
-        return;
-    }
-    let Some((rotation, ox, oz, width, height)) =
+    if let Some((rotation, ox, oz, width, height)) =
         verified_chest_pivot(host, level, room, &projection.tiles, points)
-    else {
-        return;
-    };
-    projection.origin_x = ox;
-    projection.origin_z = oz;
-    projection.width = width;
-    projection.height = height;
-    projection.rotation = rotation;
-    projection.terracotta_found = true;
-    projection.pivot_from_chests = true;
-    set_physical_corner(projection);
+    {
+        projection.origin_x = ox;
+        projection.origin_z = oz;
+        projection.width = width;
+        projection.height = height;
+        projection.rotation = rotation;
+        projection.terracotta_found = true;
+        projection.pivot_from_chests = true;
+        set_physical_corner(projection);
+    } else if !projection.pivot_from_chests
+        && let Some(rotation) = slime_clay_rotation(projection)
+    {
+        projection.rotation = rotation;
+        set_physical_corner(projection);
+    }
 }
 
 // The clay determines which physical corner to choose. The Skyblocker
@@ -479,65 +479,72 @@ pub(super) fn scan_door_tiles(
     keys: &DungeonKeys,
 ) -> HashMap<[i32; 3], &'static str> {
     let mut doors = HashMap::new();
-    let mut checked = HashSet::new();
-    for tile in tiles {
-        for next in [
-            (tile.0 + 1, tile.1),
-            (tile.0 - 1, tile.1),
-            (tile.0, tile.1 + 1),
-            (tile.0, tile.1 - 1),
-        ] {
-            let x = (dungeon_center(tile.0) + dungeon_center(next.0)) / 2;
-            let z = (dungeon_center(tile.1) + dungeon_center(next.1)) / 2;
-            if !checked.insert((x, z)) {
-                continue;
-            }
-            let mut kind = None;
-            let mut opening = [false; 3];
-            for y in 69..=73 {
-                let id = level
-                    .block(host, [x, y, z])
-                    .and_then(mod_api::__private::block_key_id);
-                if (70..=72).contains(&y) {
-                    opening[(y - 70) as usize] = matches!(
-                        id,
-                        Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")
-                    );
-                }
-                if id == Some("minecraft:coal_block") {
-                    kind = Some("wither");
-                } else if matches!(
+    for (x, z) in room_door_columns(tiles) {
+        let mut kind = None;
+        let mut opening = [false; 3];
+        for y in 69..=73 {
+            let id = level
+                .block(host, [x, y, z])
+                .and_then(mod_api::__private::block_key_id);
+            if (70..=72).contains(&y) {
+                opening[(y - 70) as usize] = matches!(
                     id,
-                    Some(
-                        "minecraft:red_terracotta"
-                            | "minecraft:red_stained_hardened_clay"
-                            | "minecraft:stained_hardened_clay"
-                    )
-                ) {
-                    kind = Some("blood");
-                }
+                    Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")
+                );
             }
-            // The door's descending animation can leave its upper coal/red
-            // blocks visible. Two open eye-level blocks prove a visible
-            // passage; bats involved in the animation do not.
-            if door_passable(opening) {
-                kind = None;
+            if id == Some("minecraft:coal_block") {
+                kind = Some("wither");
+            } else if matches!(
+                id,
+                Some(
+                    "minecraft:red_terracotta"
+                        | "minecraft:red_stained_hardened_clay"
+                        | "minecraft:stained_hardened_clay"
+                )
+            ) {
+                kind = Some("blood");
             }
-            if let Some(kind) = kind {
-                let state = match (kind, keys.wither, keys.blood) {
-                    ("wither", true, _) => "wither_ready",
-                    ("blood", _, true) => "blood_ready",
-                    ("wither", _, _) => "wither_locked",
-                    ("blood", _, _) => "blood_locked",
-                    _ => unreachable!(),
-                };
-                // One column is enough: render the whole five-block-high door
-                // rather than five overlapping boxes.
-                doors.insert([x, 69, z], state);
-            }
+        }
+        // The door's descending animation can leave its upper coal/red
+        // blocks visible. Two open eye-level blocks prove a visible
+        // passage; bats involved in the animation do not.
+        if door_passable(opening) {
+            kind = None;
+        }
+        if let Some(kind) = kind {
+            let state = match (kind, keys.wither, keys.blood) {
+                ("wither", true, _) => "wither_ready",
+                ("blood", _, true) => "blood_ready",
+                ("wither", _, _) => "wither_locked",
+                ("blood", _, _) => "blood_locked",
+                _ => unreachable!(),
+            };
+            // One column is enough: render the whole five-block-high door
+            // rather than five overlapping boxes.
+            doors.insert([x, 69, z], state);
         }
     }
     doors
+}
+
+pub(super) fn room_door_columns(
+    tiles: impl IntoIterator<Item = (i32, i32)>,
+) -> HashSet<(i32, i32)> {
+    let tiles: HashSet<_> = tiles.into_iter().collect();
+    tiles
+        .iter()
+        .flat_map(|&(x, z)| {
+            [(x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)]
+                .into_iter()
+                .filter(|next| !tiles.contains(next))
+                .map(move |next| {
+                    (
+                        (dungeon_center(x) + dungeon_center(next.0)) / 2,
+                        (dungeon_center(z) + dungeon_center(next.1)) / 2,
+                    )
+                })
+        })
+        .collect()
 }
 
 pub(super) fn door_color(state: &str) -> u32 {
@@ -762,7 +769,9 @@ pub(super) fn projection_complete(projection: &RoomProjection, rooms: &[RoomInfo
             .find(|room| room.name == projection.room)
             .is_some_and(|room| {
                 projection.tiles.len() >= room_tile_count(room)
-                    || (room_tile_count(room) > 1 && !projection.tiles.is_empty())
+                    || (room.name != "Slime"
+                        && room_tile_count(room) > 1
+                        && !projection.tiles.is_empty())
             })
 }
 

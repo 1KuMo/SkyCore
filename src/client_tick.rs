@@ -190,7 +190,7 @@ impl State {
         self.prism_hud
             .lock()
             .unwrap()
-            .update(sidebar, hud_tab, in_catacombs);
+            .update(host, sidebar, hud_tab, in_catacombs);
         self.finder_classes.lock().unwrap().tick(
             host,
             skyblock,
@@ -735,9 +735,19 @@ impl State {
         {
             let tile = (dungeon_tile(position[0]), dungeon_tile(position[2]));
             if due_tile(&self.last_door_scan, tile, Duration::from_millis(250)) {
-                let tiles = (tile.0 - 1..=tile.0 + 1)
-                    .flat_map(|x| (tile.1 - 1..=tile.1 + 1).map(move |z| (x, z)));
-                let doors = dungeon_rooms::scan_door_tiles(host, level, tiles, &keys);
+                let projection = self.projection.lock().unwrap();
+                let connected = projection
+                    .as_ref()
+                    .filter(|room| room.tiles.contains(&tile));
+                let tiles = || {
+                    std::iter::once(tile).chain(connected.into_iter().flat_map(|room| {
+                        room.tiles
+                            .iter()
+                            .copied()
+                            .filter(move |&other| other != tile)
+                    }))
+                };
+                let doors = dungeon_rooms::scan_door_tiles(host, level, tiles(), &keys);
                 let fairy = if config.fairy_entrance.enabled
                     && !self
                         .explored_tiles
@@ -746,20 +756,7 @@ impl State {
                         .values()
                         .any(|room| room == "Fairy")
                 {
-                    let projection = self.projection.lock().unwrap();
-                    let connected = projection
-                        .as_ref()
-                        .filter(|room| room.tiles.contains(&tile));
-                    fairy_entry_door(
-                        host,
-                        level,
-                        tile,
-                        std::iter::once(tile).chain(connected.into_iter().flat_map(|room| {
-                            room.tiles.iter().copied().filter(|&other| other != tile)
-                        })),
-                        rooms,
-                        &doors,
-                    )
+                    fairy_entry_door(host, level, tile, tiles(), rooms, &doors)
                 } else {
                     None
                 };

@@ -32,11 +32,15 @@ les zéros à 60, 120, 180 et 240 pings. Le zéro est un repère client :
 le temps de réception, de rendu et de déplacement réduit le temps restant
 sur le serveur. La précision du premier zéro sur Hypixel reste à vérifier.
 
-- **Portes du Blood Rush** : les passages verrouillés sont détectés sur les
-  tuiles chargées autour du joueur, indépendamment de la reconnaissance des
-  salles et des secrets. La porte Fairy reste rose à côté des autres portes
-  et disparaît quand on entre dans Fairy. Les annonces de clés ramassées
-  alimentent le même état rouge/vert.
+- **Portes du Blood Rush** : les passages verrouillés sont recherchés sur le
+  périmètre de la salle actuelle, sur toutes ses tuiles reconnues ou sur la
+  tuile du joueur tant que le reste est inconnu. La porte Fairy reste rose
+  et disparaît à l’entrée dans Fairy. Les clés alimentent l’état rouge/vert.
+- **Slime et carte** : le relevé `U` confirme les trois tuiles et la clay NE.
+  Sans coffre concordant, le pivot des secrets de Slime est au coin opposé
+  (SW dans ce relevé), comme le montrait un relevé antérieur avec coffre.
+  Les noms et les compteurs de secrets sont ancrés aux tuiles de la carte ;
+  le pivot des waypoints ne déplace pas ces libellés.
 - **Spirit Leap** : les têtes du menu serveur restent utilisables même
   si le Tab n’a pas encore donné la classe locale ou le roster complet.
   Les classes connues restent sous les têtes si le menu serveur est conservé.
@@ -245,10 +249,14 @@ et contrôle sans surlignage dans un coffre ordinaire.
   Custom Scoreboard 1.14.2. Les lignes visibles du scoreboard courant sont
   lues dans l’ordre serveur avant d’appliquer l’ordre des sections Prism.
   Les détails d’objectif et d’événement restent groupés et les lignes
-  inconnues restent visibles. Le port reprend la date et l’heure SkyBlock,
-  les variantes de zone et le format du lobby. Les champs confirmés dans la
-  section Info du Tab complètent l’île, le type de profil et la banque.
-  Le maire, le ministre et leurs avantages viennent de l’API publique Hypixel.
+  inconnues restent visibles. Le port reprend la date locale du lobby,
+  l’heure SkyBlock à deux chiffres (lissée si l’horloge concorde avec le
+  serveur), et regroupe clés, progression, coéquipiers et dragons en
+  donjon. Les champs confirmés dans la section Info du Tab complètent
+  l’île, le type de profil et la banque. Le maire, le ministre et leurs
+  avantages viennent de l’API publique Hypixel ; la fin du mandat suit le
+  calendrier SkyBlock (27 du troisième mois). La réserve de Bits est lue
+  dans le menu Booster Cookie et diminue des gains observés dans ce monde.
   Hors scoreboard SkyBlock, le rendu natif garde la main. Les autres données
   dérivées par SkyBlockAPI, les événements spécifiques à chaque île et les
   actions Java ne sont pas tous portés.

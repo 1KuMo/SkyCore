@@ -3079,7 +3079,7 @@ impl Hooks for State {
             let config = self.config.get_or_init(|| load_config(host));
             let rendered = match event.layer {
                 "minecraft:scoreboard_sidebar" if config.custom_scoreboard => {
-                    self.prism_hud.lock().unwrap().sidebar(event.draw)
+                    self.prism_hud.lock().unwrap().sidebar(host, event.draw)
                 }
                 "minecraft:tab_list"
                     if config.custom_tab

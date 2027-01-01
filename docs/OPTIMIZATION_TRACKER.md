@@ -4,6 +4,10 @@
 
 - La branche utilise Horizon natif `7ec3f5b`. Voir le
   [guide d’installation](INSTALL.md) pour Linux et Windows.
+- Les corrections Slime, portes, libellés de carte et Custom Scoreboard
+  passent la suite Linux (**324 réussis, 2 ignorés**), avec des régressions
+  sur le relevé Slime à trois tuiles, l’ordre du scoreboard de donjon,
+  l’horloge et les Bits. La session en cours utilise encore le build précédent.
 - Sur Linux x86-64 : SDK, format, hygiène, géométrie et tests Cargo validés
   (**321 réussis, 2 ignorés**). Le build natif public
   `native-7ec3f5b-65d9773c6e62` a compilé avec le hook Arrow Align.
@@ -11,9 +15,9 @@
   confirmations différées, les cycles Goldor et PY, le rappel Draft, la
   géométrie des portes, les rôles Spirit Leap et l’interpolation Blood Camp.
   Les 30 pads de Teleport Maze ont été comparés dans l’ordre au JAR Odin 0.3.6.
-- Ce build n’a pas été lancé. Le premier impact de Goldor, le clic accroupi
-  sur le dispositif terminé et le rendu des overlays restent à vérifier en
-  partie. Windows et macOS n’ont pas été validés en client natif.
+- Le premier impact de Goldor, le clic accroupi sur le dispositif terminé
+  et le rendu des overlays restent à vérifier en partie. Windows et macOS
+  n’ont pas été validés en client natif.
 
 ## Reprise de l’audit d’origine (historique)
 

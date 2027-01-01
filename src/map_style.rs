@@ -71,44 +71,28 @@ impl Calibration {
     }
 }
 
-fn room_label_position(room: &RoomProjection, size: i32, is_l: bool) -> [i32; 2] {
-    let tiles = &room.tiles;
-    let south = matches!(room.rotation, 2 | 3);
-    let mut positions = tiles.iter().copied();
+fn room_label_position(calibration: Calibration, room: &RoomProjection, is_l: bool) -> [i32; 2] {
+    let mut positions = room.tiles.iter().copied();
     let (first_x, first_z) = positions.next().expect("room with a label has tiles");
-    if tiles.len() == 1 {
-        return [
-            dungeon_origin(first_x) + size - 2 - if size == 18 { 2 } else { 0 },
-            (f64::from(dungeon_origin(first_z) + size) - 9.0 / 2.0 + 1.0) as i32 - 4,
-        ];
-    }
-    if is_l {
+    let center = if is_l {
         let [(ax, az), (bx, bz)] = std::array::from_fn(|_| positions.next().unwrap());
-        let mut xs = [first_x, ax, bx].map(dungeon_origin);
-        let mut zs = [first_z, az, bz].map(dungeon_origin);
+        let mut xs = [first_x, ax, bx];
+        let mut zs = [first_z, az, bz];
         xs.sort_unstable();
         zs.sort_unstable();
-        return [
-            if south {
-                xs[1] - 2
-            } else {
-                xs[2] - size / 4 + 2
-            },
-            zs[1] + size - 2 - 4,
-        ];
-    }
-    let [min_x, max_x, min_z, max_z] = positions
-        .fold(
+        calibration.tile((xs[1], zs[1]))
+    } else {
+        let [min_x, max_x, min_z, max_z] = positions.fold(
             [first_x, first_x, first_z, first_z],
             |[min_x, max_x, min_z, max_z], (x, z)| {
                 [min_x.min(x), max_x.max(x), min_z.min(z), max_z.max(z)]
             },
-        )
-        .map(dungeon_origin);
-    [
-        (min_x + max_x + size) / 2 + if south { size / 2 } else { size / 4 + 1 },
-        (min_z + max_z + size) / 2 + size / 3 + 2 - 4,
-    ]
+        );
+        let [left, top] = calibration.tile((min_x, min_z));
+        let [right, bottom] = calibration.tile((max_x, max_z));
+        [(left + right) / 2, (top + bottom) / 2]
+    };
+    center.map(|axis| axis + calibration.size / 2)
 }
 
 fn pixel(pixels: &[u8], x: i32, y: i32) -> Option<u8> {
@@ -549,9 +533,8 @@ impl MapHudContext {
                 continue;
             }
             let size = calibration.size;
-            let is_l = room.tiles.len() == 3 && room.width > 1 && room.height > 1;
-            // DungeonMapLabels.getPosForLabel, including its integer truncation.
-            let [x, z] = room_label_position(room, size, is_l);
+            let is_l = room.tiles.len() == 3 && room.width > 32 && room.height > 32;
+            let [x, z] = room_label_position(calibration, room, is_l);
             let mut check = None;
             let mut room_color = None;
             for &tile in &room.tiles {
@@ -595,19 +578,17 @@ impl MapHudContext {
             };
             let max_width = if room.tiles.len() == 1 {
                 size + if size == 16 && total.is_some() { 2 } else { 0 }
-            } else if is_l || room.tiles.len() == 4 && room.width == 2 && room.height == 2 {
+            } else if is_l || room.width == 64 && room.height == 64 {
                 size * 2
-            } else if room.rotation == 1 {
-                size
             } else {
-                size * 3
+                size * (room.width / 32).clamp(1, 4)
             };
             let width = ((max_width as f32 * 1.5) as i32 as f32 / 0.55) as i32;
             let Ok(lines) = host.text_split(&Text::literal(&label), width) else {
                 continue;
             };
             labels.push(RoomLabel {
-                at: calibration.project(f64::from(x), f64::from(z)),
+                at: [x as f32, z as f32],
                 lines,
                 color,
             });
@@ -636,7 +617,7 @@ impl MapHudContext {
                 PoseOp::Translate(label.at[0] as i32 as f32, label.at[1] as i32 as f32),
                 PoseOp::Scale(0.55, 0.55),
             ]));
-            let y0 = -4 * label.lines.len().saturating_sub(1) as i32;
+            let y0 = -9 * label.lines.len() as i32 / 2;
             for (index, line) in label.lines.iter().enumerate() {
                 let x = -host.text_width(line).unwrap_or(0) / 2;
                 let y = y0 + index as i32 * 9;
@@ -739,7 +720,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn room_label_positions_preserve_integer_offsets_and_l_rotation() {
+    fn room_labels_follow_map_tiles_independently_of_waypoint_rotation() {
+        let calibration = Calibration {
+            physical: [-200, -200],
+            map: [8, 12],
+            size: 18,
+        };
         let mut room = RoomProjection {
             room: "Test".into(),
             origin_x: -200,
@@ -754,14 +740,17 @@ mod tests {
             pivot_from_chests: false,
             tiles: HashSet::from([(0, 0)]),
         };
-        assert_eq!(room_label_position(&room, 18, false), [-186, -189]);
+        assert_eq!(room_label_position(calibration, &room, false), [17, 21]);
         room.tiles.extend([(0, 1), (1, 1)]);
-        assert_eq!(room_label_position(&room, 18, true), [-170, -156]);
+        assert_eq!(room_label_position(calibration, &room, true), [17, 43]);
         room.rotation = 2;
-        assert_eq!(room_label_position(&room, 18, true), [-202, -156]);
-        room.rotation = 0;
+        assert_eq!(room_label_position(calibration, &room, true), [17, 43]);
         room.tiles.insert((1, 0));
-        assert_eq!(room_label_position(&room, 18, false), [-170, -171]);
+        assert_eq!(room_label_position(calibration, &room, false), [28, 32]);
+        room.tiles = HashSet::from([(4, 2), (4, 3), (4, 4)]);
+        assert_eq!(room_label_position(calibration, &room, false), [105, 87]);
+        room.tiles = HashSet::from([(4, 5)]);
+        assert_eq!(room_label_position(calibration, &room, false), [105, 131]);
     }
 
     #[test]

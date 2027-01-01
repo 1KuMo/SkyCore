@@ -5,8 +5,8 @@ use super::dungeon_puzzles::{
     classify_weirdo_message, record_weirdo_clue, sort_blazes, weirdo_chest_position,
 };
 use super::dungeon_rooms::{
-    apply_core_aliases, chest_pivot_from_blocks, door_passable, java_hash, room_signature_hash,
-    room_tile_matches,
+    apply_core_aliases, chest_pivot_from_blocks, door_passable, java_hash, room_door_columns,
+    room_signature_hash, room_tile_matches, slime_clay_rotation,
 };
 use super::puzzle_ice_fill::{ice_fill_path, ice_fill_path_between, ice_path_solution};
 use super::puzzle_quiz::quiz_choice_positions;
@@ -58,6 +58,35 @@ fn slime_loaded_chest_replay_selects_sw_instead_of_the_opposite_blue_corner() {
         }),
         None
     );
+}
+
+#[test]
+fn slime_replay_without_a_chest_uses_opposite_clay_and_only_its_own_doors() {
+    let mut room = RoomProjection {
+        room: "Slime".into(),
+        origin_x: -72,
+        origin_z: -136,
+        rotation: 1,
+        width: 32,
+        height: 96,
+        pivot_x: -42,
+        pivot_z: -136,
+        terracotta: [-42, 99, -136],
+        terracotta_found: true,
+        pivot_from_chests: false,
+        tiles: HashSet::from([(4, 2), (4, 3), (4, 4)]),
+    };
+    room.rotation = slime_clay_rotation(&room).unwrap();
+    set_physical_corner(&mut room);
+    assert_eq!(room.rotation, 3);
+    assert_eq!(project_room_coords(74., 15., &room), (-57., -116.));
+    assert_eq!(project_room_coords(91., 20., &room), (-52., -133.));
+    let doors = room_door_columns(room.tiles.iter().copied());
+    assert!(doors.contains(&(-73, -121)));
+    assert!(!doors.contains(&(-105, -121))); // next room's opposite door
+    assert!(!doors.contains(&(-57, -105))); // internal Slime junction
+    room.tiles.remove(&(4, 2));
+    assert_eq!(slime_clay_rotation(&room), None);
 }
 use super::*;
 
