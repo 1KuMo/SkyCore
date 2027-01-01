@@ -202,6 +202,7 @@ pub(super) struct Screen {
     numeric: Option<(usize, usize, usize, String)>,
     editor: bool,
     editor_filter: Option<&'static str>,
+    drt_move_return: bool,
     inventory_editor: bool,
     profile: Option<crate::profile_viewer::Viewer>,
     drt: Option<crate::drt_ui::View>,
@@ -242,6 +243,7 @@ impl Default for Screen {
             numeric: None,
             editor: false,
             editor_filter: None,
+            drt_move_return: false,
             inventory_editor: false,
             profile: None,
             drt: None,
@@ -337,6 +339,7 @@ impl Screen {
         self.panel_preview = None;
         self.editor = false;
         self.editor_filter = None;
+        self.drt_move_return = false;
         self.inventory_editor = false;
         self.profile = None;
         self.drt = None;
@@ -513,15 +516,43 @@ impl Screen {
     ) -> bool {
         if let Some(drt) = &mut self.drt {
             match drt.click(mouse, button) {
-                crate::drt_ui::Action::Close => self.drt = None,
+                crate::drt_ui::Action::Close => {
+                    self.drt = None;
+                    self.deferred_close = true;
+                }
                 crate::drt_ui::Action::Toggle(path) => {
                     self.commit(host, &[(path.to_owned(), Value::Bool(!self.boolean(path)))]);
                 }
                 crate::drt_ui::Action::Scale(step) => self.scale_drt(host, step),
+                crate::drt_ui::Action::Preset(preset) => {
+                    self.commit(
+                        host,
+                        &[("/drt/preset".to_owned(), json!(preset.display().0))],
+                    );
+                }
+                crate::drt_ui::Action::ResetPosition => {
+                    self.commit(
+                        host,
+                        &[
+                            ("/drt/x".to_owned(), json!(10)),
+                            ("/drt/y".to_owned(), json!(10)),
+                            ("/drt/scale".to_owned(), json!(1.0)),
+                        ],
+                    );
+                }
+                crate::drt_ui::Action::Clear(floor) => {
+                    drt.action_error = crate::drt::clear(host, floor).err();
+                }
+                crate::drt_ui::Action::Copy(text) => {
+                    if !host.set_clipboard_text(&text) {
+                        drt.action_error = Some("DRT could not access the clipboard".to_owned());
+                    }
+                }
                 crate::drt_ui::Action::Move => {
                     self.drt = None;
                     self.editor = true;
                     self.editor_filter = Some("drt");
+                    self.drt_move_return = true;
                     self.hits.clear();
                 }
                 crate::drt_ui::Action::None => {}
@@ -637,10 +668,19 @@ impl Screen {
                 }
             }
             Some(Target::Hud(i)) if button == 0 => {
-                let r = self.hud_rect(i);
+                let r = self
+                    .hits
+                    .iter()
+                    .find(|hit| hit.target == Target::Hud(i))
+                    .map(|hit| hit.rect)
+                    .unwrap_or_else(|| self.hud_rect(i));
                 self.drag = Some(Drag {
                     target: Target::Hud(i),
-                    offset: [mouse[0] - r.0, mouse[1] - r.1],
+                    offset: if HUDS[i].section == "drt" && self.editor_filter == Some("drt") {
+                        [mouse[0] - (r.0 + 3.0), mouse[1] - (r.1 + 2.0)]
+                    } else {
+                        [mouse[0] - r.0, mouse[1] - r.1]
+                    },
                     slider: None,
                 });
             }
@@ -861,6 +901,10 @@ impl Screen {
             if amount == 0.0 {
                 return;
             }
+            if self.editor_filter == Some("drt") {
+                self.scale_drt(host, if amount > 0.0 { 0.1 } else { -0.1 });
+                return;
+            }
             if let Some(Target::Hud(i)) = self.hovered(mouse) {
                 let h = HUDS[i];
                 if h.section == "drt" {
@@ -928,6 +972,7 @@ impl Screen {
         if let Some(drt) = &mut self.drt {
             if drt.key(key) {
                 self.drt = None;
+                self.deferred_close = true;
             }
             return true;
         }
@@ -962,6 +1007,28 @@ impl Screen {
             return true;
         }
         if self.editor {
+            if self.editor_filter == Some("drt") {
+                match key {
+                    "key.keyboard.equal" | "key.keyboard.keypad.add" => self.scale_drt(host, 0.1),
+                    "key.keyboard.minus" | "key.keyboard.keypad.subtract" => {
+                        self.scale_drt(host, -0.1)
+                    }
+                    "key.keyboard.0" | "key.keyboard.keypad.0" => {
+                        self.commit(host, &[("/drt/scale".to_owned(), json!(1.0))])
+                    }
+                    "key.keyboard.escape" | "key.keyboard.enter" | "key.keyboard.keypad.enter" => {
+                        self.mouse_released(host);
+                        self.editor = false;
+                        self.editor_filter = None;
+                        self.hits.clear();
+                        if std::mem::take(&mut self.drt_move_return) {
+                            self.drt = Some(crate::drt_ui::View::new(crate::drt_ui::Page::Overlay));
+                        }
+                    }
+                    _ => {}
+                }
+                return true;
+            }
             if key == "key.keyboard.s" {
                 self.snapping ^= true;
                 self.guides.clear();
@@ -1118,11 +1185,28 @@ impl Screen {
         market: &crate::economy::Market,
     ) {
         self.init(host);
+        if self.editor && self.editor_filter == Some("drt") {
+            paint::clear();
+            self.size = draw.size();
+            self.mouse = mouse;
+            let [x, y, w, h] =
+                crate::drt::draw_move(draw, &crate::drt::Settings::load(&self.value["drt"]));
+            self.hits.clear();
+            if let Some(index) = HUDS.iter().position(|hud| hud.section == "drt") {
+                self.hit(
+                    Rect(x - 3.0, y - 2.0, w + 6.0, h + 4.0),
+                    Rect(0.0, 0.0, self.size[0], self.size[1]),
+                    Target::Hud(index),
+                );
+            }
+            return;
+        }
         if let Some(drt) = &mut self.drt {
             paint::clear();
             drt.draw(
                 host,
                 draw,
+                mouse,
                 market,
                 &crate::drt::Settings::load(&self.value["drt"]),
             );

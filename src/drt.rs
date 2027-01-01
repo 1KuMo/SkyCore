@@ -6,6 +6,8 @@ use std::{
     sync::{LazyLock, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+#[path = "drt_overlay_layout.rs"]
+mod overlay_layout;
 
 const HISTORY: &str = "skyblock_core/drt_history.json";
 const LOOT_DELAY: Duration = Duration::from_secs(3);
@@ -32,6 +34,49 @@ pub(super) struct Settings {
     pub essence: bool,
     pub bazaar_order: bool,
     pub pos: [f32; 3],
+    pub preset: Preset,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Preset {
+    Legacy,
+    Modern,
+    Session,
+    Detailed,
+    Classic,
+    Custom,
+}
+
+impl Preset {
+    pub const ALL: [Self; 6] = [
+        Self::Legacy,
+        Self::Modern,
+        Self::Session,
+        Self::Detailed,
+        Self::Classic,
+        Self::Custom,
+    ];
+
+    pub const fn display(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Legacy => ("Legacy", "Original DRT layout."),
+            Self::Modern => ("Modern", "Clean layout focused on the current session."),
+            Self::Session => ("Session", "Only displays current-session statistics."),
+            Self::Detailed => (
+                "Detailed",
+                "Shows lifetime and session statistics side by side.",
+            ),
+            Self::Classic => ("Classic", "Compact old-school text layout."),
+            Self::Custom => ("Custom", "Custom text layout."),
+        }
+    }
+
+    pub fn from_value(value: &serde_json::Value) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|preset| value.as_str() == Some(preset.display().0))
+            .unwrap_or(Self::Modern)
+    }
 }
 
 impl Default for Settings {
@@ -55,6 +100,7 @@ impl Settings {
             fancy: flag("fancy", false),
             essence: flag("essence", true),
             bazaar_order: flag("bazaar_order", false),
+            preset: Preset::from_value(&value["preset"]),
             pos: [
                 number("x", 10.0, -8192.0, 8192.0),
                 number("y", 10.0, -8192.0, 8192.0),
@@ -82,6 +128,8 @@ pub(super) struct Run {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(super) struct Chest {
+    #[serde(default)]
+    pub timestamp: u64,
     pub run: Option<u64>,
     pub floor: Option<String>,
     pub tier: String,
@@ -154,6 +202,7 @@ struct Tracker {
     session_runs: usize,
     session_chests: usize,
     hud_focus: Option<usize>,
+    hud_hidden: bool,
     hud_bounds: Vec<([f32; 4], HudAction)>,
 }
 
@@ -169,6 +218,10 @@ pub(super) struct Croesus {
 
 pub(super) fn croesus_snapshot() -> Croesus {
     TRACKER.lock().unwrap().croesus.clone()
+}
+
+pub(super) fn browsing() -> bool {
+    TRACKER.lock().unwrap().browsing
 }
 
 pub(super) fn croesus_page(title: &str) -> bool {
@@ -667,6 +720,7 @@ impl Tracker {
                 }
             }
             self.history.chests.push(Chest {
+                timestamp: economy::now_ms(),
                 run: pending.run,
                 floor: pending.floor.clone(),
                 tier: pending.tier.to_owned(),
@@ -765,6 +819,7 @@ impl Tracker {
                 }
                 offers.push((
                     Chest {
+                        timestamp: 0,
                         run: None,
                         floor: self.reward_floor.clone(),
                         tier: tier.to_owned(),
@@ -960,6 +1015,65 @@ pub(super) fn snapshot() -> (History, Option<String>) {
     (tracker.history.clone(), tracker.error.clone())
 }
 
+pub(super) fn clear(host: &dyn ClientHost, floor: Option<&str>) -> Result<(), String> {
+    let mut tracker = TRACKER.lock().unwrap();
+    tracker.load(host);
+    if let Some(error) = &tracker.error {
+        return Err(error.clone());
+    }
+    if tracker.history.runs.is_empty() && tracker.history.chests.is_empty() {
+        return Ok(());
+    }
+    let files = host.data_files();
+    let backup = ConfigPath::new(&format!(
+        "skyblock_core/drt_backup_{}.json",
+        economy::now_ms()
+    ))
+    .map_err(|error| error.to_string())?;
+    let bytes = serde_json::to_vec(&tracker.history).map_err(|error| error.to_string())?;
+    files
+        .write(&backup, &bytes)
+        .map_err(|error| error.to_string())?;
+    let mut history = tracker.history.clone();
+    let keep_run = |run: &Run| floor.is_some_and(|floor| run.floor != floor);
+    let keep_chest =
+        |chest: &Chest| floor.is_some_and(|floor| chest.floor.as_deref() != Some(floor));
+    let session_runs = history
+        .runs
+        .iter()
+        .take(tracker.session_runs)
+        .filter(|run| keep_run(run))
+        .count();
+    let session_chests = history
+        .chests
+        .iter()
+        .take(tracker.session_chests)
+        .filter(|chest| keep_chest(chest))
+        .count();
+    history.runs.retain(keep_run);
+    history.chests.retain(keep_chest);
+    let bytes = serde_json::to_vec(&history).map_err(|error| error.to_string())?;
+    files
+        .write(
+            &ConfigPath::new(HISTORY).expect("static DRT history path"),
+            &bytes,
+        )
+        .map_err(|error| error.to_string())?;
+    tracker.history = history;
+    tracker.session_runs = session_runs;
+    tracker.session_chests = session_chests;
+    tracker
+        .pending
+        .retain(|pending| floor.is_some_and(|floor| pending.floor.as_deref() != Some(floor)));
+    if tracker
+        .finished
+        .is_some_and(|id| !tracker.history.runs.iter().any(|run| run.id == id))
+    {
+        tracker.finished = None;
+    }
+    tracker.dirty = false;
+    Ok(())
+}
 pub(super) fn money(value: i64, signed: bool) -> String {
     let amount = value.unsigned_abs();
     let value_sign = if value < 0 {
@@ -986,6 +1100,63 @@ enum HudAction {
     Floor,
     Loot,
     Reset,
+    Hide,
+}
+
+impl Tracker {
+    fn hud_stats(&self) -> overlay_layout::Stats<'_> {
+        let filter = self.hud_focus.and_then(|index| FLOORS.get(index)).copied();
+        let mut runs = 0u64;
+        let mut session_runs = 0u64;
+        let mut elapsed = 0u64;
+        for (index, run) in self.history.runs.iter().enumerate() {
+            if filter.is_none_or(|floor| floor == run.floor) {
+                runs += 1;
+                if index >= self.session_runs {
+                    session_runs += 1;
+                    elapsed = elapsed.saturating_add(run.millis);
+                }
+            }
+        }
+        let mut profit = Some(0i64);
+        let mut session = Some(0i64);
+        for (index, chest) in self.history.chests.iter().enumerate() {
+            if filter.is_none_or(|floor| chest.floor.as_deref() == Some(floor)) {
+                let value = chest.profit();
+                profit = profit
+                    .zip(value)
+                    .map(|(total, value)| total.saturating_add(value));
+                if index >= self.session_chests {
+                    session = session
+                        .zip(value)
+                        .map(|(total, value)| total.saturating_add(value));
+                }
+            }
+        }
+        let rate = if elapsed > 0 {
+            session_runs as f64 * 3_600_000.0 / elapsed as f64
+        } else {
+            0.0
+        };
+        overlay_layout::Stats {
+            floor: filter.unwrap_or("All"),
+            runs,
+            session_runs,
+            avg: elapsed.checked_div(session_runs).unwrap_or(0),
+            rate,
+            profit,
+            session,
+            per_run: session.map(|value| value.checked_div(session_runs as i64).unwrap_or(0)),
+            lifetime_per_run: profit.map(|value| value.checked_div(runs as i64).unwrap_or(0)),
+            per_hour: session.map(|value| {
+                if elapsed > 0 {
+                    (value as f64 * 3_600_000.0 / elapsed as f64) as i64
+                } else {
+                    0
+                }
+            }),
+        }
+    }
 }
 
 pub(super) fn hud(
@@ -993,11 +1164,16 @@ pub(super) fn hud(
     settings: &Settings,
     skyblock: bool,
     in_dungeon: bool,
+    controls: bool,
 ) {
     let mut tracker = TRACKER.lock().unwrap();
     tracker.hud_bounds.clear();
+    if !settings.hud {
+        tracker.hud_hidden = false;
+    }
     if !settings.enabled
         || !settings.hud
+        || tracker.hud_hidden
         || !skyblock
         || !(in_dungeon
             || settings.hud_always
@@ -1008,82 +1184,94 @@ pub(super) fn hud(
     {
         return;
     }
-    let filter = tracker
-        .hud_focus
-        .and_then(|index| FLOORS.get(index))
-        .copied();
-    let floor = filter.unwrap_or("All");
-    let mut lifetime_runs = 0u64;
-    let mut session_runs = 0u64;
-    let mut elapsed = 0u64;
-    for (index, run) in tracker.history.runs.iter().enumerate() {
-        if filter.is_none_or(|floor| floor == run.floor) {
-            lifetime_runs += 1;
-            if index >= tracker.session_runs {
-                session_runs += 1;
-                elapsed = elapsed.saturating_add(run.millis);
-            }
-        }
-    }
-    let mut session = Some(0i64);
-    for (index, chest) in tracker.history.chests.iter().enumerate() {
-        if filter.is_none_or(|floor| chest.floor.as_deref() == Some(floor)) {
-            let profit = chest.profit();
-            if index >= tracker.session_chests {
-                session = session
-                    .zip(profit)
-                    .map(|(total, value)| total.saturating_add(value));
-            }
-        }
-    }
-    let label =
-        |value: Option<i64>| value.map_or_else(|| "—".to_owned(), |profit| money(profit, true));
-    let lines = [
-        (format!("DRT [{floor}]"), 0xff55c8ff, HudAction::Floor),
-        (
-            format!("Runs {session_runs}/{lifetime_runs} | {}", time(elapsed)),
-            0xffe6e8f4,
-            HudAction::Loot,
-        ),
-        (
-            format!("Profit {}", label(session)),
-            if session.is_some_and(|profit| profit < 0) {
-                0xffed7777
-            } else {
-                0xff83dba5
-            },
-            HudAction::Loot,
-        ),
-        ("Reset".to_owned(), 0xffed7777, HudAction::Reset),
-    ];
-    let [x, y, scale] = hud_position(draw.size(), settings.pos);
-    let mut commands = vec![mod_api::GuiDraw::Push(vec![
-        mod_api::client::hud_layout::PoseOp::Translate(x, y),
-        mod_api::client::hud_layout::PoseOp::Scale(scale, scale),
-    ])];
-    for (row, (line, color, action)) in lines.into_iter().enumerate() {
-        let row = row as i32 * 11;
-        tracker.hud_bounds.push((
-            [
-                x,
-                y + row as f32 * scale,
-                draw.text_width(&line) * scale,
-                10.0 * scale,
-            ],
-            action,
-        ));
-        commands.push(mod_api::GuiDraw::Text {
-            text: mod_api::Text::literal(line),
-            x: 0,
-            y: row,
-            color,
-            shadow: true,
-        });
-    }
-    commands.push(mod_api::GuiDraw::Pop);
-    let _ = draw.gui_paint(&commands);
+    let layout = overlay_layout::Layout::new(draw, settings.preset, &tracker.hud_stats(), controls);
+    let position = position_layout(draw.size(), settings.pos, &layout);
+    tracker.hud_bounds = layout.paint(draw, position);
 }
 
+fn position_layout(
+    [w, h]: [f32; 2],
+    [x, y, scale]: [f32; 3],
+    layout: &overlay_layout::Layout,
+) -> [f32; 3] {
+    let scale = scale.min((w * 0.5 / layout.width.max(1.0)).max(HUD_SCALE[0]));
+    let x = x.clamp(0.0, (w - layout.width * scale).max(0.0));
+    let y = y.clamp(0.0, (h - layout.height * scale).max(0.0));
+    [x, y, scale]
+}
+
+pub(super) fn draw_move(draw: &mut dyn DrawContext, settings: &Settings) -> [f32; 4] {
+    let tracker = TRACKER.lock().unwrap();
+    let [width, height] = draw.size();
+    let layout = overlay_layout::Layout::new(draw, settings.preset, &tracker.hud_stats(), false);
+    let [x, y, scale] = position_layout([width, height], settings.pos, &layout);
+    let w = (layout.width * scale).ceil();
+    let h = (layout.height * scale).ceil();
+    let area = [x - 4.0, y - 4.0, w + 8.0, h + 8.0];
+    draw.fill([0.0, 0.0, width, height], 0xe0000000);
+    draw.fill(area, 0x22ffffff);
+    for edge in [
+        [area[0], area[1], area[2], 1.0],
+        [area[0], area[1] + area[3] - 1.0, area[2], 1.0],
+        [area[0], area[1], 1.0, area[3]],
+        [area[0] + area[2] - 1.0, area[1], 1.0, area[3]],
+    ] {
+        draw.fill(edge, 0x66ffffff);
+    }
+    layout.paint(draw, [x, y, scale]);
+    let instructions = format!(
+        "Scroll or press +/- to resize ({:.0}%). Press 0 for 100%.",
+        settings.pos[2] * 100.0
+    );
+    for (index, (label, color)) in [
+        ("Drag the DRT tracker to position it.", 0xffffffff),
+        (instructions.as_str(), 0xffb6c2df),
+        ("Press Enter or Esc to save and exit.", 0xffb6c2df),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let left = ((width - draw.text_width(label)) / 2.0).floor();
+        draw.text(label, [left, 24.0 + index as f32 * 14.0], color, true);
+    }
+    [x, y, w, h]
+}
+
+pub(super) fn preview_hud(
+    draw: &mut dyn DrawContext,
+    [x, y, w, h]: [f32; 4],
+    preset: Preset,
+    scale: f32,
+) {
+    let stats = overlay_layout::Stats {
+        floor: "M6",
+        runs: 26,
+        session_runs: 4,
+        avg: 169_000,
+        rate: 17.6,
+        profit: Some(43_700_000),
+        session: Some(6_200_000),
+        per_run: Some(1_550_000),
+        lifetime_per_run: Some(43_700_000 / 26),
+        per_hour: Some(36_500_000),
+    };
+    let layout = overlay_layout::Layout::new(draw, preset, &stats, false);
+    let scale = scale
+        .min((w - 8.0) / (layout.width + 1.0))
+        .min((h - 8.0) / (layout.height + 1.0));
+    if scale > 0.0 {
+        let dw = ((layout.width + 1.0) * scale).round();
+        let dh = ((layout.height + 1.0) * scale).round();
+        layout.paint(
+            draw,
+            [
+                x + ((w - dw) / 2.0).floor(),
+                y + ((h - dh) / 2.0).floor(),
+                scale,
+            ],
+        );
+    }
+}
 pub(super) fn hud_position([width, height]: [f32; 2], [x, y, scale]: [f32; 3]) -> [f32; 3] {
     let scale = scale.min((width * 0.5 / 120.0).max(HUD_SCALE[0]));
     [
@@ -1114,6 +1302,10 @@ pub(super) fn click_hud(mouse: [f32; 2]) -> Option<bool> {
         HudAction::Reset => {
             tracker.session_runs = tracker.history.runs.len();
             tracker.session_chests = tracker.history.chests.len();
+            Some(false)
+        }
+        HudAction::Hide => {
+            tracker.hud_hidden = true;
             Some(false)
         }
         HudAction::Loot => Some(true),

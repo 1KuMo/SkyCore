@@ -87,7 +87,10 @@ de référence. Les notes datées ci-dessous décrivent leurs propres snapshots 
 **Dungeon Run Tracker 1.2.2 (Vyriv, MIT)** : adaptation native de
 `DungeonEntrySignals`, `KuudraChatLines`, `RewardChatBlock`, des menus de
 récompense et des cinq onglets. F8 → Dungeon Run Tracker et `/drt` ouvrent
-`Overview`, `Runs`, `Loot`, `Overlay`, `Settings`. Le suivi repose sur les
+`Overview`, `Loot`, `Runs`, `Overlay`, `Settings`. Les dimensions, la
+navigation, les cartes, les colonnes de loot et les couleurs par défaut
+reprennent les constantes de `DrtScreen` et `MainWindowLayout`. Le HUD et
+son aperçu partagent le rendu des segments d'`OverlayLayouts`. Le suivi repose sur les
 messages système, les emplacements du coffre et les prix SkyCore. L'historique
 est conservé dans `skyblock_core/drt_history.json`. Le bouton Reset All du HUD
 remet à zéro les compteurs de session sans effacer l'historique.
@@ -98,10 +101,13 @@ consulté. Les aperçus Croesus ne sont pas ajoutés au loot confirmé.
 Un aperçu ne produit pas d'entrée : le message serveur confirme l'ouverture.
 Une ouverture historique via Croesus n'est pas rattachée arbitrairement au
 dernier run du même étage. Les prix et coûts inconnus sont affichés comme
-indisponibles. Le Fancy Menu est un panneau de détail à côté de l'inventaire
-natif ; il ne remplace pas ses commandes. Les thèmes, l'import/export Fabric
-et les services en ligne de DRT ne sont pas inclus. La parité graphique et
-les transitions sur Hypixel restent à vérifier.
+indisponibles. Le Fancy Menu remplace les aperçus Croesus reconnus par le
+panneau centré de 236 pixels. Ses boutons renvoient uniquement le clic manuel
+vers le bouton serveur vérifié ; sinon l'inventaire natif reste disponible.
+Les thèmes personnalisés, la saisie manuelle Fabric, l'éditeur de texte
+Custom et les services en ligne ne sont pas inclus. La géométrie de référence
+est vérifiée hors jeu ; l'anticrénelage Horizon et les captures côte à côte
+sur Hypixel ne sont pas validés pixel pour pixel.
 
 - **Croesus — liste des runs** : états de SkyHanni 9.10.0 et de Skyblocker
   6.12.0-beta.3 dessinés sous les têtes, avec la coche Kismet par-dessus.

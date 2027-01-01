@@ -78,6 +78,8 @@ mod chat_timestamp;
 mod croesus_overlay;
 mod croesus_runs;
 mod drt;
+mod drt_fancy;
+mod drt_style;
 mod drt_ui;
 pub use blood_camp::{
     active as blood_camp_active, head_kind as blood_head_kind, moved as observe_blood_movement,
@@ -2174,6 +2176,17 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenRenderPreEvent<'_>,
     ) -> Flow {
+        if let Some(config) = self.config.get().filter(|config| config.drt.fancy)
+            && drt_fancy::draw(
+                host,
+                event.draw,
+                event.screen,
+                &self.economy.lock().unwrap().market,
+                &config.drt,
+            )
+        {
+            return Flow::Cancel;
+        }
         let _profile = inventory_perf::Sample::start(
             inventory_perf::Pass::Pre,
             event.screen.id == "inventory",
@@ -2285,6 +2298,15 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenKeyPressedPreEvent<'_>,
     ) -> Flow {
+        if event.key != "key.keyboard.escape"
+            && self
+                .config
+                .get()
+                .is_some_and(|config| config.drt.enabled && config.drt.fancy)
+            && drt_fancy::active(host)
+        {
+            return Flow::Cancel;
+        }
         if event.screen.id == "chat"
             && chat_copy::keyboard_code(event.key).is_some_and(|code| chat_copy::copy(host, code))
         {
@@ -2453,7 +2475,7 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>,
     ) -> Flow {
-        if event.screen.id == "chat"
+        if matches!(event.screen.id, "chat" | "inventory")
             && event.button == 0
             && self
                 .config
@@ -3159,6 +3181,8 @@ impl Hooks for State {
             &config.drt,
             self.in_skyblock.load(Ordering::Relaxed),
             in_catacombs,
+            host.screen_title()
+                .is_some_and(|title| title == "Inventory" || title == "Chat"),
         );
         if host.playing()
             && let Some(level) = dungeon_map_level(host)
@@ -3534,6 +3558,11 @@ impl Hooks for State {
         host: &mut dyn ClientHost,
         event: &mut mod_api::ContainerMouseInputPreEvent,
     ) -> Flow {
+        if let Some(config) = self.config.get()
+            && drt_fancy::mouse(host, event.menu, &event.input, &config.drt)
+        {
+            return Flow::Cancel;
+        }
         if self.in_skyblock.load(Ordering::Relaxed)
             && self
                 .config

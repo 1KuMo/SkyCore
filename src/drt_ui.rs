@@ -1,16 +1,14 @@
 //! DRT window and menu overlays for the native Horizon UI.
-use crate::{drt, economy};
+use crate::{drt, drt_style as style, economy};
 use mod_api::{ClientHost, DrawContext, ScreenView};
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
-const BG: u32 = 0xff101020;
-const PANEL: u32 = 0xff141426;
-const BORDER: u32 = 0xff3a3b65;
-const TEXT: u32 = 0xffe6e8f4;
-const MUTED: u32 = 0xffa4adc7;
-const SELECT: u32 = 0xff202f55;
-const GOOD: u32 = 0xff83dba5;
-const BAD: u32 = 0xffed7777;
+use style::{ACCENT, ALT, BAD, BORDER, GOOD, MUTED, PANEL, SECONDARY, TEXT, WINDOW as BG, Window};
+const SELECT: u32 = 0xff202a52;
+
+#[path = "drt_pages.rs"]
+mod pages;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Page {
@@ -23,11 +21,10 @@ pub(super) enum Page {
 }
 
 impl Page {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 5] = [
         Self::Overview,
-        Self::Runs,
         Self::Loot,
-        Self::Croesus,
+        Self::Runs,
         Self::Overlay,
         Self::Settings,
     ];
@@ -40,6 +37,15 @@ impl Page {
             Self::Croesus => "Croesus",
             Self::Overlay => "Overlay",
             Self::Settings => "Settings",
+        }
+    }
+
+    fn compact_label(self) -> &'static str {
+        match self {
+            Self::Overview => "Ovr",
+            Self::Overlay => "HUD",
+            Self::Settings => "Set",
+            _ => self.label(),
         }
     }
 
@@ -62,6 +68,10 @@ pub(super) enum Action {
     Toggle(&'static str),
     Move,
     Scale(f32),
+    Preset(drt::Preset),
+    ResetPosition,
+    Clear(Option<&'static str>),
+    Copy(String),
 }
 
 #[derive(Clone, Copy)]
@@ -74,6 +84,18 @@ enum Target {
     Toggle(&'static str),
     Move,
     Scale(f32),
+    Preview(drt::Preset),
+    ApplyPreset(drt::Preset),
+    CancelPreview,
+    ResetPosition,
+    FloorOffset(isize),
+    Metric,
+    Period(usize),
+    CycleFloor,
+    RunSort,
+    Run(u64),
+    RunLoot(usize),
+    Clear,
     Close,
 }
 
@@ -89,6 +111,20 @@ pub(super) struct View {
     ascending: bool,
     hits: Vec<([f32; 4], Target)>,
     left_rect: [f32; 4],
+    mouse: [f32; 2],
+    floor_offset: usize,
+    metric: usize,
+    period: usize,
+    run_sort: usize,
+    run_search: String,
+    selected_run: Option<u64>,
+    overlay_preview: Option<drt::Preset>,
+    clear_armed: Option<Instant>,
+    reset_armed: Option<Instant>,
+    pub(super) action_error: Option<String>,
+    tooltip: Option<String>,
+    loot_copy: Vec<([f32; 4], String, String)>,
+    loot_focus: Option<String>,
 }
 
 impl View {
@@ -105,10 +141,35 @@ impl View {
             ascending: false,
             hits: Vec::new(),
             left_rect: [0.0; 4],
+            mouse: [f32::MIN; 2],
+            floor_offset: 0,
+            metric: 0,
+            period: 1,
+            run_sort: 0,
+            run_search: String::new(),
+            selected_run: None,
+            overlay_preview: None,
+            clear_armed: None,
+            reset_armed: None,
+            action_error: None,
+            tooltip: None,
+            loot_copy: Vec::new(),
+            loot_focus: None,
         }
     }
 
     pub fn click(&mut self, mouse: [f32; 2], button: i32) -> Action {
+        if self.page == Page::Loot
+            && let Some((_, name, text)) = self
+                .loot_copy
+                .iter()
+                .find(|(rect, _, _)| inside(*rect, mouse))
+        {
+            self.loot_focus = Some(name.clone());
+            if button == 1 {
+                return Action::Copy(text.clone());
+            }
+        }
         if button != 0 {
             return Action::None;
         }
@@ -123,20 +184,78 @@ impl View {
             Some(Target::Close) => return Action::Close,
             Some(Target::Move) => return Action::Move,
             Some(Target::Scale(step)) => return Action::Scale(step),
+            Some(Target::ApplyPreset(preset)) => {
+                self.overlay_preview = None;
+                return Action::Preset(preset);
+            }
+            Some(Target::Preview(preset)) => self.overlay_preview = Some(preset),
+            Some(Target::CancelPreview) => self.overlay_preview = None,
+            Some(Target::ResetPosition) => {
+                if self
+                    .reset_armed
+                    .take()
+                    .is_some_and(|until| Instant::now() < until)
+                {
+                    return Action::ResetPosition;
+                }
+                self.reset_armed = Some(Instant::now() + Duration::from_secs(5));
+            }
+            Some(Target::Clear) => {
+                if self
+                    .clear_armed
+                    .take()
+                    .is_some_and(|until| Instant::now() < until)
+                {
+                    self.selected = None;
+                    return Action::Clear(self.floor);
+                }
+                self.clear_armed = Some(Instant::now() + Duration::from_secs(5));
+            }
+            Some(Target::FloorOffset(delta)) => {
+                self.floor_offset = self.floor_offset.saturating_add_signed(delta);
+            }
+            Some(Target::Metric) => self.metric = (self.metric + 1) % 5,
+            Some(Target::Period(period)) => self.period = period,
+            Some(Target::CycleFloor) => {
+                self.floor = match self
+                    .floor
+                    .and_then(|floor| drt::FLOORS.iter().position(|&value| value == floor))
+                {
+                    Some(index) => drt::FLOORS.get(index + 1).copied(),
+                    None => drt::FLOORS.first().copied(),
+                };
+            }
+            Some(Target::RunSort) => self.run_sort = (self.run_sort + 1) % 4,
+            Some(Target::Run(id)) => self.selected_run = Some(id),
+            Some(Target::RunLoot(index)) => {
+                self.selected = Some(index);
+                self.floor = None;
+                self.search.clear();
+                self.page = Page::Loot;
+                self.left = 0;
+                self.right = 0;
+            }
             Some(Target::Toggle(path)) => return Action::Toggle(path),
             Some(Target::Page(page)) => {
                 self.page = page;
+                self.clear_armed = None;
+                self.loot_focus = None;
+                self.floor_offset = 0;
                 self.left = 0;
                 self.right = 0;
             }
             Some(Target::Floor(floor)) => {
                 self.floor = floor;
+                self.clear_armed = None;
+                self.loot_focus = None;
+                self.selected_run = None;
                 self.selected = None;
                 self.left = 0;
                 self.right = 0;
             }
             Some(Target::Chest(index)) => {
                 self.selected = index;
+                self.loot_focus = None;
                 self.right = 0;
             }
             Some(Target::Sort(sort)) => {
@@ -158,7 +277,8 @@ impl View {
         } else {
             &mut self.right
         };
-        *scroll = scroll.saturating_add_signed(if amount > 0.0 { -3 } else { 3 });
+        let step = if self.page == Page::Settings { 18 } else { 3 };
+        *scroll = scroll.saturating_add_signed(if amount > 0.0 { -step } else { step });
     }
 
     pub fn key(&mut self, key: &str) -> bool {
@@ -166,7 +286,12 @@ impl View {
             return true;
         }
         if self.typing && key == "key.keyboard.backspace" {
-            self.search.pop();
+            if self.page == Page::Runs {
+                self.run_search.pop();
+                self.left = 0;
+            } else {
+                self.search.pop();
+            }
             self.right = 0;
         }
         if key == "key.keyboard.enter" {
@@ -176,8 +301,14 @@ impl View {
     }
 
     pub fn char_typed(&mut self, value: char) {
-        if self.typing && !value.is_control() && self.search.len() < 100 {
-            self.search.push(value);
+        let search = if self.page == Page::Runs {
+            &mut self.run_search
+        } else {
+            &mut self.search
+        };
+        if self.typing && !value.is_control() && search.len() < 100 {
+            search.push(value);
+            self.left = 0;
             self.right = 0;
         }
     }
@@ -190,16 +321,35 @@ impl View {
         selected: bool,
         action: Target,
     ) {
-        frame(draw, rect, if selected { SELECT } else { PANEL });
-        draw.text(
-            label,
-            [
-                rect[0] + (rect[2] - draw.text_width(label)) * 0.5,
-                rect[1] + (rect[3] - 8.0) * 0.5,
-            ],
-            if selected { TEXT } else { MUTED },
-            true,
-        );
+        let hover = inside(rect, self.mouse);
+        let tab = matches!(action, Target::Page(_) | Target::FloorOffset(_))
+            || matches!(action, Target::Floor(_)) && self.page == Page::Loot;
+        let (bg, border, color) = if tab {
+            if selected {
+                (SELECT, 0xff6a6ab0, 0xffe6e8f2)
+            } else if hover {
+                (0xff17172a, 0xff51557e, 0xffc2c8e0)
+            } else {
+                (0xff0f0f1d, 0xff343458, style::floor_color(label))
+            }
+        } else if selected {
+            (0xff222642, 0xff6268a8, 0xffe6e8f2)
+        } else if hover {
+            (0xff222641, 0xff51557e, 0xffe6e8f2)
+        } else {
+            (
+                0xff171b30,
+                0xff3f426d,
+                if matches!(action, Target::Floor(_)) {
+                    style::floor_color(label)
+                } else {
+                    SECONDARY
+                },
+            )
+        };
+        style::panel(draw, rect, bg, border);
+        let label = style::truncate(draw, label, (rect[2] - 6.0).max(1.0));
+        style::center(draw, rect, &label, color);
         self.hits.push((rect, action));
     }
 
@@ -207,147 +357,111 @@ impl View {
         &mut self,
         host: &dyn ClientHost,
         draw: &mut dyn DrawContext,
+        mouse: [f32; 2],
         market: &economy::Market,
         settings: &drt::Settings,
     ) {
         self.hits.clear();
+        self.loot_copy.clear();
+        self.tooltip = None;
+        self.mouse = mouse;
         let [screen_width, screen_height] = draw.size();
-        let w = (screen_width * 0.94).min(490.0);
-        let h = (screen_height * 0.90).min(284.0);
-        let panel = [8.0, 8.0, (w - 16.0).max(1.0), (h - 16.0).max(1.0)];
-        frame(draw, panel, BG);
-        draw.text("DRT", [18.0, 19.0], TEXT, true);
-        let tab_width = ((w - 106.0) / Page::ALL.len() as f32).clamp(28.0, 68.0);
-        for (index, page) in Page::ALL.into_iter().enumerate() {
-            self.button(
-                draw,
-                [45.0 + index as f32 * tab_width, 13.0, tab_width - 3.0, 19.0],
-                page.label(),
-                self.page == page,
-                Target::Page(page),
-            );
-        }
-        self.button(
-            draw,
-            [w - 53.0, 13.0, 40.0, 19.0],
-            "Close",
-            false,
-            Target::Close,
-        );
+        let window = Window::new([screen_width, screen_height]);
+        draw.fill([0.0, 0.0, screen_width, screen_height], 0xaa00_0000);
+        style::panel(draw, window.rect, BG, style::WINDOW_BORDER);
+        self.nav(draw, window);
         let (history, error) = drt::snapshot();
-        let mut y = 40.0;
-        if let Some(error) = error {
-            draw.text(&error, [18.0, y], BAD, true);
-            y += 14.0;
-        }
-        if matches!(self.page, Page::Overview | Page::Runs | Page::Loot) {
-            let columns = ((w - 32.0) / 24.0).floor().max(1.0) as usize;
-            for (index, filter) in std::iter::once(None)
-                .chain(drt::FLOORS.into_iter().map(Some))
-                .enumerate()
-            {
-                let at = [
-                    16.0 + (index % columns) as f32 * 24.0,
-                    y + (index / columns) as f32 * 18.0,
-                    22.0,
-                    16.0,
-                ];
-                self.button(
-                    draw,
-                    at,
-                    filter.unwrap_or("All"),
-                    self.floor == filter,
-                    Target::Floor(filter),
-                );
-            }
-            y += (drt::FLOORS.len() + 1).div_ceil(columns) as f32 * 18.0 + 8.0;
-        }
+        let content_start = self.hits.len();
+        let clipped = draw.push_clip(window.content).is_ok();
         match self.page {
-            Page::Overview => self.overview(draw, &history, y, w, h),
-            Page::Runs => self.runs(draw, &history, y, w, h),
-            Page::Loot => self.loot(host, draw, market, &history, y, w, h),
-            Page::Croesus => self.croesus(draw, y, w, h),
-            Page::Overlay => {
-                draw.text("Overlay preview", [20.0, y], TEXT, true);
-                draw.text("DRT [All]", [21.0, y + 22.0], 0xff55c8ff, true);
-                draw.text("Runs 12 | 31:42", [21.0, y + 33.0], TEXT, true);
-                draw.text("Profit +26.4M", [21.0, y + 44.0], GOOD, true);
-                self.button(
-                    draw,
-                    [19.0, y + 65.0, 105.0, 20.0],
-                    "Move / Resize HUD",
-                    false,
-                    Target::Move,
-                );
-                self.button(
-                    draw,
-                    [19.0, y + 90.0, 105.0, 20.0],
-                    if settings.hud_always {
-                        "Always visible"
-                    } else {
-                        "In dungeons"
-                    },
-                    settings.hud_always,
-                    Target::Toggle("/drt/hud_always"),
-                );
-                let size_y = y + 116.0;
-                draw.text(
-                    &format!("HUD size: {:.0}%", settings.pos[2] * 100.0),
-                    [20.0, size_y + 5.0],
-                    TEXT,
-                    true,
-                );
-                self.button(
-                    draw,
-                    [108.0, size_y, 24.0, 19.0],
-                    "−",
-                    false,
-                    Target::Scale(-0.1),
-                );
-                self.button(
-                    draw,
-                    [135.0, size_y, 24.0, 19.0],
-                    "+",
-                    false,
-                    Target::Scale(0.1),
-                );
-            }
-            Page::Settings => {
-                for (index, (label, key, enabled)) in [
-                    ("Enabled", "/drt/enabled", settings.enabled),
-                    ("Tracking", "/drt/tracking", settings.tracking),
-                    ("HUD", "/drt/hud", settings.hud),
-                    ("Croesus overlay", "/drt/croesus", settings.croesus),
-                    ("Fancy Menu", "/drt/fancy", settings.fancy),
-                    (
-                        "Essence counts toward profit",
-                        "/drt/essence",
-                        settings.essence,
-                    ),
-                    (
-                        "Bazaar sell offer pricing",
-                        "/drt/bazaar_order",
-                        settings.bazaar_order,
-                    ),
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    let row = y + index as f32 * 21.0;
-                    draw.text(label, [20.0, row + 5.0], TEXT, true);
-                    self.button(
-                        draw,
-                        [197.0_f32.min(w - 62.0), row, 43.0, 17.0],
-                        if enabled { "On" } else { "Off" },
-                        enabled,
-                        Target::Toggle(key),
-                    );
-                }
-            }
+            Page::Overview => self.draw_overview(draw, &history, window.content),
+            Page::Runs => self.draw_runs(draw, &history, window.content),
+            Page::Loot => self.draw_loot(host, draw, market, &history, window),
+            Page::Croesus => self.croesus(draw, window.content),
+            Page::Overlay => self.draw_overlay(draw, settings, window.content),
+            Page::Settings => self.draw_settings(draw, settings, window.content),
+        }
+        if clipped {
+            let _ = draw.pop_clip();
+        }
+        self.clip_hits(content_start, window.content);
+        if let Some(label) = &self.tooltip {
+            let [x, y, w, h] = window.rect;
+            let label = style::truncate(draw, label, (w - 18.0).max(1.0));
+            let tw = draw.text_width(&label) + 10.0;
+            let tx = if mouse[0] + 10.0 + tw > x + w - 4.0 {
+                mouse[0] - tw - 10.0
+            } else {
+                mouse[0] + 10.0
+            };
+            let tx = tx.clamp(x + 4.0, (x + w - tw - 4.0).max(x + 4.0));
+            let ty = (mouse[1] + 10.0).clamp(y + 4.0, (y + h - 21.0).max(y + 4.0));
+            draw.fill([tx, ty, tw, 17.0], 0xff555a8c);
+            draw.fill([tx + 1.0, ty + 1.0, tw - 2.0, 15.0], 0xf218182a);
+            draw.text(&label, [tx + 5.0, ty + 4.0], TEXT, false);
+        }
+        if let Some(error) = self.action_error.as_deref().or(error.as_deref()) {
+            let [x, y, w, h] = window.rect;
+            draw.text(
+                &style::truncate(draw, error, w - 20.0),
+                [x + 10.0, y + h - 9.0],
+                BAD,
+                true,
+            );
         }
     }
 
-    fn croesus(&mut self, draw: &mut dyn DrawContext, y: f32, w: f32, h: f32) {
+    fn hover(&mut self, rect: [f32; 4], text: impl Into<String>) {
+        if inside(rect, self.mouse) {
+            self.tooltip = Some(text.into());
+        }
+    }
+
+    fn nav(&mut self, draw: &mut dyn DrawContext, window: Window) {
+        let [left, top, width, _] = window.rect;
+        let y = top + 6.0;
+        let brand_x = left + 10.0;
+        draw.text("DRT", [brand_x, style::text_y(y, 22.0)], ACCENT, true);
+        let mut x = brand_x + draw.text_width("DRT") + 14.0;
+        let close_x = left + width - 30.0;
+        let full_width = Page::ALL
+            .iter()
+            .map(|tab| draw.text_width(tab.label()) + 14.0)
+            .sum::<f32>()
+            + 16.0;
+        let compact = x + full_width > close_x - 6.0;
+        let padding = if compact { 8.0 } else { 14.0 };
+        let gap = if compact { 2.0 } else { 4.0 };
+        for page in Page::ALL {
+            let label = if compact {
+                page.compact_label()
+            } else {
+                page.label()
+            };
+            let w = draw.text_width(label) + padding;
+            self.button(
+                draw,
+                [x, y, w, 22.0],
+                label,
+                self.page == page,
+                Target::Page(page),
+            );
+            x += w + gap;
+        }
+        let close = [close_x, y, 20.0, 22.0];
+        let hover = inside(close, self.mouse);
+        style::panel(
+            draw,
+            close,
+            if hover { 0xff222641 } else { 0xff171b30 },
+            if hover { 0xffff6b6b } else { 0xff3f426d },
+        );
+        style::center(draw, close, "x", if hover { 0xffff6b6b } else { SECONDARY });
+        self.hits.push((close, Target::Close));
+        draw.fill([brand_x, y + 24.0, width - 20.0, 1.0], BORDER);
+    }
+
+    fn croesus(&mut self, draw: &mut dyn DrawContext, [x, y, w, h]: style::Rect) {
         let data = drt::croesus_snapshot();
         let mut rows = vec![];
         if !data.page.is_empty() {
@@ -393,276 +507,24 @@ impl View {
                 MUTED,
             ));
         }
-        let visible = ((h - y - 22.0) / 13.0).max(0.0) as usize;
+        let visible = ((h - 8.0) / 13.0).max(0.0) as usize;
         self.left = self.left.min(rows.len().saturating_sub(visible));
         for (i, (text, color)) in rows.into_iter().skip(self.left).take(visible).enumerate() {
             draw.text(
                 &fit(draw, &text, w - 35.0),
-                [18.0, y + 13.0 * i as f32],
+                [x + 8.0, y + 13.0 * i as f32],
                 color,
                 true,
             );
         }
     }
-
-    fn overview(&self, draw: &mut dyn DrawContext, history: &drt::History, y: f32, w: f32, h: f32) {
-        let mut counts = BTreeMap::<&str, (usize, u64)>::new();
-        for run in history
-            .runs
-            .iter()
-            .filter(|run| self.floor.is_none_or(|floor| floor == run.floor))
-        {
-            let totals = counts.entry(&run.floor).or_default();
-            totals.0 += 1;
-            totals.1 = totals.1.saturating_add(run.millis);
-        }
-        let profit = total_profit(history.chests.iter().filter(|chest| {
-            self.floor
-                .is_none_or(|floor| chest.floor.as_deref() == Some(floor))
-        }));
-        let runs = counts.values().map(|(count, _)| count).sum::<usize>();
-        let duration = counts
-            .values()
-            .map(|(_, duration)| *duration)
-            .fold(0u64, u64::saturating_add);
-        draw.text("Overview", [19.0, y], TEXT, true);
-        draw.text(
-            &format!(
-                "Runs {runs}   |   Time {}   |   Profit {}",
-                drt::time(duration),
-                profit_label(profit)
-            ),
-            [19.0, y + 19.0],
-            profit_color(profit),
-            true,
-        );
-        frame(
-            draw,
-            [17.0, y + 35.0, w - 34.0, (h - y - 53.0).max(0.0)],
-            PANEL,
-        );
-        for (index, (floor, (count, time))) in counts
-            .into_iter()
-            .take(((h - y - 55.0) / 14.0).max(0.0) as usize)
-            .enumerate()
-        {
-            draw.text(
-                &format!("{floor}   {count} runs   {}", drt::time(time)),
-                [24.0, y + 42.0 + index as f32 * 14.0],
-                MUTED,
-                true,
-            );
-        }
-    }
-
-    fn runs(&mut self, draw: &mut dyn DrawContext, history: &drt::History, y: f32, w: f32, h: f32) {
-        draw.text("Runs", [18.0, y], TEXT, true);
-        let runs: Vec<_> = history
-            .runs
-            .iter()
-            .rev()
-            .filter(|run| self.floor.is_none_or(|floor| floor == run.floor))
-            .collect();
-        let shown = ((h - y - 38.0) / 15.0).max(0.0) as usize;
-        self.left = self.left.min(runs.len().saturating_sub(shown));
-        frame(
-            draw,
-            [16.0, y + 16.0, w - 32.0, (h - y - 33.0).max(0.0)],
-            PANEL,
-        );
-        if runs.is_empty() {
-            draw.text(
-                "No local runs recorded. Recent runs are under Croesus.",
-                [22.0, y + 22.0],
-                MUTED,
-                true,
-            );
-        }
-        for (i, run) in runs.iter().skip(self.left).take(shown).enumerate() {
-            let score = run
-                .score
-                .map_or_else(|| "--".to_owned(), |score| score.to_string());
-            draw.text(
-                &format!("{}   {}    Score {score}", run.floor, drt::time(run.millis)),
-                [22.0, y + 22.0 + 15.0 * i as f32],
-                TEXT,
-                true,
-            );
-        }
-    }
-
-    fn loot(
-        &mut self,
-        host: &dyn ClientHost,
-        draw: &mut dyn DrawContext,
-        market: &economy::Market,
-        history: &drt::History,
-        y: f32,
-        w: f32,
-        h: f32,
-    ) {
-        let left = (w * 0.30).max(80.0);
-        let right = left + 22.0;
-        let width = w - right - 16.0;
-        let list_y = y + 29.0;
-        let list_h = (h - list_y - 29.0).max(1.0);
-        self.left_rect = [16.0, list_y, left - 3.0, list_h];
-        let chests: Vec<_> = history
-            .chests
-            .iter()
-            .enumerate()
-            .rev()
-            .filter(|(_, chest)| {
-                self.floor
-                    .is_none_or(|floor| chest.floor.as_deref() == Some(floor))
-            })
-            .collect();
-        let search = [right, y, width, 18.0];
-        frame(draw, search, PANEL);
-        self.hits.push((search, Target::Search));
-        draw.text(
-            if self.search.is_empty() {
-                "Search loot"
-            } else {
-                &self.search
-            },
-            [right + 5.0, y + 5.0],
-            if self.typing { TEXT } else { MUTED },
-            true,
-        );
-        frame(draw, self.left_rect, PANEL);
-        frame(draw, [right, list_y, width, list_h], PANEL);
-        if chests.is_empty() {
-            draw.text(
-                &fit(draw, "No confirmed loot recorded yet.", width - 10.0),
-                [right + 5.0, list_y + 22.0],
-                MUTED,
-                true,
-            );
-        }
-        let visible = ((list_h - 18.0) / 16.0).max(0.0) as usize;
-        self.left = self.left.min(chests.len().saturating_sub(visible));
-        let label = format!("All Chests ({})", chests.len());
-        self.button(
-            draw,
-            [17.0, list_y + 1.0, left - 5.0, 15.0],
-            &label,
-            self.selected.is_none(),
-            Target::Chest(None),
-        );
-        for (index, &(id, chest)) in chests.iter().skip(self.left).take(visible).enumerate() {
-            let label = format!("#{} {} Chest", id + 1, chest.tier);
-            let pos = list_y + 16.0 + 16.0 * index as f32;
-            let profit = chest.profit();
-            let rect = [17.0, pos, left - 5.0, 16.0];
-            if self.selected == Some(id) {
-                draw.fill(rect, SELECT);
-            }
-            self.hits.push((rect, Target::Chest(Some(id))));
-            draw.text(&label, [21.0, pos + 4.0], TEXT, true);
-            let profit_text = profit_label(profit);
-            draw.text(
-                &profit_text,
-                [left + 9.0 - draw.text_width(&profit_text), pos + 4.0],
-                profit_color(profit),
-                true,
-            );
-        }
-        let mut items = BTreeMap::<(&str, Option<&str>), (u64, Option<i64>)>::new();
-        let search = self.search.to_ascii_lowercase();
-        for (_, chest) in chests
-            .iter()
-            .filter(|(index, _)| self.selected.is_none_or(|selection| *index == selection))
-        {
-            for item in chest
-                .loot
-                .iter()
-                .filter(|item| item.name.to_ascii_lowercase().contains(&search))
-            {
-                let entry = items
-                    .entry((&item.name, item.id.as_deref()))
-                    .or_insert((0, Some(0)));
-                entry.0 = entry.0.saturating_add(u64::from(item.count));
-                entry.1 = entry.1.zip(item.each).map(|(total, each)| {
-                    total.saturating_add(each.saturating_mul(i64::from(item.count)))
-                });
-            }
-        }
-        let mut items: Vec<_> = items.into_iter().collect();
-        items.sort_by(|a, b| {
-            let ordering = match self.sort {
-                0 => a.0.cmp(&b.0),
-                1 => a.1.0.cmp(&b.1.0),
-                2 => average(a.1).cmp(&average(b.1)),
-                _ => a.1.1.cmp(&b.1.1),
-            };
-            if self.ascending {
-                ordering
-            } else {
-                ordering.reverse()
-            }
-        });
-        let col = [
-            right + 5.0,
-            right + width * 0.60,
-            right + width * 0.71,
-            right + width * 0.86,
-        ];
-        for (index, label) in ["Item", "Qty", "Each", "Total"].into_iter().enumerate() {
-            self.button(
-                draw,
-                [
-                    col[index],
-                    list_y + 1.0,
-                    if index == 0 {
-                        44.0
-                    } else {
-                        (width * 0.13).max(17.0)
-                    },
-                    14.0,
-                ],
-                label,
-                self.sort == index,
-                Target::Sort(index),
-            );
-        }
-        self.right = self.right.min(items.len().saturating_sub(visible));
-        for (index, &((name, id), (count, total))) in
-            items.iter().skip(self.right).take(visible).enumerate()
-        {
-            let line_y = list_y + 19.0 + index as f32 * 16.0;
-            if index % 2 == 0 {
-                draw.fill([right + 1.0, line_y - 2.0, width - 2.0, 15.0], 0xff19192c);
-            }
-            if let Some(stack) = id.and_then(|id| icon(host, market, id)) {
-                draw.item_stack(&stack, [col[0], line_y - 2.0], 12.0);
-            }
-            draw.text(name, [col[0] + 15.0, line_y + 1.0], TEXT, true);
-            draw.text(&count.to_string(), [col[1], line_y + 1.0], MUTED, true);
-            draw.text(
-                &value_label(average((count, total))),
-                [col[2], line_y + 1.0],
-                GOOD,
-                true,
-            );
-            draw.text(&value_label(total), [col[3], line_y + 1.0], GOOD, true);
-        }
-        let profit = total_profit(
-            chests
-                .iter()
-                .filter(|(index, _)| self.selected.is_none_or(|selected| *index == selected))
-                .map(|(_, chest)| *chest),
-        );
-        draw.text(
-            &format!("Profit {}", profit_label(profit)),
-            [18.0, h - 22.0],
-            profit_color(profit),
-            true,
-        );
-    }
 }
 
-fn icon(host: &dyn ClientHost, market: &economy::Market, id: &str) -> Option<mod_api::ItemStack> {
+pub(super) fn icon(
+    host: &dyn ClientHost,
+    market: &economy::Market,
+    id: &str,
+) -> Option<mod_api::ItemStack> {
     let entry = market.entries.iter().find(|entry| entry.id == id)?;
     let key = host.item_key(&mod_api::Identifier::parse(&entry.material).ok()?)?;
     economy::icon(
@@ -679,20 +541,18 @@ fn frame(draw: &mut dyn DrawContext, [x, y, w, h]: [f32; 4], background: u32) {
     draw.fill([x + 1.0, y + 1.0, w - 2.0, h - 2.0], background);
 }
 
-fn inside([x, y, w, h]: [f32; 4], [mx, my]: [f32; 2]) -> bool {
-    mx >= x && mx < x + w && my >= y && my < y + h
-}
+use style::contains as inside;
 
 fn average((count, total): (u64, Option<i64>)) -> Option<i64> {
     total?.checked_div(i64::try_from(count).ok()?)
 }
 
-fn value_label(value: Option<i64>) -> String {
-    value.map_or_else(|| "—".to_owned(), |value| drt::money(value, false))
+pub(super) fn value_label(value: Option<i64>) -> String {
+    value.map_or_else(|| "—".to_owned(), |value| style::coins(value, false))
 }
 
 fn profit_label(value: Option<i64>) -> String {
-    value.map_or_else(|| "—".to_owned(), |value| drt::money(value, true))
+    value.map_or_else(|| "—".to_owned(), |value| style::coins(value, true))
 }
 
 fn profit_color(value: Option<i64>) -> u32 {
@@ -703,12 +563,6 @@ fn profit_color(value: Option<i64>) -> u32 {
     }
 }
 
-fn total_profit<'a>(mut chests: impl Iterator<Item = &'a drt::Chest>) -> Option<i64> {
-    chests.try_fold(0i64, |total, chest| {
-        Some(total.saturating_add(chest.profit()?))
-    })
-}
-
 pub(super) fn chest_overlay(
     host: &dyn ClientHost,
     draw: &mut dyn DrawContext,
@@ -716,7 +570,7 @@ pub(super) fn chest_overlay(
     market: &economy::Market,
     settings: &drt::Settings,
 ) {
-    if !settings.enabled || !settings.croesus && !settings.fancy {
+    if !settings.enabled || !settings.croesus {
         return;
     }
     let Some(title) = screen
@@ -731,7 +585,7 @@ pub(super) fn chest_overlay(
         kismet: true,
         ..Default::default()
     };
-    if settings.croesus && drt::croesus_page(&title) && host.screen_menu().is_some() {
+    if drt::croesus_page(&title) && host.screen_menu().is_some() {
         let data = drt::croesus_snapshot();
         let label = if data.page == title && !data.runs.is_empty() {
             format!("DRT: {} runs on this page", data.runs.len())
@@ -747,7 +601,7 @@ pub(super) fn chest_overlay(
             true,
         );
         draw.text("/drt croesus", [x + 5.0, top + 13.0], MUTED, true);
-    } else if settings.croesus && drt::offer_menu(&title) {
+    } else if drt::offer_menu(&title) {
         let Some(menu) = host.screen_menu() else {
             return;
         };
@@ -775,114 +629,130 @@ pub(super) fn chest_overlay(
                 crate::chest_profit::croesus_stack_info(host, &stack, market, &market_options);
             if profit.cost.is_some() || opened || !profit.missing.is_empty() || profit.value != 0.0
             {
-                offers.push((name, profit, opened));
+                offers.push((name, profit, opened, stack));
             }
         }
         if offers.is_empty() {
             return;
         }
-        let panel_width = 123.0;
-        let panel_x = if x + w + panel_width + 4.0 <= draw.size()[0] {
-            x + w + 4.0
-        } else {
-            (x - panel_width - 4.0).max(2.0)
-        };
-        frame(
-            draw,
-            [panel_x, y, panel_width, 20.0 + offers.len() as f32 * 13.0],
-            BG,
-        );
-        draw.text("DRT Chest Profit", [panel_x + 5.0, y + 5.0], TEXT, true);
+        offers.sort_by_key(|(name, _, _, _)| {
+            ["Bedrock", "Obsidian", "Emerald", "Diamond", "Gold", "Wood"]
+                .iter()
+                .position(|tier| name.starts_with(tier))
+                .unwrap_or(6)
+        });
         let best = offers
             .iter()
-            .filter(|(_, value, opened)| !opened && value.complete())
-            .map(|(_, value, _)| value.value)
-            .max_by(f64::total_cmp);
-        for (i, (name, value, opened)) in offers.iter().enumerate() {
-            let profit = value.complete().then_some(value.value.round() as i64);
-            let label = profit_label(profit);
-            let top = y + 17.0 + i as f32 * 13.0;
-            if !opened && best == Some(value.value) && value.value > 0.0 {
-                draw.fill([panel_x + 2.0, top - 1.0, panel_width - 4.0, 12.0], SELECT);
-            }
-            draw.text(
-                name,
-                [panel_x + 4.0, top],
-                if *opened { MUTED } else { TEXT },
-                true,
-            );
-            draw.text(
-                &label,
-                [panel_x + panel_width - draw.text_width(&label) - 4.0, top],
-                profit_color(profit),
-                true,
-            );
-        }
-    } else if settings.fancy
-        && let Some((tier, _, cost, _, _, loot)) = drt::preview(host, &title)
-        && !loot.is_empty()
-    {
-        let screen_width = draw.size()[0];
-        let side = x.max(screen_width - x - w);
-        let panel_width = (side - 8.0).min(236.0);
-        if panel_width < 90.0 {
+            .enumerate()
+            .filter(|(_, (_, value, opened, _))| !opened && value.complete() && value.value > 0.0)
+            .max_by(|(_, a), (_, b)| a.1.value.total_cmp(&b.1.value))
+            .map(|(index, _)| index);
+        let next = best.and_then(|best| {
+            let key = market.sell("DUNGEON_CHEST_KEY")?;
+            offers
+                .iter()
+                .enumerate()
+                .filter(|(index, (_, value, opened, _))| {
+                    *index != best && !opened && value.complete() && value.value > key
+                })
+                .max_by(|(_, a), (_, b)| a.1.value.total_cmp(&b.1.value))
+                .map(|(index, _)| (index, key))
+        });
+        let [sw, sh] = draw.size();
+        let height = 19.0
+            + offers.len() as f32 * 16.0
+            + if best.is_some() {
+                41.0 + if next.is_some() { 16.0 } else { 0.0 }
+            } else {
+                0.0
+            };
+        let scale = 1.0f32.min((sw - 8.0) / 178.0).min((sh - 8.0) / height);
+        if scale <= 0.0 {
             return;
         }
-        let panel_x = if side == x {
-            x - panel_width - 4.0
-        } else {
-            x + w + 4.0
+        let px = (x + w + 8.0).clamp(4.0, (sw - (178.0 * scale).ceil() - 4.0).max(4.0));
+        let py = (y - 2.0).clamp(4.0, (sh - (height * scale).ceil() - 4.0).max(4.0));
+        let mut text = vec![mod_api::GuiDraw::Push(vec![
+            mod_api::client::hud_layout::PoseOp::Translate(px, py),
+            mod_api::client::hud_layout::PoseOp::Scale(scale, scale),
+        ])];
+        let line = |text: &mut Vec<_>, label: String, x: f32, y: f32, color| {
+            text.push(mod_api::GuiDraw::Text {
+                text: mod_api::Text::literal(label),
+                x: x as i32,
+                y: y as i32,
+                color,
+                shadow: true,
+            });
         };
-        let available = ((draw.size()[1] - y - 40.0) / 16.0).max(0.0) as usize;
-        let rows = loot.len().min(available);
-        frame(
-            draw,
-            [panel_x, y, panel_width, 37.0 + rows as f32 * 16.0],
-            BG,
-        );
-        draw.text(
-            &format!("{tier} Chest"),
-            [panel_x + 6.0, y + 6.0],
-            TEXT,
-            true,
-        );
-        for (index, item) in loot.iter().take(rows).enumerate() {
-            let top = y + 20.0 + index as f32 * 16.0;
-            let value = drt::unit_value(market, item, settings)
-                .map(|each| each.saturating_mul(i64::from(item.count)));
-            let value = value_label(value);
-            if let Some(stack) = item.id.as_deref().and_then(|id| icon(host, market, id)) {
-                draw.item_stack(&stack, [panel_x + 4.0, top - 3.0], 12.0);
+        line(&mut text, "Chests".to_owned(), 0.0, 4.0, TEXT);
+        let mut offer_row = |entry: usize, ry: f32, index: Option<(usize, f64)>| {
+            let (name, value, opened, stack) = &offers[entry];
+            let tier = name.trim().strip_suffix(" Chest").unwrap_or(name.trim());
+            let (_, color) = pages::chest_style(tier);
+            let mut left = 0.0;
+            let mut profit = value.value;
+            if let Some((rank, fee)) = index {
+                line(&mut text, format!("{rank}."), 0.0, ry + 4.0, 0xff8993ae);
+                left = 16.0;
+                profit -= fee;
+                if rank == 2
+                    && let Ok(id) = mod_api::Identifier::parse("minecraft:tripwire_hook")
+                    && let Some(key) = host.item_key(&id)
+                {
+                    draw.item(key, [px + left * scale, py + ry * scale], 16.0 * scale);
+                    left += 18.0;
+                }
             }
-            let name = if item.count > 1 {
-                format!("{} ×{}", item.name, item.count)
+            draw.item_stack(stack, [px + left * scale, py + ry * scale], 16.0 * scale);
+            let shown = if *opened {
+                "Opened".to_owned()
+            } else if value.complete() {
+                style::coins(profit.round() as i64, true)
             } else {
-                item.name.clone()
+                "?".to_owned()
             };
-            let value_width = draw.text_width(&value);
-            draw.text(
-                &fit(draw, &name, panel_width - 26.0 - value_width),
-                [panel_x + 19.0, top],
-                TEXT,
-                true,
+            let value_x = 178.0 - draw.text_width(&shown);
+            line(
+                &mut text,
+                fit(draw, tier, value_x - left - 24.0),
+                left + 18.0,
+                ry + 4.0,
+                color,
             );
-            draw.text(
-                &value,
-                [panel_x + panel_width - value_width - 5.0, top],
-                GOOD,
-                true,
+            line(
+                &mut text,
+                shown,
+                value_x,
+                ry + 4.0,
+                if *opened {
+                    0xffff55ff
+                } else if !value.complete() {
+                    MUTED
+                } else if profit < 0.0 {
+                    0xffff5555
+                } else {
+                    0xff55ff55
+                },
             );
+        };
+        for i in 0..offers.len() {
+            offer_row(i, 19.0 + i as f32 * 16.0, None);
         }
-        draw.text(
-            &format!("Open Cost {}", value_label(cost)),
-            [panel_x + 6.0, y + 21.0 + rows as f32 * 16.0],
-            MUTED,
-            true,
-        );
+        let open_y = 27.0 + offers.len() as f32 * 16.0;
+        if let Some(best) = best {
+            offer_row(best, open_y + 17.0, Some((1, 0.0)));
+            if let Some((next, fee)) = next {
+                offer_row(next, open_y + 33.0, Some((2, fee)));
+            }
+            line(&mut text, "Open".to_owned(), 0.0, open_y + 4.0, TEXT);
+        }
+        text.push(mod_api::GuiDraw::Pop);
+        let _ = draw.gui_paint(&text);
     }
 }
 
-fn fit(draw: &dyn DrawContext, text: &str, width: f32) -> String {
+pub(super) fn fit(draw: &dyn DrawContext, text: &str, width: f32) -> String {
     if draw.text_width(text) <= width {
         return text.to_owned();
     }

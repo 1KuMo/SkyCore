@@ -10,6 +10,7 @@
     "fancy": false,
     "essence": true,
     "bazaar_order": false,
+    "preset": "Modern",
     "x": 10,
     "y": 10,
     "scale": 0.75
