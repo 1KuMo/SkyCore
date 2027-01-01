@@ -146,6 +146,16 @@ const HUDS: &[HudSpec] = &[
         fallback: crate::livid_helper::POSITION,
         gate: "/boss_overlays/livid_helper/timer",
     },
+    HudSpec {
+        label: "Dungeon Run Tracker",
+        section: "drt",
+        x: "x",
+        y: "y",
+        scale: "scale",
+        size: [120.0, 44.0],
+        fallback: [10.0, 10.0, crate::drt::DEFAULT_HUD_SCALE],
+        gate: "/drt/hud",
+    },
 ];
 const fn odin_timer_spec(index: usize) -> HudSpec {
     let timer = crate::odin_tick_timers::TIMERS[index];
@@ -194,6 +204,7 @@ pub(super) struct Screen {
     editor_filter: Option<&'static str>,
     inventory_editor: bool,
     profile: Option<crate::profile_viewer::Viewer>,
+    drt: Option<crate::drt_ui::View>,
     snapping: bool,
     guides: Vec<(bool, f32)>,
     size: [f32; 2],
@@ -233,6 +244,7 @@ impl Default for Screen {
             editor_filter: None,
             inventory_editor: false,
             profile: None,
+            drt: None,
             snapping: false,
             guides: Vec::new(),
             size: [640.0, 360.0],
@@ -327,6 +339,7 @@ impl Screen {
         self.editor_filter = None;
         self.inventory_editor = false;
         self.profile = None;
+        self.drt = None;
         self.search.clear();
         self.normalized_search.clear();
         self.search_cursor = 0;
@@ -392,8 +405,14 @@ impl Screen {
         self.profile = Some(profile);
     }
 
+    pub(super) fn open_drt(&mut self, page: crate::drt_ui::Page) {
+        self.reset();
+        self.drt = Some(crate::drt_ui::View::new(page));
+    }
+
     pub(super) fn close(&mut self, host: &dyn ClientHost) {
         self.profile = None;
+        self.drt = None;
         self.finish_numeric(host);
         self.mouse_released(host);
         paint::clear();
@@ -492,6 +511,23 @@ impl Screen {
         mouse: [f32; 2],
         button: i32,
     ) -> bool {
+        if let Some(drt) = &mut self.drt {
+            match drt.click(mouse, button) {
+                crate::drt_ui::Action::Close => self.drt = None,
+                crate::drt_ui::Action::Toggle(path) => {
+                    self.commit(host, &[(path.to_owned(), Value::Bool(!self.boolean(path)))]);
+                }
+                crate::drt_ui::Action::Scale(step) => self.scale_drt(host, step),
+                crate::drt_ui::Action::Move => {
+                    self.drt = None;
+                    self.editor = true;
+                    self.editor_filter = Some("drt");
+                    self.hits.clear();
+                }
+                crate::drt_ui::Action::None => {}
+            }
+            return true;
+        }
         if let Some(profile) = &mut self.profile {
             profile.click(mouse, button);
             return true;
@@ -556,6 +592,10 @@ impl Screen {
             Some(Target::Item(p, g, i)) if button == 0 => {
                 let item = self.item(p, g, i);
                 match item.kind {
+                    Kind::DrtPage(page) => {
+                        self.drt = Some(crate::drt_ui::View::new(page));
+                        self.hits.clear();
+                    }
                     Kind::InventoryButtonsEditor => {
                         crate::inventory_buttons::open_editor(host);
                         self.inventory_editor = true;
@@ -610,6 +650,11 @@ impl Screen {
     }
     fn hud_rect(&self, i: usize) -> Rect {
         let h = HUDS[i];
+        if h.section == "drt" {
+            let settings = crate::drt::Settings::load(&self.value["drt"]);
+            let [x, y, scale] = crate::drt::hud_position(self.size, settings.pos);
+            return Rect(x, y, h.size[0] * scale, h.size[1] * scale);
+        }
         if h.section == "mask_hud" {
             let [x, y, w, height] = crate::mask_hud::rect(
                 &crate::mask_hud::Settings::load(&self.value["mask_hud"]),
@@ -786,6 +831,13 @@ impl Screen {
         }
         self.guides.clear();
     }
+    fn scale_drt(&mut self, host: &dyn ClientHost, step: f32) {
+        let current = crate::drt::Settings::load(&self.value["drt"]).pos[2];
+        let next = (((current + step) * 100.0).round() / 100.0)
+            .clamp(crate::drt::HUD_SCALE[0], crate::drt::HUD_SCALE[1]);
+        self.commit(host, &[("/drt/scale".to_owned(), json!(next))]);
+    }
+
     pub(super) fn scroll(
         &mut self,
         host: &dyn ClientHost,
@@ -793,6 +845,10 @@ impl Screen {
         amount: f64,
         horizontal: f64,
     ) {
+        if let Some(drt) = &mut self.drt {
+            drt.scroll(mouse, amount);
+            return;
+        }
         if let Some(profile) = &mut self.profile {
             profile.scroll(mouse, amount);
             return;
@@ -807,6 +863,10 @@ impl Screen {
             }
             if let Some(Target::Hud(i)) = self.hovered(mouse) {
                 let h = HUDS[i];
+                if h.section == "drt" {
+                    self.scale_drt(host, if amount > 0.0 { 0.1 } else { -0.1 });
+                    return;
+                }
                 if h.scale.is_empty() {
                     return;
                 }
@@ -863,6 +923,12 @@ impl Screen {
             self.finish_numeric(host);
             self.mouse_released(host);
             self.deferred_close = true;
+            return true;
+        }
+        if let Some(drt) = &mut self.drt {
+            if drt.key(key) {
+                self.drt = None;
+            }
             return true;
         }
         if self.inventory_editor {
@@ -978,6 +1044,10 @@ impl Screen {
         true
     }
     pub(super) fn char_typed(&mut self, host: &dyn ClientHost, c: char) {
+        if let Some(drt) = &mut self.drt {
+            drt.char_typed(c);
+            return;
+        }
         if let Some(profile) = &mut self.profile {
             profile.char_typed(c);
             return;
@@ -1048,6 +1118,16 @@ impl Screen {
         market: &crate::economy::Market,
     ) {
         self.init(host);
+        if let Some(drt) = &mut self.drt {
+            paint::clear();
+            drt.draw(
+                host,
+                draw,
+                market,
+                &crate::drt::Settings::load(&self.value["drt"]),
+            );
+            return;
+        }
         if let Some(profile) = &mut self.profile {
             paint::clear();
             let enchant_colors = self.value["inventory_features"]["enchant_colors"]
@@ -1200,7 +1280,7 @@ impl Screen {
                             paint.border(rect, 4.0, false);
                             self.hit(rect, paint.clip, Target::Item(p, g, i));
                         }
-                        Kind::HudEditor(_) => {
+                        Kind::HudEditor(_) | Kind::DrtPage(_) => {
                             let rect = Rect(x + 8.0, y + 6.0, WIDTH - 16.0, ROW - 12.0);
                             paint.border(rect, 4.0, false);
                             self.hit(rect, paint.clip, Target::Item(p, g, i));

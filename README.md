@@ -29,6 +29,7 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Custom Scoreboard | Custom Scoreboard 1.14.2 Prism sidebar layout, with island events, dungeon progress, currency, quiver, in-game time and mayor information |
 | Economy | Dungeon-chest and Croesus profit, Lowest BIN / estimated item value, selectable Bazaar price lines |
 | Croesus runs | Green/yellow/red opening states and a green used-Kismet checkmark |
+| Dungeon Run Tracker | F8 category and `/drt` for local Catacombs and Kuudra history, loot, profit and a movable session HUD |
 | Visual filtering | Configurable particles, lightning bolts and sky flashes, fire overlay, falling-block models and Detexturify item models |
 | F8 interface | Movable Stella-style category panels, live settings, HUD dragging, resizing and snapping |
 | Party Finder | Top-right join and listing summary, class highlights, and missing classes in tooltips |

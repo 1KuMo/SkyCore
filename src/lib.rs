@@ -77,6 +77,8 @@ pub use chat_tabs::{
 mod chat_timestamp;
 mod croesus_overlay;
 mod croesus_runs;
+mod drt;
+mod drt_ui;
 pub use blood_camp::{
     active as blood_camp_active, head_kind as blood_head_kind, moved as observe_blood_movement,
     ping as blood_server_ping, retain as retain_blood_entities,
@@ -615,6 +617,7 @@ struct Config {
     terminals: terminals::Settings,
     devices: devices::Settings,
     economy: economy::Settings,
+    drt: drt::Settings,
     leap_menu: bool,
     skysoft_pet: bool,
     skysoft_information: skysoft_server_info::Settings,
@@ -709,6 +712,7 @@ impl Default for Config {
             item_protection: true,
             slot_bindings: true,
             croesus_runs: true,
+            drt: drt::Settings::default(),
             tooltip_scroll: true,
             enchant_colors: true,
             profile_viewer: true,
@@ -1229,6 +1233,7 @@ struct State {
     config: ConfigStore,
     settings: Mutex<settings_ui::Screen>,
     pending_profile: Mutex<Option<String>>,
+    pending_drt: Mutex<Option<drt_ui::Page>>,
     finder_classes: Mutex<party_finder_classes::Finder>,
     chat_world: Mutex<Option<mod_api::LevelRef>>,
     points: OnceLock<Vec<Point>>,
@@ -1298,6 +1303,7 @@ impl Default for State {
             config: ConfigStore::default(),
             settings: Mutex::new(settings_ui::Screen::default()),
             pending_profile: Mutex::new(None),
+            pending_drt: Mutex::new(None),
             finder_classes: Mutex::new(party_finder_classes::Finder::default()),
             chat_world: Mutex::new(None),
             points: OnceLock::new(),
@@ -2447,6 +2453,19 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>,
     ) -> Flow {
+        if event.screen.id == "chat"
+            && event.button == 0
+            && self
+                .config
+                .get()
+                .is_some_and(|config| config.drt.enabled && config.drt.hud)
+            && let Some(open_loot) = drt::click_hud(event.screen.mouse)
+        {
+            if open_loot {
+                *self.pending_drt.lock().unwrap() = Some(drt_ui::Page::Loot);
+            }
+            return Flow::Cancel;
+        }
         if event.screen.id == "inventory"
             && host.hud_mode() == mod_api::HudMode::AllVisible
             && !self.custom_terminal_active(host)
@@ -2995,6 +3014,21 @@ impl Hooks for State {
             inventory_perf::Sample::start(inventory_perf::Pass::Foreground, in_inventory);
         // Foreground is after the slots, BEFORE tooltips and the dragged stack.
         // Protection/bind decorations must never cover an item's description.
+        if event.screen.title.is_some_and(|title| {
+            let title = clean_zone_text(&title.plain());
+            drt::croesus_page(&title)
+                || drt::offer_menu(&title)
+                || chest_profit::reward_title(&title)
+        }) {
+            let config = self.config.get_or_init(|| load_config(host));
+            drt_ui::chest_overlay(
+                host,
+                event.draw,
+                event.screen,
+                &self.economy.lock().unwrap().market,
+                &config.drt,
+            );
+        }
         if self.in_skyblock.load(Ordering::Relaxed)
             && !self.terminal_active(host)
             && !self.leap_active(host)
@@ -3120,6 +3154,12 @@ impl Hooks for State {
         }
         mask_hud::render(host, event.draw, &config.masks);
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;
+        drt::hud(
+            event.draw,
+            &config.drt,
+            self.in_skyblock.load(Ordering::Relaxed),
+            in_catacombs,
+        );
         if host.playing()
             && let Some(level) = dungeon_map_level(host)
         {
@@ -3242,11 +3282,16 @@ impl Hooks for State {
         if event.system && !event.overlay {
             command_completion::observe_friends(&event.message, &line);
             mask_hud::chat(host, &line);
-            if self.in_skyblock.load(Ordering::Relaxed) {
+            let dungeon = self.zone.lock().unwrap().in_catacombs;
+            let skyblock = self.in_skyblock.load(Ordering::Relaxed);
+            if skyblock || dungeon {
+                let config = self.config.get_or_init(|| load_config(host));
+                drt::chat(host, &line, &config.drt, dungeon);
+            }
+            if skyblock {
                 let config = self.config.get_or_init(|| load_config(host));
                 let local = client_local_name(host).unwrap_or_default();
                 party_finder::chat(host, &line, &config.party_finder, &local);
-                let dungeon = self.zone.lock().unwrap().in_catacombs;
                 party_helper::chat(host, &event.message, &line, dungeon, &config.party_helper);
                 if dungeon {
                     dungeon_score::chat(&line);
@@ -3597,6 +3642,11 @@ impl Hooks for State {
         event: &mut mod_api::ContainerClickSentEvent<'_>,
     ) {
         if self.in_skyblock.load(Ordering::Relaxed)
+            && let Some(config) = self.config.get()
+        {
+            drt::click(host, event.click, &config.drt);
+        }
+        if self.in_skyblock.load(Ordering::Relaxed)
             && self.config.get().is_some_and(|c| c.auction_clipboard)
         {
             auction_clipboard::sent(host, event.click);
@@ -3611,12 +3661,27 @@ impl Hooks for State {
         event.commands.extend([
             mod_api::Command::new("pv"),
             mod_api::Command::new("pv <player:word>"),
+            mod_api::Command::new("drt"),
+            mod_api::Command::new("drt <page:word>"),
         ]);
     }
 
     fn command(&self, host: &mut dyn ClientHost, event: &mut CommandEvent<'_>) -> Flow {
         let mut words = event.command.split_whitespace();
-        if words.next() != Some("pv") {
+        let command = words.next();
+        if command == Some("drt") {
+            let page = drt_ui::Page::from_command(words.next()).filter(|_| words.next().is_none());
+            if let Some(page) = page {
+                *self.pending_drt.lock().unwrap() = Some(page);
+            } else {
+                let _ = host.chat_line(Text::literal(
+                    "Usage: /drt [runs|loot|croesus|overlay|config|move]",
+                ));
+            }
+            event.cancelled = true;
+            return Flow::Cancel;
+        }
+        if command != Some("pv") {
             return Flow::Continue;
         }
         if !self.config.get_or_init(|| load_config(host)).profile_viewer {

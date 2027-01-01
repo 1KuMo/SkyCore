@@ -84,6 +84,25 @@ de référence. Les notes datées ci-dessous décrivent leurs propres snapshots 
 
 ## Croesus et Bigger Heads
 
+**Dungeon Run Tracker 1.2.2 (Vyriv, MIT)** : adaptation native de
+`DungeonEntrySignals`, `KuudraChatLines`, `RewardChatBlock`, des menus de
+récompense et des cinq onglets. F8 → Dungeon Run Tracker et `/drt` ouvrent
+`Overview`, `Runs`, `Loot`, `Overlay`, `Settings`. Le suivi repose sur les
+messages système, les emplacements du coffre et les prix SkyCore. L'historique
+est conservé dans `skyblock_core/drt_history.json`. Le bouton Reset All du HUD
+remet à zéro les compteurs de session sans effacer l'historique.
+`/drt overlay` permet de régler la taille du HUD de 20 à 200 %.
+`/drt croesus` affiche la dernière page reçue et les coffres du dernier run
+consulté. Les aperçus Croesus ne sont pas ajoutés au loot confirmé.
+
+Un aperçu ne produit pas d'entrée : le message serveur confirme l'ouverture.
+Une ouverture historique via Croesus n'est pas rattachée arbitrairement au
+dernier run du même étage. Les prix et coûts inconnus sont affichés comme
+indisponibles. Le Fancy Menu est un panneau de détail à côté de l'inventaire
+natif ; il ne remplace pas ses commandes. Les thèmes, l'import/export Fabric
+et les services en ligne de DRT ne sont pas inclus. La parité graphique et
+les transitions sur Hypixel restent à vérifier.
+
 - **Croesus — liste des runs** : états de SkyHanni 9.10.0 et de Skyblocker
   6.12.0-beta.3 dessinés sous les têtes, avec la coche Kismet par-dessus.
 - **Catacombs — liste des coffres** : calcul et infobulles de profit, couleur

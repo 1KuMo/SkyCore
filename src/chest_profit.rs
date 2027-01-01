@@ -50,7 +50,7 @@ fn chest_tier(name: &str) -> Option<&'static str> {
         .find(|tier| *tier == name)
 }
 
-fn worthless(id: &str) -> bool {
+pub(super) fn worthless(id: &str) -> bool {
     id.starts_with("DUNGEON_DISC_")
         || matches!(id, "MAXOR_THE_FISH" | "STORM_THE_FISH" | "GOLDOR_THE_FISH")
         || [
@@ -757,7 +757,7 @@ impl View {
     }
 }
 
-fn croesus_stack_info(
+pub(super) fn croesus_stack_info(
     host: &dyn mod_api::ClientHost,
     stack: &mod_api::ItemStack,
     m: &Market,

@@ -51,6 +51,12 @@ impl State {
                 .unwrap()
                 .open_profile(profile_viewer::Viewer::new(player));
         }
+        let drt_page = self.pending_drt.lock().unwrap().take();
+        if let Some(page) = drt_page
+            && host.mod_screen_open(MOD_ID)
+        {
+            self.settings.lock().unwrap().open_drt(page);
+        }
         {
             let config = self.config.get_or_init(|| load_config(host));
             ability_overlays::scope(
@@ -217,6 +223,14 @@ impl State {
             if skyblock && command_completion::enabled() {
                 command_completion::update_market(&economy.market);
             }
+            drt::tick(
+                host,
+                &economy.market,
+                &config.drt,
+                skyblock,
+                hypixel,
+                &tab_zone,
+            );
         }
         skysoft_layout::configure(&config.skysoft_layout);
         let local_name = client_local_name(host).unwrap_or_default();

@@ -848,6 +848,7 @@ dependencies = [
  "horizon-mod-api",
  "libc",
  "regex",
+ "serde",
  "serde_json",
  "ureq",
 ]

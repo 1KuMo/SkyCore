@@ -102,6 +102,7 @@ pub(super) fn config_from_value(value: &serde_json::Value) -> Config {
             .unwrap_or(true),
     );
     let mut config = Config::default();
+    config.drt = drt::Settings::load(&value["drt"]);
     config.profile_viewer = value["profile_viewer"]["enabled"].as_bool().unwrap_or(true);
     command_completion::configure(
         value["chat_tools"]["command_completion"]

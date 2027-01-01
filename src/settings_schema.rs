@@ -6,6 +6,7 @@ pub enum Kind {
     TextToggle { on: &'static str, off: &'static str },
     HudEditor(&'static str),
     InventoryButtonsEditor,
+    DrtPage(crate::drt_ui::Page),
     Number { min: f32, max: f32, step: f32 },
 }
 pub struct Item {
@@ -759,6 +760,76 @@ pub fn panels() -> Vec<Panel> {
                 "Command Autocomplete",
                 Some("/chat_tools/command_completion"),
                 vec![],
+            ),
+        ],
+    });
+    panels.push(Panel {
+        label: "Dungeon Run Tracker",
+        groups: vec![
+            group(
+                "DRT Window",
+                None,
+                vec![
+                    Item {
+                        label: "Overview",
+                        path: "/drt/overview",
+                        kind: Kind::DrtPage(crate::drt_ui::Page::Overview),
+                    },
+                    Item {
+                        label: "Runs",
+                        path: "/drt/runs",
+                        kind: Kind::DrtPage(crate::drt_ui::Page::Runs),
+                    },
+                    Item {
+                        label: "Loot",
+                        path: "/drt/loot",
+                        kind: Kind::DrtPage(crate::drt_ui::Page::Loot),
+                    },
+                    Item {
+                        label: "Croesus",
+                        path: "/drt/croesus_view",
+                        kind: Kind::DrtPage(crate::drt_ui::Page::Croesus),
+                    },
+                    Item {
+                        label: "Overlay",
+                        path: "/drt/overlay",
+                        kind: Kind::DrtPage(crate::drt_ui::Page::Overlay),
+                    },
+                    Item {
+                        label: "Settings",
+                        path: "/drt/settings",
+                        kind: Kind::DrtPage(crate::drt_ui::Page::Settings),
+                    },
+                ],
+            ),
+            group(
+                "Tracking",
+                Some("/drt/tracking"),
+                vec![
+                    toggle("Enabled", "/drt/enabled"),
+                    toggle("Essence Counts Toward Profit", "/drt/essence"),
+                    toggle("Bazaar Sell Offer Pricing", "/drt/bazaar_order"),
+                ],
+            ),
+            group(
+                "HUD",
+                Some("/drt/hud"),
+                vec![
+                    toggle("Always Visible", "/drt/hud_always"),
+                    Item {
+                        label: "Move / Resize HUD",
+                        path: "/drt/hud",
+                        kind: Kind::HudEditor("drt"),
+                    },
+                ],
+            ),
+            group(
+                "Reward Chests",
+                None,
+                vec![
+                    toggle("Croesus Overlay", "/drt/croesus"),
+                    toggle("Fancy Menu", "/drt/fancy"),
+                ],
             ),
         ],
     });

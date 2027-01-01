@@ -1,6 +1,19 @@
 {
   "visuals": {"lava_to_water": false, "prism_crosshair": true},
   "prism_hud": {"scoreboard": true, "tab": true},
+  "drt": {
+    "enabled": true,
+    "tracking": true,
+    "hud": true,
+    "hud_always": false,
+    "croesus": true,
+    "fancy": false,
+    "essence": true,
+    "bazaar_order": false,
+    "x": 10,
+    "y": 10,
+    "scale": 0.75
+  },
   "audio": {"mute_duplex": true},
   "ability_overlays": {
     "etherwarp": true,
