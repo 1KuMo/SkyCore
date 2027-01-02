@@ -1,8 +1,7 @@
 fn snapshot(game: &Game<'_>, p: &horizon_protocol::packets::play::MapItemData) {
     if let Some(level) = game.native_client_level() {
         let fresh;
-        let existing = game.maps.data.get(p.map_id);
-        let map = if let Some(map) = existing.as_deref() {
+        let map = if let Some(map) = game.maps.data.get(&p.map_id) {
             map
         } else {
             fresh = MapData::fresh(0.0, 0.0, p.scale.max(0) as u8, game.dimension_id());
@@ -45,7 +44,6 @@ fn snapshot(game: &Game<'_>, p: &horizon_protocol::packets::play::MapItemData) {
                 })
                 .collect()
         };
-        drop(existing);
         let local_skin = game.local_player().zip(game.player_model.as_ref())
             .and_then(|(player, model)| Some((player.entity().id(), model.skin.as_deref()?)));
         let skins = game.mobs.iter()

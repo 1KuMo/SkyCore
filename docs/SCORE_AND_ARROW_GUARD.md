@@ -52,8 +52,12 @@ the bow-shooting/I4 device or unrelated item frames.
 
 - Works before Goldor, including Storm, without a boss-phase requirement.
 - Matches one unique known board layout using the currently received frames.
-- At zero remaining turns, consumes the manual use before sending an
+- At zero remaining turns, consumes a non-sneaking manual use before sending an
   interaction packet, predicting anything, or falling back to the offhand.
+- Holding Sneak lets a manual right-click through even after the whole board
+  is solved. Seven turns from the solved rotation leave one turn remaining
+  once the server updates the frame. The guard still accounts for these
+  clicks if Sneak is released before their acknowledgments arrive.
 - When another player turns a solved arrow, its received rotation immediately
   makes it clickable again; no permanent "finished" bit is stored.
 - All manually accepted clicks are counted immediately per arrow, even if the
@@ -74,10 +78,8 @@ sends an automatic click, aims or moves the player.
 
 ## Validation boundary
 
-Rust regression tests were added for score progression, downward grade changes,
-floor/time/entrance rules, tab values, colored/live clear updates, clock
-recovery, arrow overclick recovery, final-turn packet delay and incomplete
-layouts. They have **not been compiled or run**. No native build or game launch
-was performed while the user is playing. Static review of the new mixin
-bindings and types was performed, but native packet cancellation, score refresh
-and graphical appearance remain to be verified.
+Rust regression tests cover score progression, floor/time/entrance rules,
+clock recovery, incomplete arrow layouts, delayed turns, and a solved board
+returning to one turn remaining after seven sneaking clicks. See the
+[validation tracker](OPTIMIZATION_TRACKER.md#validation-de-la-branche-horizon-263)
+for build and test status. The Sneak override still needs an in-game Hypixel check.

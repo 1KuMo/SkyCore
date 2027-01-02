@@ -46,7 +46,7 @@ struct HudSpec {
     fallback: [f32; 3],
     gate: &'static str,
 }
-const HUDS: [HudSpec; 19] = [
+const HUDS: &[HudSpec] = &[
     HudSpec {
         label: "Dungeon Score / Crypts",
         section: "dungeon_hud",
@@ -128,7 +128,48 @@ const HUDS: [HudSpec; 19] = [
         gate: "/party_finder/helper_hud",
         ..skysoft_spec("Party Finder Helper", "skysoft_layout/party_finder_helper")
     },
+    odin_timer_spec(0),
+    odin_timer_spec(1),
+    odin_timer_spec(2),
+    odin_timer_spec(3),
+    odin_timer_spec(4),
+    odin_timer_spec(5),
+    odin_timer_spec(6),
+    odin_timer_spec(7),
+    HudSpec {
+        label: "Livid Invulnerability",
+        section: "boss_overlays/livid_helper",
+        x: "x",
+        y: "y",
+        scale: "scale",
+        size: [72.0, 14.0],
+        fallback: crate::livid_helper::POSITION,
+        gate: "/boss_overlays/livid_helper/timer",
+    },
+    HudSpec {
+        label: "Dungeon Run Tracker",
+        section: "drt",
+        x: "x",
+        y: "y",
+        scale: "scale",
+        size: [120.0, 44.0],
+        fallback: [10.0, 10.0, crate::drt::DEFAULT_HUD_SCALE],
+        gate: "/drt/hud",
+    },
 ];
+const fn odin_timer_spec(index: usize) -> HudSpec {
+    let timer = crate::odin_tick_timers::TIMERS[index];
+    HudSpec {
+        label: timer.label,
+        section: timer.layout,
+        x: "x",
+        y: "y",
+        scale: "scale",
+        size: [116.0, 14.0],
+        fallback: [12.0, 92.0, 1.0],
+        gate: timer.toggle,
+    }
+}
 const fn skysoft_spec(label: &'static str, section: &'static str) -> HudSpec {
     HudSpec {
         label,
@@ -161,8 +202,10 @@ pub(super) struct Screen {
     numeric: Option<(usize, usize, usize, String)>,
     editor: bool,
     editor_filter: Option<&'static str>,
+    drt_move_return: bool,
     inventory_editor: bool,
     profile: Option<crate::profile_viewer::Viewer>,
+    drt: Option<crate::drt_ui::View>,
     snapping: bool,
     guides: Vec<(bool, f32)>,
     size: [f32; 2],
@@ -200,8 +243,10 @@ impl Default for Screen {
             numeric: None,
             editor: false,
             editor_filter: None,
+            drt_move_return: false,
             inventory_editor: false,
             profile: None,
+            drt: None,
             snapping: false,
             guides: Vec::new(),
             size: [640.0, 360.0],
@@ -294,8 +339,10 @@ impl Screen {
         self.panel_preview = None;
         self.editor = false;
         self.editor_filter = None;
+        self.drt_move_return = false;
         self.inventory_editor = false;
         self.profile = None;
+        self.drt = None;
         self.search.clear();
         self.normalized_search.clear();
         self.search_cursor = 0;
@@ -361,8 +408,14 @@ impl Screen {
         self.profile = Some(profile);
     }
 
+    pub(super) fn open_drt(&mut self, page: crate::drt_ui::Page) {
+        self.reset();
+        self.drt = Some(crate::drt_ui::View::new(page));
+    }
+
     pub(super) fn close(&mut self, host: &dyn ClientHost) {
         self.profile = None;
+        self.drt = None;
         self.finish_numeric(host);
         self.mouse_released(host);
         paint::clear();
@@ -461,6 +514,51 @@ impl Screen {
         mouse: [f32; 2],
         button: i32,
     ) -> bool {
+        if let Some(drt) = &mut self.drt {
+            match drt.click(mouse, button) {
+                crate::drt_ui::Action::Close => {
+                    self.drt = None;
+                    self.deferred_close = true;
+                }
+                crate::drt_ui::Action::Toggle(path) => {
+                    self.commit(host, &[(path.to_owned(), Value::Bool(!self.boolean(path)))]);
+                }
+                crate::drt_ui::Action::Scale(step) => self.scale_drt(host, step),
+                crate::drt_ui::Action::Preset(preset) => {
+                    self.commit(
+                        host,
+                        &[("/drt/preset".to_owned(), json!(preset.display().0))],
+                    );
+                }
+                crate::drt_ui::Action::ResetPosition => {
+                    self.commit(
+                        host,
+                        &[
+                            ("/drt/x".to_owned(), json!(10)),
+                            ("/drt/y".to_owned(), json!(10)),
+                            ("/drt/scale".to_owned(), json!(1.0)),
+                        ],
+                    );
+                }
+                crate::drt_ui::Action::Clear(floor) => {
+                    drt.action_error = crate::drt::clear(host, floor).err();
+                }
+                crate::drt_ui::Action::Copy(text) => {
+                    if !host.set_clipboard_text(&text) {
+                        drt.action_error = Some("DRT could not access the clipboard".to_owned());
+                    }
+                }
+                crate::drt_ui::Action::Move => {
+                    self.drt = None;
+                    self.editor = true;
+                    self.editor_filter = Some("drt");
+                    self.drt_move_return = true;
+                    self.hits.clear();
+                }
+                crate::drt_ui::Action::None => {}
+            }
+            return true;
+        }
         if let Some(profile) = &mut self.profile {
             profile.click(mouse, button);
             return true;
@@ -525,6 +623,10 @@ impl Screen {
             Some(Target::Item(p, g, i)) if button == 0 => {
                 let item = self.item(p, g, i);
                 match item.kind {
+                    Kind::DrtPage(page) => {
+                        self.drt = Some(crate::drt_ui::View::new(page));
+                        self.hits.clear();
+                    }
                     Kind::InventoryButtonsEditor => {
                         crate::inventory_buttons::open_editor(host);
                         self.inventory_editor = true;
@@ -566,10 +668,19 @@ impl Screen {
                 }
             }
             Some(Target::Hud(i)) if button == 0 => {
-                let r = self.hud_rect(i);
+                let r = self
+                    .hits
+                    .iter()
+                    .find(|hit| hit.target == Target::Hud(i))
+                    .map(|hit| hit.rect)
+                    .unwrap_or_else(|| self.hud_rect(i));
                 self.drag = Some(Drag {
                     target: Target::Hud(i),
-                    offset: [mouse[0] - r.0, mouse[1] - r.1],
+                    offset: if HUDS[i].section == "drt" && self.editor_filter == Some("drt") {
+                        [mouse[0] - (r.0 + 3.0), mouse[1] - (r.1 + 2.0)]
+                    } else {
+                        [mouse[0] - r.0, mouse[1] - r.1]
+                    },
                     slider: None,
                 });
             }
@@ -579,6 +690,11 @@ impl Screen {
     }
     fn hud_rect(&self, i: usize) -> Rect {
         let h = HUDS[i];
+        if h.section == "drt" {
+            let settings = crate::drt::Settings::load(&self.value["drt"]);
+            let [x, y, scale] = crate::drt::hud_position(self.size, settings.pos);
+            return Rect(x, y, h.size[0] * scale, h.size[1] * scale);
+        }
         if h.section == "mask_hud" {
             let [x, y, w, height] = crate::mask_hud::rect(
                 &crate::mask_hud::Settings::load(&self.value["mask_hud"]),
@@ -589,6 +705,13 @@ impl Screen {
         if let Some(key) = h.section.strip_prefix("skysoft_layout/") {
             let [x, y, w, height] = crate::skysoft_layout::editor_rect(key, &self.value, self.size);
             return Rect(x, y, w, height);
+        }
+        if let Some(timer) = crate::odin_tick_timers::TIMERS
+            .iter()
+            .find(|timer| timer.layout == h.section)
+        {
+            let [x, y, scale] = timer.position(&self.value["boss_overlays"]["odin_tick_timers"]);
+            return Rect(x, y, h.size[0] * scale, h.size[1] * scale);
         }
         let x = number(
             &self.value,
@@ -748,6 +871,13 @@ impl Screen {
         }
         self.guides.clear();
     }
+    fn scale_drt(&mut self, host: &dyn ClientHost, step: f32) {
+        let current = crate::drt::Settings::load(&self.value["drt"]).pos[2];
+        let next = (((current + step) * 100.0).round() / 100.0)
+            .clamp(crate::drt::HUD_SCALE[0], crate::drt::HUD_SCALE[1]);
+        self.commit(host, &[("/drt/scale".to_owned(), json!(next))]);
+    }
+
     pub(super) fn scroll(
         &mut self,
         host: &dyn ClientHost,
@@ -755,6 +885,10 @@ impl Screen {
         amount: f64,
         horizontal: f64,
     ) {
+        if let Some(drt) = &mut self.drt {
+            drt.scroll(mouse, amount);
+            return;
+        }
         if let Some(profile) = &mut self.profile {
             profile.scroll(mouse, amount);
             return;
@@ -767,13 +901,27 @@ impl Screen {
             if amount == 0.0 {
                 return;
             }
+            if self.editor_filter == Some("drt") {
+                self.scale_drt(host, if amount > 0.0 { 0.1 } else { -0.1 });
+                return;
+            }
             if let Some(Target::Hud(i)) = self.hovered(mouse) {
                 let h = HUDS[i];
+                if h.section == "drt" {
+                    self.scale_drt(host, if amount > 0.0 { 0.1 } else { -0.1 });
+                    return;
+                }
                 if h.scale.is_empty() {
                     return;
                 }
                 let path = format!("/{}/{}", h.section, h.scale);
-                let s = (number(&self.value, &path, h.fallback[2])
+                let current_scale = self.hud_rect(i).2 / h.size[0];
+                let default_scale = if h.section.starts_with("boss_overlays/odin_tick_timers/") {
+                    current_scale
+                } else {
+                    h.fallback[2]
+                };
+                let s = (number(&self.value, &path, default_scale)
                     + if amount > 0.0 { 0.1 } else { -0.1 })
                 .clamp(0.2, 5.0);
                 self.commit(host, &[(path, json!(s))]);
@@ -821,6 +969,13 @@ impl Screen {
             self.deferred_close = true;
             return true;
         }
+        if let Some(drt) = &mut self.drt {
+            if drt.key(key) {
+                self.drt = None;
+                self.deferred_close = true;
+            }
+            return true;
+        }
         if self.inventory_editor {
             if crate::inventory_buttons::editor_key(host, key, modifiers) {
                 self.inventory_editor = false;
@@ -852,6 +1007,28 @@ impl Screen {
             return true;
         }
         if self.editor {
+            if self.editor_filter == Some("drt") {
+                match key {
+                    "key.keyboard.equal" | "key.keyboard.keypad.add" => self.scale_drt(host, 0.1),
+                    "key.keyboard.minus" | "key.keyboard.keypad.subtract" => {
+                        self.scale_drt(host, -0.1)
+                    }
+                    "key.keyboard.0" | "key.keyboard.keypad.0" => {
+                        self.commit(host, &[("/drt/scale".to_owned(), json!(1.0))])
+                    }
+                    "key.keyboard.escape" | "key.keyboard.enter" | "key.keyboard.keypad.enter" => {
+                        self.mouse_released(host);
+                        self.editor = false;
+                        self.editor_filter = None;
+                        self.hits.clear();
+                        if std::mem::take(&mut self.drt_move_return) {
+                            self.drt = Some(crate::drt_ui::View::new(crate::drt_ui::Page::Overlay));
+                        }
+                    }
+                    _ => {}
+                }
+                return true;
+            }
             if key == "key.keyboard.s" {
                 self.snapping ^= true;
                 self.guides.clear();
@@ -934,6 +1111,10 @@ impl Screen {
         true
     }
     pub(super) fn char_typed(&mut self, host: &dyn ClientHost, c: char) {
+        if let Some(drt) = &mut self.drt {
+            drt.char_typed(c);
+            return;
+        }
         if let Some(profile) = &mut self.profile {
             profile.char_typed(c);
             return;
@@ -1004,6 +1185,33 @@ impl Screen {
         market: &crate::economy::Market,
     ) {
         self.init(host);
+        if self.editor && self.editor_filter == Some("drt") {
+            paint::clear();
+            self.size = draw.size();
+            self.mouse = mouse;
+            let [x, y, w, h] =
+                crate::drt::draw_move(draw, &crate::drt::Settings::load(&self.value["drt"]));
+            self.hits.clear();
+            if let Some(index) = HUDS.iter().position(|hud| hud.section == "drt") {
+                self.hit(
+                    Rect(x - 3.0, y - 2.0, w + 6.0, h + 4.0),
+                    Rect(0.0, 0.0, self.size[0], self.size[1]),
+                    Target::Hud(index),
+                );
+            }
+            return;
+        }
+        if let Some(drt) = &mut self.drt {
+            paint::clear();
+            drt.draw(
+                host,
+                draw,
+                mouse,
+                market,
+                &crate::drt::Settings::load(&self.value["drt"]),
+            );
+            return;
+        }
         if let Some(profile) = &mut self.profile {
             paint::clear();
             let enchant_colors = self.value["inventory_features"]["enchant_colors"]
@@ -1156,7 +1364,7 @@ impl Screen {
                             paint.border(rect, 4.0, false);
                             self.hit(rect, paint.clip, Target::Item(p, g, i));
                         }
-                        Kind::HudEditor(_) => {
+                        Kind::HudEditor(_) | Kind::DrtPage(_) => {
                             let rect = Rect(x + 8.0, y + 6.0, WIDTH - 16.0, ROW - 12.0);
                             paint.border(rect, 4.0, false);
                             self.hit(rect, paint.clip, Target::Item(p, g, i));
@@ -1287,7 +1495,7 @@ impl Screen {
             }) {
                 continue;
             }
-            if !move_only && !self.boolean(HUDS[i].gate) {
+            if self.editor_filter.is_none() && !self.boolean(HUDS[i].gate) {
                 continue;
             }
             let r = self.hud_rect(i);

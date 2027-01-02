@@ -1,32 +1,34 @@
 # SkyCore — tracker d’optimisation
 
-## Migration Horizon 26.4.1 — 27 décembre 2026
+## Validation de la branche Horizon 26.3
 
-- SDK `050b304`, catalogue `4b21053`, Rust 1.99.1. Le SDK précédent n’est plus
-  proposé par la liste officielle pour les nouveaux builds.
-- Build natif Linux `native-050b304-8d5536757a5d` : `skyblock_core` chargé et
-  aucun mod omis. Démarrage en monde local isolé et ouverture du menu F8 réussis.
-- 290 tests Rust réussis, deux ignorés ; formatage et contrôle du dépôt réussis.
-  Les quatre tests du cache de diagnostic retiré ont été supprimés avec lui :
-  Horizon construit désormais le diagnostic d’objet en cas de crash.
-- Les hooks du HUD, des cartes, du pointeur et des terminaux ont été adaptés.
-  Horizon gère désormais la présence simultanée de plusieurs dragons ;
-  SkyCore conserve le rendu des contours M7. Hypixel et Windows restent à
-  valider avec ce build.
+- La branche utilise Horizon natif `7ec3f5b`. Voir le
+  [guide d’installation](INSTALL.md) pour Linux et Windows.
+- Les corrections Slime, portes, libellés de carte et Custom Scoreboard
+  passent la suite Linux (**324 réussis, 2 ignorés**), avec des régressions
+  sur le relevé Slime à trois tuiles, l’ordre du scoreboard de donjon,
+  l’horloge et les Bits. La session en cours utilise encore le build précédent.
+- Le réglage d’avance de Goldor et le recalage au ping de réception de
+  l’avertissement passent la même suite. Les anciens journaux donnent la
+  cadence des impacts à la seconde ; le journal de phase par impact permet
+  une mesure plus fine sur le prochain run, sans attendre la fin de Goldor.
+- Le panneau Custom Scoreboard reprend les événements dans l’ordre du
+  preset Prism, les monnaies par île, le format co-op et les seuils du
+  carquois. Régressions sur les lignes et leur ordre : **326 tests réussis,
+  2 ignorés**. Une comparaison graphique du même instantané entre le
+  client Java et Horizon reste nécessaire pour conclure à l’identité.
+- Sur Linux x86-64 : SDK, format, hygiène, géométrie et tests Cargo validés
+  (**321 réussis, 2 ignorés**). Le build natif public
+  `native-7ec3f5b-65d9773c6e62` a compilé avec le hook Arrow Align.
+- Les tests couvrent notamment les rotations Arrow Align et leurs
+  confirmations différées, les cycles Goldor et PY, le rappel Draft, la
+  géométrie des portes, les rôles Spirit Leap et l’interpolation Blood Camp.
+  Les 30 pads de Teleport Maze ont été comparés dans l’ordre au JAR Odin 0.3.6.
+- Le premier impact de Goldor, le clic accroupi sur le dispositif terminé
+  et le rendu des overlays restent à vérifier en partie. Windows et macOS
+  n’ont pas été validés en client natif.
 
-### Correctifs après essai sur Hypixel
-
-- Sur 26.4.1, le client ne pouvait plus lire les tables SkyCore via la pile
-  de datapacks du serveur. Salles, waypoints, variantes d’objets et réglages
-  par défaut sont maintenant disponibles dans le mod lui-même.
-- Detexturify restaure les modèles avant les caches d’objets tenus et de
-  l’inventaire. Dans un coffre isolé, le modèle Hyperion restauré est
-  identique pixel par pixel à une épée de fer vanilla.
-- Le test isolé reconnaît une salle Blaze de test et classe deux cibles,
-  avec ou sans glyphe de rang. Le Quiz, le rappel Draft, le clic dans la
-  vue Leap vanilla de secours et l’ouverture de F8 ont aussi été vérifiés.
-
-## Reprise immédiate
+## Reprise de l’audit d’origine (historique)
 
 - **Point d’entrée actuel** : ce tracker et son journal G1–G8. `docs/HANDOFF_SOL.md` et `docs/AUDIT_PREP.md` décrivent le plan Item List d’origine ; leurs numéros de ligne et leur ordre de reprise S1–S7 sont historiques.
 - **État au démarrage de l’audit (21-12-2026 02:10 CET)** : branche `master`, HEAD `ba4b2be` (`feat: add passive dungeon boss overlays`). Le dépôt contenait déjà de nombreuses modifications et fichiers non suivis ; elles sont préexistantes et n’ont pas été écrasées. Aucun commit ni push n’a été effectué par cette préparation.

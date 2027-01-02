@@ -1,5 +1,10 @@
 # Windows portability
 
+These notes apply to `horizon-26.3` (Minecraft 26.3, Horizon `7ec3f5b`, Rust
+1.99.1). The [Windows installation steps](INSTALL.md#part-2--windows-copy-paste-path)
+are experimental. The local developer SDK procedure was verified only on
+Linux x86-64; a Linux SDK or game binary cannot be reused on Windows.
+
 ## SkyBlock stutter with high average FPS
 
 ### SkyCore costs found by source review
@@ -63,8 +68,10 @@ implementation status and runnable commands take precedence over that audit.
 - SDK bootstrap and native staging share the same directory-link helper:
   Windows uses junctions without requiring Developer Mode; Linux uses symlinks.
   The public-tree check detects Windows-reserved names and case collisions and
-  reads text with explicit UTF-8. GitHub CI runs the pinned source tests on
-  Windows and Linux; it does not validate the Windows native client.
+  reads text with explicit UTF-8. Initial Windows SDK checkouts enable Git
+  long paths in that SDK's repository. GitHub CI runs the pinned source tests,
+  importer checks and a directory-link test with spaces, brackets and accented
+  characters on Windows and Linux. It does not validate the Windows native client.
 - `cargo check --locked --target x86_64-pc-windows-msvc --tests` passed
   from Linux with Rust 1.99.1 and the official MSVC target standard library.
   This checks the Windows Rust source and dependency selection, without
@@ -77,8 +84,8 @@ implementation status and runnable commands take precedence over that audit.
 - The inventory overlay adds reviewed Enhanced Storage PNG sprites under
   `assets/skyblock_core/textures/gui/sprites/storage_overlay/`; their
   provenance and GPL-3.0-only notice are in `licenses/enhanced_storage/`.
-- Windows SDK availability, junction execution, native linking and in-game
-  behavior still require Windows verification. No Windows build was run.
+- A Windows native SDK or local prebuild, native linking and in-game behavior
+  still require separate validation. The Windows CI job tests the source SDK.
 
 The beginner procedure is [`INSTALL.md`](INSTALL.md), the agent prompt is
 [`AGENT_SETUP.md`](AGENT_SETUP.md), and the publication gate is
@@ -86,7 +93,7 @@ The beginner procedure is [`INSTALL.md`](INSTALL.md), the agent prompt is
 [`README.md`](../README.md).
 
 **Windows is not a supported or validated target yet.** The reference target
-is Minecraft 26.4.1, Horizon revision `050b304`, on Linux x86-64. The runtime
+is Minecraft 26.3, Horizon revision `7ec3f5b`, on Linux x86-64. The runtime
 mostly uses Horizon's `ConfigPath` and compile-time bundled resources, but
 there are platform-specific clock APIs and a Linux-only graphical harness.
 
@@ -207,17 +214,19 @@ forward-slash keys. Filesystem paths handled by Rust/Python should use
 From the repository root in PowerShell, with Python and Cargo installed:
 
 ```powershell
+py -3 .\tools\bootstrap_sdk.py
 py -3 .\tools\test_geometry.py
 # Or, if your PowerShell policy permits running local scripts:
 .\tools\test_geometry.ps1
 ```
 
-The default is the pinned SDK under `%APPDATA%\horizon-launcher` (or
-`HORIZON_LAUNCHER_HOME`). If the launcher data was moved, pass the actual
+The runner reuses the repository SDK prepared by `bootstrap_sdk.py`. If it
+is absent, the runner looks for the pinned SDK under `%APPDATA%\horizon-launcher`
+(or `HORIZON_LAUNCHER_HOME`). You can also pass the actual
 `crates\horizon-mod-api` directory as the first argument. Verify that the
-launcher can select `nightly-2026-12-27-050b304` before using it. Linux callers can
+explicit path points to revision `7ec3f5b` before using it. Linux callers can
 continue using `bash tools/test_geometry.sh` with the same optional argument.
-Neither command fetches the SDK or substitutes for `native-build`.
+The geometry runner itself does not fetch the SDK or substitute for `native-build`.
 
 ### Python and Java command equivalents
 
@@ -301,11 +310,11 @@ the native mod.
 1. Provision the pinned SDK on Windows 10/11 x86-64. Run the geometry
    runner and official launcher build there, then verify the native library,
    mixin loading, the F8 panel, settings persistence and native TLS.
-2. Exercise checkout and SDK paths containing spaces and non-ASCII characters,
-   long paths, a moved launcher data folder and a Windows account without
-   Developer Mode. Add a Windows CI job once the pinned SDK provisioning is
-   reproducible.
-3. Finish explicit UTF-8 I/O in the remaining importer files. Leave resource
+2. Exercise Windows native builds with long checkout paths, a moved launcher
+   data folder and a Windows account without Developer Mode. The CI path test
+   already covers staging with special characters and checks that cleanup
+   preserves the SDK.
+3. Keep explicit UTF-8 I/O in importers. Leave resource
    identifiers, ZIP member names, Cargo manifest keys and Horizon `ConfigPath`
    entries slash-separated. For new Rust OS file arguments, compose `PathBuf`
    with `join`; use `var_os` for an externally supplied path rather than
@@ -316,7 +325,8 @@ the native mod.
 
 ## Validation boundary
 
-Linux unit tests, geometry and the native build passed on the published tree;
-see [`OPTIMIZATION_TRACKER.md`](OPTIMIZATION_TRACKER.md) for the build tag and
-results (`native-7ec3f5b-09d775d9229e`, 268 passed / 2 ignored). The Windows
-junction path, compiler and game have not been run.
+The refreshed branch passed 306 tests (2 ignored), geometry, and the Linux
+x86-64 native build. See [`OPTIMIZATION_TRACKER.md`](OPTIMIZATION_TRACKER.md)
+for the validation record. For Windows source checks, use the result of the
+Windows job on the commit being installed. Windows native and macOS runtime
+validation have not been performed.

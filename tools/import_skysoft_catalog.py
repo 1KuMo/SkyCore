@@ -37,5 +37,6 @@ with zipfile.ZipFile(jar) as archive:
                     "minecraft:profile": {"properties": [{"name": "textures", "value": metadata["texture"]}]},
                 },
             })
-output.write_text(json.dumps(entries, ensure_ascii=False, separators=(",", ":")) + "\n")
+output.write_text(json.dumps(entries, ensure_ascii=False, separators=(",", ":")) + "\n",
+                  encoding="utf-8", newline="\n")
 print(f"Imported {len(entries)} variant entries into {output}")

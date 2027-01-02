@@ -1,11 +1,117 @@
 # Port map
 
+## Branche Horizon 26.3
+
+Cette branche reprend les fonctionnalités SkyCore publiées après la migration
+en gardant le moteur et le protocole natifs de Horizon 26.3. Le HUD Prism lit
+le scoreboard et les skins Tab déjà disponibles côté client ; Bigger Heads
+redimensionne le modèle GUI après son rendu par Horizon 26.3.
+
+Le port conserve aussi Spirit Leap, Croesus, les alertes 270/300, les sons et
+timers de masques, la porte Fairy rose et les solveurs de puzzles. Les tables
+de salles embarquées servent de repli quand les données du client manquent.
+Voir le [tracker](OPTIMIZATION_TRACKER.md#validation-de-la-branche-horizon-263)
+pour la validation de ce build et le [guide](INSTALL.md) pour le lancer.
+
+**F8 → Boss Overlays** : Goldor Tick (60 ticks) et Storm PY (70 ticks à
+partir de la première des deux annonces de Storm : 55 d’Odin 0.3.6 + 15) sont activés
+par défaut. Goldor Start (64 ticks), Storm Pad, Lightning (520 ticks),
+Storm Ticks, Professor Fire Freeze et Server Lag sont optionnels. Chaque
+compteur a son interrupteur et son bouton **Move / Resize** : déplacer
+avec la souris et redimensionner à la molette. Les compteurs lisent les
+répliques serveur avant les filtres de chat et avancent uniquement sur
+les pings non nuls ; un nouveau monde les réinitialise. Le format par
+défaut est en secondes, comme Odin ; les préférences existantes sont conservées.
+Goldor démarre son cycle de 60 ticks dès « Who dares trespass into my
+domain? », comme Odin, NoammAddons et NoFrills. **Goldor Tick → Advance Cue
+(ticks)** avance le repère sans changer la cadence. Avec l’avance par
+défaut de 3 ticks, les zéros arrivent à 57, 117, 177 et 237 pings non nuls
+avant tout avertissement. L’ancien réglage `goldor_offset` n’est pas repris.
+Après un avertissement de la barrière, le recalage utilise le ping courant
+plutôt que le suivant. Les doublons rapprochés et les messages de masque
+seuls ne décalent pas le cycle. Le journal relève l’écart de phase à chaque
+impact confirmé ; les journaux antérieurs, à la seconde, ne suffisent pas
+pour mesurer l’avance exacte nécessaire en jeu.
+
+- **Portes du Blood Rush** : les passages verrouillés sont recherchés sur le
+  périmètre de la salle actuelle, sur toutes ses tuiles reconnues ou sur la
+  tuile du joueur tant que le reste est inconnu. La porte Fairy reste rose
+  et disparaît à l’entrée dans Fairy. Les clés alimentent l’état rouge/vert.
+- **Slime et carte** : le relevé `U` confirme les trois tuiles et la clay NE.
+  Sans coffre concordant, le pivot des secrets de Slime est au coin opposé
+  (SW dans ce relevé), comme le montrait un relevé antérieur avec coffre.
+  Les noms et les compteurs de secrets sont ancrés aux tuiles de la carte ;
+  le pivot des waypoints ne déplace pas ces libellés.
+- **Spirit Leap** : les têtes du menu serveur restent utilisables même
+  si le Tab n’a pas encore donné la classe locale ou le roster complet.
+  Les classes connues restent sous les têtes si le menu serveur est conservé.
+- **Teleport Maze** : le solveur Odin 0.3.6 utilise les 30 pads ordonnés,
+  position et orientation des téléportations serveur, candidats et tracer.
+  Les mêmes volumes d’intersection déterminent les pads visités et le
+  classement du prochain pad. Les pads visités sont rouges et masqués
+  par les murs ; les candidats vert/orange et le tracer restent visibles
+  à travers les murs, comme dans Odin.
+- **Blood Camp** : les distances et le timing d’Odin restent inchangés.
+  Le point d’arrivée se fond sur 100 ms et un changement de prédiction
+  repart de la position affichée, même si plusieurs paquets arrivent
+  entre deux images.
+- **Arrow Align** : sur le tableau 5×5 F7/M7, maintenir sa touche
+  d’accroupissement laisse passer les clics manuels même après résolution.
+  Après sept rotations depuis la position finale, le solveur réaffiche un
+  clic restant dès réception de la rotation serveur. Debout, la protection
+  tient toujours compte des clics en attente.
+
+**F8 → Dungeons → Puzzle Solvers → Draft Reminder** reconnaît les deux
+formats d’échec de NoammAddons, dont une mauvaise réponse à Oruo. Le rappel
+local reste visible dans chaque onglet de chat. Seul un clic sur le bouton
+envoie `/gfs ARCHITECT_FIRST_DRAFT 1` pour récupérer un Draft du Dungeon Sack.
+
+**F8 → Boss Overlays → Livid Helper** reprend le solveur d’Odin 0.3.6 en
+F5/M5 : la laine en `(5, 108, 43)` désigne le clone à encadrer. Les autres
+clones ne reçoivent pas les boîtes génériques. Le compte à rebours
+d’invulnérabilité de 340 ticks est optionnel et déplaçable.
+
+Dans **Diagonal**, deux relevés de diagnostic retrouvaient bien les trois
+tuiles, l’orientation et les secrets. Le masquage automatique ne traite
+plus une lecture d’entités indisponible comme une disparition et distingue
+les chauves-souris des objets au sol. `U` indique aussi combien de repères
+de la salle sont déjà masqués.
+
 L’[architecture](ARCHITECTURE.md) indique les modules actuels, et le
 [tracker](OPTIMIZATION_TRACKER.md) donne le build et les résultats de validation
 de référence. Les notes datées ci-dessous décrivent leurs propres snapshots :
 « non compilé » dans un lot ancien ne décrit pas le build natif actuel.
 
 ## Croesus et Bigger Heads
+
+**Dungeon Run Tracker 1.2.2 (Vyriv, MIT)** : adaptation native de
+`DungeonEntrySignals`, `KuudraChatLines`, `RewardChatBlock`, des menus de
+récompense et des cinq onglets. F8 → Dungeon Run Tracker et `/drt` ouvrent
+`Overview`, `Loot`, `Runs`, `Overlay`, `Settings`. Les dimensions, la
+navigation, les cartes, les colonnes de loot et les couleurs par défaut
+reprennent les constantes de `DrtScreen` et `MainWindowLayout`. Le HUD et
+son aperçu partagent le rendu des segments d'`OverlayLayouts`. Le suivi repose sur les
+messages système, les emplacements du coffre et les prix SkyCore. L'historique
+est conservé dans `skyblock_core/drt_history.json`. Le bouton Reset All du HUD
+remet à zéro les compteurs de session sans effacer l'historique.
+Dans `Overview`, `Metric` ouvre les cinq choix de DRT 1.2.2 : `Cumulative Profit`,
+`Profit per Day`, `Runs Completed`, `Run Times` et `Profit per Run`.
+Les quatre périodes restent sélectionnables même en mode compact. Le profit
+par run requiert un lien confirmé entre le run et le coffre.
+`/drt overlay` permet de régler la taille du HUD de 20 à 200 %.
+`/drt croesus` affiche la dernière page reçue et les coffres du dernier run
+consulté. Les aperçus Croesus ne sont pas ajoutés au loot confirmé.
+
+Un aperçu ne produit pas d'entrée : le message serveur confirme l'ouverture.
+Une ouverture historique via Croesus n'est pas rattachée arbitrairement au
+dernier run du même étage. Les prix et coûts inconnus sont affichés comme
+indisponibles. Le Fancy Menu remplace les aperçus Croesus reconnus par le
+panneau centré de 236 pixels. Ses boutons renvoient uniquement le clic manuel
+vers le bouton serveur vérifié ; sinon l'inventaire natif reste disponible.
+Les thèmes personnalisés, la saisie manuelle Fabric, l'éditeur de texte
+Custom et les services en ligne ne sont pas inclus. La géométrie de référence
+est vérifiée hors jeu ; l'anticrénelage Horizon et les captures côte à côte
+sur Hypixel ne sont pas validés pixel pour pixel.
 
 - **Croesus — liste des runs** : états de SkyHanni 9.10.0 et de Skyblocker
   6.12.0-beta.3 dessinés sous les têtes, avec la coche Kismet par-dessus.
@@ -97,15 +203,6 @@ avec le corps `update_world` de la révision épinglée ; ceci ne remplace pas
 la compilation native complète.
 Le libellé utilisateur F8 devient **SkyCore user** ; les crédits restent inchangés.
 
-## Rebond dans la lave F7/M7 — compatibilité Horizon
-
-Le [patch Horizon optionnel](DEVELOPMENT.md#optional-horizon-2641-lava-exit-patch)
-réévalue la profondeur de lave après le déplacement ascendant sur les sessions
-distantes, sans forcer le protocole de connexion. Il est distinct de **Lava to
-Water** et du build SkyCore standard. Le test de mouvement confirme
-l’amortissement attendu avec la même impulsion serveur. Le rebond corrigé
-avec la négociation automatique reste à valider sur Hypixel.
-
 ## Performances de l'inventaire — cache ciblé, à valider en jeu
 
 La capture locale confirme un goulot CPU et non un plafond FPS :
@@ -179,9 +276,26 @@ et contrôle sans surlignage dans un coffre ordinaire.
   Horizon rend le sprite du pack avec son pipeline normal.
 - **F8 → HUD & Layout → Custom Scoreboard** : à droite, centré en hauteur,
   avec fond noir translucide arrondi et ombre de texte comme dans
-  Custom Scoreboard 1.14.2. Les champs disponibles du scoreboard et du
-  Tab sont réordonnés ; les lignes serveur inconnues restent visibles.
-  Les actions Java et les données de compte non reçues ne sont pas importées.
+  Custom Scoreboard 1.14.2. Les lignes visibles du scoreboard courant sont
+  lues dans l’ordre serveur avant d’appliquer l’ordre des sections Prism.
+  Les détails d’objectif et d’événement restent groupés et les lignes
+  inconnues restent visibles. Le port reprend la date locale du lobby,
+  l’heure SkyBlock à deux chiffres (lissée si l’horloge concorde avec le
+  serveur), et regroupe clés, progression, coéquipiers et dragons en
+  donjon. Les champs confirmés dans la section Info du Tab complètent
+  l’île, le type de profil et la banque. Le maire, le ministre et leurs
+  avantages viennent de l’API publique Hypixel ; la fin du mandat suit le
+  calendrier SkyBlock (27 du troisième mois). La réserve de Bits est lue
+  dans le menu Booster Cookie et diminue des gains observés dans ce monde.
+  Le preset ordonne les événements par île et réintègre les widgets actifs
+  du Tab, les monnaies attendues même à zéro, les banques co-op au format
+  personnel/co-op et le carquois (couleurs par seuil et `∞` avec la
+  Skeleton Master Chestplate). Les libellés, lignes de 9 px, marges de 5 px
+  et coins de rayon 5 suivent la référence 1.14.2/Olympus. Hors SkyBlock,
+  le panneau natif garde la main. Les actions Java et certaines données
+  persistées côté SkyBlockAPI (dont les rotations de Jerry et le détail des
+  bonbons de Spooky) restent hors du port. La comparaison pixel à pixel
+  dans un même état de jeu reste à faire.
 - **F8 → HUD & Layout → Skyblocker Custom Tab** : Tab vanilla par défaut ;
   maintenir **M** avec la touche de liste des joueurs ouvre la vue
   personnalisée, style Minimal centré à 91 %, avec cartes de zone et de
@@ -1289,7 +1403,7 @@ reçoit ses observations client via le mixin natif passif décrit plus haut.
 | Ice Path | Odin/Skyblocker board traversal | `ice_path_solution` | Désactivé par défaut (`puzzle_solvers.ice_path=false`) à la demande ; aucune logique active de rendu ou d'interaction. |
 | Quiz | NoammAddons `QuizSolver` et `quizSolutions.json` | `puzzle_quiz.rs` | Le chat système détermine la réponse dès réception du choix correspondant, indépendamment de la détection de la salle. L'année SkyBlock est calculée selon la formule Noamm. Le HUD affiche la lettre et le texte ; une seule boîte verte apparaît lorsque l'orientation de la salle est connue. Les coordonnées Noamm relatives au centre sont converties en coordonnées de coin déjà vérifiées dans Horizon. Les transitions d'Oruo effacent l'ancien choix. Pas de clic automatique ni de blocage. Cette révision n'a pas été compilée ni testée en jeu. |
 | Water Board | Skyblocker `WaterboardOneFlow`, `Waterboard.LeverType` et NoammAddons `WaterBoardSolver` / `waterSolutions.json` | `water_room_local`, `scan_water_board_state`, `observe_water_click` | Les offsets NoammAddons sont relatifs au **centre**, contrairement au coin Skyblocker employé par `project_room_block` : `(x,z) += (15,15)`. Ainsi `gate(0,56,4)→(15,56,19)`, `pattern(-1,77,12)→(14,77,27)`, et les sept leviers coïncident avec les `leverPos` Skyblocker (`quartz=(20,61,20)`, `water=(15,60,5)`). Scan à hauteur exacte y56/77/78, les sept blocs levier doivent être réellement lisibles ; pas de fallback inventé. Séquence JSON conservée, clics et début d'eau conservés entre rescans du même pattern/gates, texte « CLICK/attendre » à partir de l'heure client indicative ; **pas d'horloge serveur exposée**, donc timing à valider en jeu. Aucun clic automatique. |
-| Teleport Maze | NoammAddons `TeleportMazeSolver`, delta de position client | `scan_teleport_pads`, `record_teleport_jump` | Les `end_portal_frame` sont lus dans la projection. Un saut de position supérieur à 3 blocs observé par `client_tick_post` marque le pad d'arrivée visité en rouge ; les pads non visités restent verts. Aucun paquet n'est envoyé. |
+| Teleport Maze | Odin Fabric 0.3.6 `TPMazeSolver` | `src/teleport_maze.rs` | Les 30 pads sont vérifiés dans la salle. Les téléportations serveur fournissent la position et le regard ; la direction filtre les candidats, et le tracer vise un pad non visité du groupe. Aucun paquet n’est envoyé. |
 
 La question « How many Fairy Souls are there in Dungeon Hub? » ne déclenche
 plus une sortie des Catacombes : une réplique qui mentionne cette zone ne
@@ -1652,7 +1766,7 @@ l'instance `skyblock`. Le déclenchement réel des touches attend un essai en je
   `puzzle_solvers.{blaze,three_weirdos,tic_tac_toe,boulder,creeper_beams,quiz,ice_fill,ice_path,water_board,teleport_maze}`
   isolates those features; changes require a mod reload. Ice Path is disabled
   by default. Water Board remains visual-only because server-side lever timing
-  is unavailable, while Teleport Maze uses client position deltas.
+  is unavailable, while Teleport Maze uses server teleport packets and camera direction.
 - Horizon's native build **requires** the manifest SDK path
   `.horizon/sdk/api/crates/horizon-mod-api` (`E_SDK_SOURCE` for any other path).
   `bash tools/test_geometry.sh` creates an ignored local link to the matching

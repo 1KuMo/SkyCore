@@ -152,6 +152,7 @@ pub(super) struct Amount {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Xp {
+    Unknown,
     MaxedWithoutOverflow,
     Progress {
         /// XP within the displayed level, NOT lifetime XP.
@@ -227,6 +228,15 @@ fn level_curve(name: &PetName) -> Option<(String, u32, Vec<f64>, usize)> {
 impl Pet {
     pub fn level_progress(&self) -> Option<LevelProgress> {
         let (internal_name, maximum_level, levels, offset) = level_curve(&self.identity)?;
+        if self.xp == Xp::Unknown {
+            return Some(LevelProgress {
+                internal_name,
+                maximum_level,
+                total: None,
+                current: None,
+                needed: None,
+            });
+        }
         let level = self.identity.level;
         if level == 0 || level > maximum_level {
             return None;
@@ -342,7 +352,7 @@ impl Line {
 }
 
 fn name(line: &Line) -> Option<PetName> {
-    let tail = line.text.strip_prefix(" [Lvl ")?;
+    let tail = line.text.trim_start().strip_prefix("[Lvl ")?;
     let (level, mut pet) = tail.split_once("] ")?;
     let level: u32 = level.replace(',', "").parse().ok()?;
     if level == 0 {
@@ -487,14 +497,34 @@ pub(super) fn observe(lines: &[Text]) -> Observation {
     })
 }
 
+fn identity_only(lines: &[Text]) -> Option<Pet> {
+    let mut headers = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| Line::from_text(line).text.trim() == "Pet:");
+    let (index, _) = headers.next()?;
+    if headers.next().is_some() {
+        return None;
+    }
+    let display = lines.get(index + 1)?.clone();
+    let identity = name(&Line::from_text(&display))?;
+    Some(Pet {
+        identity,
+        display,
+        held_item: None,
+        xp: Xp::Unknown,
+    })
+}
+
 /// Session-local input, deliberately not a replacement for Skysoft's full
-/// profile/UUID storage reconciliation. Never carries data across LevelRef
-/// changes (the containing Hud is reset there), and never invents missing XP.
+/// profile/UUID storage reconciliation. Keeps positive evidence across island
+/// changes, and never invents missing XP.
 #[derive(Default)]
 pub(super) struct Tracker {
     observed: Option<(Instant, Observation)>,
     progress: Option<LevelProgress>,
     expected: Option<(Instant, PetName)>,
+    despawned: Option<PetName>,
     visual: Option<VisualEvidence>,
 }
 #[derive(Clone)]
@@ -512,14 +542,33 @@ impl Tracker {
             observed: None,
             progress: None,
             expected: None,
+            despawned: None,
             visual: None,
         }
     }
     pub fn update(&mut self, lines: &[Text], now: Instant) {
-        let observed = observe(lines);
+        let mut observed = observe(lines);
+        if observed == Observation::Missing {
+            let Some(pet) = identity_only(lines) else {
+                return;
+            };
+            if self
+                .current(now)
+                .is_some_and(|known| known.identity == pet.identity)
+            {
+                return;
+            }
+            observed = Observation::Present(pet);
+        }
+        if matches!((&observed, &self.despawned), (Observation::Present(pet), Some(previous)) if same_equipped(&pet.identity, previous))
+        {
+            return;
+        }
+        self.despawned = None;
         if let Some((at, wanted)) = &self.expected {
             if now.saturating_duration_since(*at) <= Duration::from_secs(5) {
-                if !matches!(&observed,Observation::Present(p) if same_visual(&p.identity,wanted)) {
+                if !matches!(&observed,Observation::Present(p) if same_equipped(&p.identity,wanted))
+                {
                     // A chat/menu assertion takes precedence over a stale Tab.
                     return;
                 }
@@ -544,11 +593,11 @@ impl Tracker {
         };
         self.observed = Some((now, observed));
     }
-    pub fn current(&self, now: Instant) -> Option<&Pet> {
-        let (at, Observation::Present(pet)) = self.observed.as_ref()? else {
+    pub fn current(&self, _now: Instant) -> Option<&Pet> {
+        let (_, Observation::Present(pet)) = self.observed.as_ref()? else {
             return None;
         };
-        (now.saturating_duration_since(*at) < Duration::from_millis(500)).then_some(pet)
+        Some(pet)
     }
     pub fn resolved(&self, now: Instant) -> Option<(&Pet, &LevelProgress)> {
         Some((self.current(now)?, self.progress.as_ref()?))
@@ -562,11 +611,21 @@ impl Tracker {
     /// Only call for server system messages, never arbitrary player chat.
     pub fn chat(&mut self, message: &Text, now: Instant) {
         let line = Line::from_text(message);
+        if line.text.starts_with("You despawned your ") {
+            let previous = self.current(now).map(|pet| pet.identity.clone());
+            *self = Self::new();
+            self.despawned = previous;
+            return;
+        }
+        if line.text.starts_with("Your profile was changed to: ") {
+            *self = Self::new();
+            return;
+        }
         let parsed = if let Some(rest) = line.text.strip_prefix("Autopet equipped your") {
             let Some(end) = rest.find('!') else {
                 return;
             };
-            if &rest[end..] != "! VIEW RULE" {
+            if !matches!(rest[end..].trim_end(), "!" | "! VIEW RULE") {
                 return;
             }
             let start = line.text.len() - rest.len();
@@ -582,22 +641,43 @@ impl Tracker {
             for (at, _) in &mut pet.colors {
                 *at += prefix.len();
             }
-            name(&pet)
+            name(&pet).map(|mut identity| {
+                identity.level = 0;
+                identity
+            })
         } else {
             None
         };
         if let Some(identity) = parsed {
-            self.expected = Some((now, identity));
-            self.observed = None;
-            self.progress = None;
-            self.visual = None;
+            self.despawned = None;
+            self.expected = Some((now, identity.clone()));
+            if self
+                .current(now)
+                .is_none_or(|pet| !same_equipped(&pet.identity, &identity))
+            {
+                let display = if identity.level == 0 {
+                    format!("§{}{}", identity.rarity.code(), identity.name)
+                } else {
+                    format!(
+                        "§7[Lvl {}] §{}{}",
+                        identity.level,
+                        identity.rarity.code(),
+                        identity.name
+                    )
+                };
+                let pet = Pet {
+                    identity,
+                    display: Text::literal(display),
+                    held_item: None,
+                    xp: Xp::Unknown,
+                };
+                self.progress = pet.level_progress();
+                self.observed = Some((now, Observation::Present(pet)));
+                self.visual = None;
+            }
         }
     }
     pub fn read_menu(&mut self, host: &dyn ClientHost, now: Instant) {
-        let Some(pet) = self.current(now) else {
-            return;
-        };
-        let identity = pet.identity.clone();
         let Some(title) = host.screen_title() else {
             return;
         };
@@ -608,16 +688,18 @@ impl Tracker {
         let Some(menu) = host.screen_menu() else {
             return;
         };
+        let Some(kinds) = menu.slot_kinds(host) else {
+            return;
+        };
         let mut candidates = Vec::new();
         for index in pet_menu_slots() {
+            if kinds.get(index) != Some(&MenuSlotKind::Storage) {
+                continue;
+            }
             let Some(stack) = menu.slot(host, index).flatten() else {
                 continue;
             };
-            if !stack
-                .lore(host)
-                .iter()
-                .any(|line| line.plain().contains("Click to despawn"))
-            {
+            if !active_pet_stack(host, &stack) {
                 continue;
             }
             let data = super::economy::custom_data(&stack);
@@ -638,41 +720,78 @@ impl Tracker {
             let Some(found) = name(&line) else {
                 continue;
             };
-            if found != identity || info["tier"].as_str() != Some(identity.rarity.key()) {
-                continue;
-            }
-            let Some(progress) = pet.level_progress() else {
-                continue;
-            };
-            if info["type"].as_str() != Some(progress.internal_name.as_str()) {
-                continue;
-            }
-            let Some(exp) = info["exp"].as_f64().filter(|v| v.is_finite()) else {
-                continue;
-            };
-            if let Some(total) = progress.total
-                && !(total..total + 1.0).contains(&exp)
-            {
+            if info["tier"].as_str() != Some(found.rarity.key()) {
                 continue;
             }
             let skin = info["skin"]
                 .as_str()
                 .filter(|s| !s.is_empty())
                 .map(|s| format!("PET_SKIN_{s}"));
-            if identity.skin_tag.is_some() != skin.is_some() {
-                continue;
-            }
-            candidates.push(VisualEvidence {
+            let mut pet = Pet {
                 identity: found,
+                display,
+                xp: Xp::Unknown,
+                held_item: stack
+                    .lore(host)
+                    .into_iter()
+                    .find(|line| line.plain().trim().starts_with("Held Item: ")),
+            };
+            if let Some((internal, maximum, levels, offset)) = level_curve(&pet.identity) {
+                if info["type"].as_str() != Some(internal.as_str()) {
+                    continue;
+                }
+                if let Some(exp) = info["exp"]
+                    .as_f64()
+                    .filter(|value| value.is_finite() && *value >= 0.0)
+                    && pet.identity.level <= maximum
+                    && let Some(prefix) =
+                        levels.get(offset..offset + pet.identity.level as usize - 1)
+                    && exp >= prefix.iter().sum::<f64>()
+                {
+                    pet.xp = Xp::Progress {
+                        current: Amount {
+                            value: exp - prefix.iter().sum::<f64>(),
+                            exact: true,
+                        },
+                        next: None,
+                        percentage: None,
+                    };
+                }
+            }
+            candidates.push((pet, skin, stack));
+        }
+        // Duplicate pets at the same level/XP are not interchangeable.
+        if candidates.len() == 1
+            && let Some((pet, skin, stack)) = candidates.pop()
+            && !self
+                .despawned
+                .as_ref()
+                .is_some_and(|previous| same_equipped(&pet.identity, previous))
+            && !self.expected.as_ref().is_some_and(|(at, wanted)| {
+                now.saturating_duration_since(*at) <= Duration::from_secs(5)
+                    && !same_equipped(&pet.identity, wanted)
+            })
+        {
+            if self.current(now).is_none_or(|observed| {
+                observed.identity != pet.identity || observed.xp == Xp::Unknown
+            }) || pet.xp != Xp::Unknown
+            {
+                self.progress = pet.level_progress();
+                self.observed = Some((now, Observation::Present(pet.clone())));
+            }
+            self.visual = Some(VisualEvidence {
+                identity: pet.identity,
                 skin,
                 stack,
             });
         }
-        // Duplicate pets at the same level/XP are not interchangeable.
-        if candidates.len() == 1 {
-            self.visual = candidates.pop();
-        }
     }
+}
+
+fn same_equipped(a: &PetName, b: &PetName) -> bool {
+    a.name.eq_ignore_ascii_case(&b.name)
+        && a.rarity == b.rarity
+        && (b.skin_tag.is_none() || a.skin_tag == b.skin_tag)
 }
 
 #[cfg(test)]
@@ -693,7 +812,18 @@ mod tests {
             now,
         );
         tracker.update(&elephant, now + Duration::from_secs(1));
-        assert!(tracker.current(now + Duration::from_secs(1)).is_none());
+        assert_eq!(
+            tracker
+                .current(now + Duration::from_secs(1))
+                .unwrap()
+                .identity
+                .name,
+            "Tiger"
+        );
+        assert_eq!(
+            tracker.current(now + Duration::from_secs(1)).unwrap().xp,
+            Xp::Unknown
+        );
         tracker.update(&tiger, now + Duration::from_secs(2));
         assert_eq!(
             tracker
@@ -783,16 +913,24 @@ mod tests {
         }
     }
     #[test]
-    fn missing_empty_and_incomplete_widgets_cannot_reuse_the_previous_pet() {
+    fn missing_widgets_keep_confirmed_pet_but_explicit_empty_clears_it() {
         let now = Instant::now();
         let mut tracker = Tracker::default();
         tracker.update(&lines(&["Pet:", " §6[Lvl 1] Tiger", " 0/100 XP"]), now);
         assert_eq!(tracker.current(now).unwrap().identity.name, "Tiger");
+        tracker.update(&[], now + Duration::from_secs(10));
+        assert_eq!(
+            tracker
+                .current(now + Duration::from_secs(10))
+                .unwrap()
+                .identity
+                .name,
+            "Tiger"
+        );
         tracker.update(&lines(&["Pet:", " No pet selected"]), now);
         assert!(tracker.current(now).is_none());
         for input in [
             lines(&["Pet:"]),
-            lines(&["Pet:", " §6[Lvl 1] Tiger", " "]),
             lines(&["Pet:", " §6[Lvl 1] Tiger", " 0/100 XP", "Pet:"]),
             lines(&["Other:", " §6[Lvl 1] Tiger", " 0/100 XP"]),
         ] {
@@ -819,7 +957,7 @@ mod tests {
                 exact: false
             }
         );
-        assert!(tracker.current(now + Duration::from_millis(500)).is_none());
+        assert!(tracker.current(now + Duration::from_millis(500)).is_some());
         for raw in [
             " -1/100 XP",
             " NaN XP",

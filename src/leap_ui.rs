@@ -329,7 +329,7 @@ pub(super) fn render(
         let target = assigned_names[i]
             .as_deref()
             .and_then(|name| leap::target_named(targets, name));
-        let displayed_role = target.map_or(role, |target| target.role);
+        let displayed_role = target.map_or(Some(role), |target| target.role);
         let highlight = leap::hit(layout.buttons[i], mouse)
             || target.is_some_and(|t| {
                 map_hover
@@ -340,10 +340,10 @@ pub(super) fn render(
         let half_font = (9. * scale) as i32 / 2;
         text(
             &mut paints,
-            displayed_role.name(),
+            displayed_role.map_or("?", leap::Role::name),
             [x + (w as i32 / 2) as f32, y + half_font as f32],
             scale,
-            displayed_role.color(),
+            displayed_role.map_or(0xffaaaaaa, leap::Role::color),
             true,
             host,
         );
@@ -425,6 +425,36 @@ pub(super) fn render(
     draw.gui_paint(&paints).ok()?;
     Some(View { menu, hits, keys })
 }
+
+pub(super) fn native_roles(
+    host: &dyn ClientHost,
+    draw: &mut dyn mod_api::DrawContext,
+    menu: mod_api::MenuRef,
+    targets: &[leap::Target],
+) {
+    let Some(boxes) = menu.slot_boxes(host) else {
+        return;
+    };
+    let mut paints = Vec::new();
+    for target in targets {
+        if let Some(role) = target.role
+            && let Some(Some([x, y, w, h])) = boxes.get(target.slot).copied()
+        {
+            text(
+                &mut paints,
+                role.name(),
+                [x + w / 2.0, y + h],
+                0.6,
+                role.color(),
+                true,
+                host,
+            );
+        }
+    }
+    if !paints.is_empty() {
+        let _ = draw.gui_paint(&paints);
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -433,13 +463,13 @@ mod tests {
         let mut targets = vec![
             leap::Target {
                 name: "First".into(),
-                role: leap::Role::Mage,
+                role: Some(leap::Role::Mage),
                 status: None,
                 slot: 12,
             },
             leap::Target {
                 name: "Second".into(),
-                role: leap::Role::Mage,
+                role: Some(leap::Role::Mage),
                 status: None,
                 slot: 14,
             },

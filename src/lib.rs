@@ -12,11 +12,12 @@ mod puzzle_ice_fill;
 mod puzzle_quiz;
 mod puzzle_tic_tac_toe;
 mod puzzle_water_board;
+mod teleport_maze;
 use dungeon_puzzles::{
     beams_render_pairs, blaze_stands, boulder_render_step, consume_boulder_click,
     handle_weirdo_npc_message, invalidate_beams_scope, invalidate_boulder_scope,
     invalidate_weirdos_scope, parse_npc_message, project_room_block, projection_scope,
-    record_teleport_jump, scan_beams_state, scan_boulder_state, scan_teleport_pads,
+    scan_beams_state, scan_boulder_state,
 };
 use dungeon_rooms::{
     detect_projection, door_bounds, door_color, dungeon_center, dungeon_origin, dungeon_tile,
@@ -37,6 +38,7 @@ use puzzle_water_board::{
     observe_water_click, scan_water_board_state, water_board_color, water_lever_key, water_pending,
     water_room_local,
 };
+pub use teleport_maze::observe as observe_maze_teleport;
 mod hud_parsing;
 use hud_parsing::{
     clean_zone_text, point_is_in_zone, tab_zone, tab_zone_kind, update_dungeon_keys,
@@ -75,6 +77,10 @@ pub use chat_tabs::{
 mod chat_timestamp;
 mod croesus_overlay;
 mod croesus_runs;
+mod drt;
+mod drt_fancy;
+mod drt_style;
+mod drt_ui;
 pub use blood_camp::{
     active as blood_camp_active, head_kind as blood_head_kind, moved as observe_blood_movement,
     ping as blood_server_ping, retain as retain_blood_entities,
@@ -104,6 +110,15 @@ pub fn hide_block_particles() -> bool {
     HIDE_BLOCK_PARTICLES.load(Ordering::Relaxed)
 }
 mod boss_hud;
+mod livid_helper;
+pub use livid_helper::{
+    WOOL as LIVID_WOOL, observe_blindness as observe_livid_blindness,
+    observe_wool as observe_livid_wool,
+};
+mod odin_tick_timers;
+pub use odin_tick_timers::observe_world_tick as odin_timer_world_tick;
+pub use odin_tick_timers::observed_chat as odin_timer_chat;
+pub use odin_tick_timers::server_ping as odin_timer_ping;
 mod party_finder_classes;
 mod terracotta_timer;
 pub use terracotta_timer::{
@@ -130,6 +145,7 @@ mod enchant_palette;
 mod inventory;
 mod inventory_perf;
 mod item_browser;
+pub mod item_crash_cache;
 mod item_tooltips;
 pub mod lava_to_water;
 mod leap;
@@ -141,6 +157,7 @@ mod menu_fps;
 mod prism_audio;
 pub mod prism_crosshair;
 mod prism_hud;
+mod skyblock_election;
 pub use prism_hud::observe_prism_tab_key;
 mod zoom;
 pub use devices::{observe_active_device_name, take_device_completion_title};
@@ -251,6 +268,8 @@ pub fn protected_drop_decision(
 
 static SKYBLOCK_SIDEBAR: Mutex<Option<(mod_api::LevelRef, Instant, bool)>> = Mutex::new(None);
 
+pub use prism_hud::{observe_sidebar as observe_prism_sidebar, observe_tab_skins};
+
 /// Passive scoreboard observer shared by dungeon timers and inventory availability.
 pub fn observe_dungeon_sidebar(level: mod_api::LevelRef, lines: &[String]) {
     dungeon_splits::observe_sidebar(level, lines);
@@ -275,8 +294,8 @@ use std::{
 
 use mod_api::{
     self, ClientHost, ClientPacketEvent, ClientParticleAddedEvent, ClientTickPostEvent,
-    CommandEvent, EntityOutlineEvent, Flow, GuiLayer, GuiLayerDrawEvent, Hooks,
-    RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderLevelStage,
+    CommandEvent, EntityOutlineEvent, Flow, GuiLayer, GuiLayerDrawEvent, Hooks, Identifier,
+    PackType, RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderLevelStage,
     RenderLevelStageEvent, Text, WorldDepth, WorldLine, WorldQuad, WorldText,
 };
 
@@ -600,6 +619,7 @@ struct Config {
     terminals: terminals::Settings,
     devices: devices::Settings,
     economy: economy::Settings,
+    drt: drt::Settings,
     leap_menu: bool,
     skysoft_pet: bool,
     skysoft_information: skysoft_server_info::Settings,
@@ -694,6 +714,7 @@ impl Default for Config {
             item_protection: true,
             slot_bindings: true,
             croesus_runs: true,
+            drt: drt::Settings::default(),
             tooltip_scroll: true,
             enchant_colors: true,
             profile_viewer: true,
@@ -882,14 +903,6 @@ struct IceSolverState {
     grid_key: Option<u64>,
     detected_cells: usize,
     diagnostic: String,
-}
-
-#[derive(Clone, Debug, Default)]
-struct TeleportMazeState {
-    scope: Option<(i32, i32)>,
-    status: SolverStatus,
-    pads: Vec<[i32; 3]>,
-    visited: HashSet<[i32; 3]>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1186,7 +1199,7 @@ fn dungeon_map_debug(host: &dyn ClientHost, level: mod_api::LevelRef) -> String 
     )
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct DungeonKeys {
     wither: bool,
     blood: bool,
@@ -1222,6 +1235,7 @@ struct State {
     config: ConfigStore,
     settings: Mutex<settings_ui::Screen>,
     pending_profile: Mutex<Option<String>>,
+    pending_drt: Mutex<Option<drt_ui::Page>>,
     finder_classes: Mutex<party_finder_classes::Finder>,
     chat_world: Mutex<Option<mod_api::LevelRef>>,
     points: OnceLock<Vec<Point>>,
@@ -1246,10 +1260,11 @@ struct State {
     hidden_waypoints: Mutex<HashSet<String>>,
     starred_entity_ids: Mutex<HashSet<u32>>,
     starred_stand_count: Mutex<usize>,
-    secret_entity_positions: Mutex<HashMap<u32, [f64; 3]>>,
+    secret_entity_positions: Mutex<HashMap<u32, ([f64; 3], &'static str)>>,
     explored_tiles: Mutex<HashMap<(i32, i32), String>>,
     last_party_scan: Mutex<Option<Instant>>,
     dungeon_doors: Mutex<HashMap<[i32; 3], &'static str>>,
+    last_door_scan: Mutex<Option<((i32, i32), Instant)>>,
     fairy_entry: Mutex<Option<[i32; 3]>>,
     map_image: Mutex<Option<DungeonMapImage>>,
     map_context: Mutex<map_style::MapHudContext>,
@@ -1267,8 +1282,7 @@ struct State {
     draft_reminder: Mutex<architect_draft::Reminder>,
     ice_fill: Mutex<IceSolverState>,
     ice_path: Mutex<IceSolverState>,
-    teleport_maze: Mutex<TeleportMazeState>,
-    last_player_position: Mutex<Option<[f64; 3]>>,
+    teleport_maze: Mutex<teleport_maze::Maze>,
     last_ice_fill_scan: Mutex<Option<Instant>>,
     water_board: Mutex<WaterBoardState>,
     last_water_scan: Mutex<Option<Instant>>,
@@ -1291,6 +1305,7 @@ impl Default for State {
             config: ConfigStore::default(),
             settings: Mutex::new(settings_ui::Screen::default()),
             pending_profile: Mutex::new(None),
+            pending_drt: Mutex::new(None),
             finder_classes: Mutex::new(party_finder_classes::Finder::default()),
             chat_world: Mutex::new(None),
             points: OnceLock::new(),
@@ -1319,6 +1334,7 @@ impl Default for State {
             explored_tiles: Mutex::new(HashMap::new()),
             last_party_scan: Mutex::new(None),
             dungeon_doors: Mutex::new(HashMap::new()),
+            last_door_scan: Mutex::new(None),
             fairy_entry: Mutex::new(None),
             map_image: Mutex::new(None),
             map_context: Mutex::new(map_style::MapHudContext::default()),
@@ -1336,8 +1352,7 @@ impl Default for State {
             draft_reminder: Mutex::new(architect_draft::Reminder::default()),
             ice_fill: Mutex::new(IceSolverState::default()),
             ice_path: Mutex::new(IceSolverState::default()),
-            teleport_maze: Mutex::new(TeleportMazeState::default()),
-            last_player_position: Mutex::new(None),
+            teleport_maze: Mutex::default(),
             last_ice_fill_scan: Mutex::new(None),
             water_board: Mutex::new(WaterBoardState::default()),
             last_water_scan: Mutex::new(None),
@@ -1372,10 +1387,7 @@ impl State {
     }
 
     fn leap_menu_open(&self, host: &dyn ClientHost) -> bool {
-        self.zone.lock().unwrap().in_catacombs
-            && self.config.get().is_none_or(|c| c.leap_menu)
-            && self.spirit_leap_open(host)
-            && self.leap_party.lock().unwrap().own.is_some()
+        self.config.get().is_none_or(|c| c.leap_menu) && self.spirit_leap_open(host)
     }
 
     fn leap_active(&self, host: &dyn ClientHost) -> bool {
@@ -1426,8 +1438,8 @@ impl State {
         *self.tic_tac_toe.lock().unwrap() = TicTacToeState::default();
         *self.ice_fill.lock().unwrap() = IceSolverState::default();
         *self.ice_path.lock().unwrap() = IceSolverState::default();
-        *self.teleport_maze.lock().unwrap() = TeleportMazeState::default();
-        *self.last_player_position.lock().unwrap() = None;
+        *self.teleport_maze.lock().unwrap() = teleport_maze::Maze::default();
+        teleport_maze::clear_packets();
         *self.last_ice_fill_scan.lock().unwrap() = None;
         *self.water_board.lock().unwrap() = WaterBoardState::default();
         *self.last_water_scan.lock().unwrap() = None;
@@ -2053,6 +2065,15 @@ fn vanilla_key_matches(host: &dyn ClientHost, mapping: &str, key: &str) -> bool 
 
 #[mod_api::horizon_mod]
 impl Hooks for State {
+    fn chat_history_capacity(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut mod_api::ChatHistoryCapacityEvent,
+    ) -> Option<u32> {
+        self.config.get_or_init(|| load_config(host));
+        Some(event.vanilla.max(skysoft_hud::current_chat_history_limit()))
+    }
+
     fn input_key(&self, host: &mut dyn ClientHost, event: &mut mod_api::InputKeyEvent<'_>) {
         if event.action != mod_api::KeyAction::Press || !host.playing() {
             return;
@@ -2155,6 +2176,17 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenRenderPreEvent<'_>,
     ) -> Flow {
+        if let Some(config) = self.config.get().filter(|config| config.drt.fancy)
+            && drt_fancy::draw(
+                host,
+                event.draw,
+                event.screen,
+                &self.economy.lock().unwrap().market,
+                &config.drt,
+            )
+        {
+            return Flow::Cancel;
+        }
         let _profile = inventory_perf::Sample::start(
             inventory_perf::Pass::Pre,
             event.screen.id == "inventory",
@@ -2226,14 +2258,15 @@ impl Hooks for State {
         let config = self.config.get_or_init(|| load_config(host));
         let scale = config.leap_scale;
         let party = self.leap_party.lock().unwrap();
-        let assigned = party.assigned_names();
-        let Some(targets) = party
-            .targets(host, menu)
-            .filter(|targets| leap::overlay_ready(targets, &assigned))
-        else {
+        let Some(targets) = party.targets(host, menu) else {
             *self.leap_view.lock().unwrap() = None;
             return Flow::Continue;
         };
+        let assigned = party.menu_assignments(&targets);
+        if !leap::overlay_ready(&targets, &assigned) {
+            *self.leap_view.lock().unwrap() = None;
+            return Flow::Continue;
+        }
         let show_map = config.leap_map && !self.dungeon_splits.lock().unwrap().in_boss();
         let image = self.map_image.lock().unwrap();
         let context = self.map_context.lock().unwrap();
@@ -2265,6 +2298,15 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenKeyPressedPreEvent<'_>,
     ) -> Flow {
+        if event.key != "key.keyboard.escape"
+            && self
+                .config
+                .get()
+                .is_some_and(|config| config.drt.enabled && config.drt.fancy)
+            && drt_fancy::active(host)
+        {
+            return Flow::Cancel;
+        }
         if event.screen.id == "chat"
             && chat_copy::keyboard_code(event.key).is_some_and(|code| chat_copy::copy(host, code))
         {
@@ -2433,6 +2475,19 @@ impl Hooks for State {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>,
     ) -> Flow {
+        if matches!(event.screen.id, "chat" | "inventory")
+            && event.button == 0
+            && self
+                .config
+                .get()
+                .is_some_and(|config| config.drt.enabled && config.drt.hud)
+            && let Some(open_loot) = drt::click_hud(event.screen.mouse)
+        {
+            if open_loot {
+                *self.pending_drt.lock().unwrap() = Some(drt_ui::Page::Loot);
+            }
+            return Flow::Cancel;
+        }
         if event.screen.id == "inventory"
             && host.hud_mode() == mod_api::HudMode::AllVisible
             && !self.custom_terminal_active(host)
@@ -2819,6 +2874,13 @@ impl Hooks for State {
         let in_inventory = event.screen.id == "inventory";
         let _profile = inventory_perf::Sample::start(inventory_perf::Pass::Post, in_inventory);
         auction_clipboard::render(event.draw);
+        if self.leap_menu_open(host)
+            && !self.leap_active(host)
+            && let Some(menu) = host.screen_menu()
+            && let Some(targets) = self.leap_party.lock().unwrap().targets(host, menu)
+        {
+            leap_ui::native_roles(host, event.draw, menu, &targets);
+        }
         if event.screen.id == "chat" {
             chat_tabs::render(event.draw, event.screen.mouse);
             return;
@@ -2974,6 +3036,21 @@ impl Hooks for State {
             inventory_perf::Sample::start(inventory_perf::Pass::Foreground, in_inventory);
         // Foreground is after the slots, BEFORE tooltips and the dragged stack.
         // Protection/bind decorations must never cover an item's description.
+        if event.screen.title.is_some_and(|title| {
+            let title = clean_zone_text(&title.plain());
+            drt::croesus_page(&title)
+                || drt::offer_menu(&title)
+                || chest_profit::reward_title(&title)
+        }) {
+            let config = self.config.get_or_init(|| load_config(host));
+            drt_ui::chest_overlay(
+                host,
+                event.draw,
+                event.screen,
+                &self.economy.lock().unwrap().market,
+                &config.drt,
+            );
+        }
         if self.in_skyblock.load(Ordering::Relaxed)
             && !self.terminal_active(host)
             && !self.leap_active(host)
@@ -3058,7 +3135,7 @@ impl Hooks for State {
             let config = self.config.get_or_init(|| load_config(host));
             let rendered = match event.layer {
                 "minecraft:scoreboard_sidebar" if config.custom_scoreboard => {
-                    self.prism_hud.lock().unwrap().sidebar(event.draw)
+                    self.prism_hud.lock().unwrap().sidebar(host, event.draw)
                 }
                 "minecraft:tab_list"
                     if config.custom_tab
@@ -3099,6 +3176,22 @@ impl Hooks for State {
         }
         mask_hud::render(host, event.draw, &config.masks);
         let in_catacombs = self.zone.lock().unwrap().in_catacombs;
+        drt::hud(
+            event.draw,
+            &config.drt,
+            self.in_skyblock.load(Ordering::Relaxed),
+            in_catacombs,
+            host.screen_title()
+                .is_some_and(|title| title == "Inventory" || title == "Chat"),
+        );
+        if host.playing()
+            && let Some(level) = dungeon_map_level(host)
+        {
+            odin_tick_timers::hud(event.draw, &config.boss_overlays.hud.ticks, level);
+            if self.dungeon_splits.lock().unwrap().floor_number() == 5 {
+                livid_helper::hud(event.draw, level, &config.boss_overlays.hud.livid);
+            }
+        }
         if !in_catacombs {
             return;
         }
@@ -3187,6 +3280,20 @@ impl Hooks for State {
         }
     }
 
+    fn client_level_load(
+        &self,
+        _host: &mut dyn ClientHost,
+        _event: &mut mod_api::ClientLevelLoadEvent<'_>,
+    ) {
+        odin_tick_timers::reset();
+        self.reset_puzzle_solvers();
+        *self.dungeon_keys.lock().unwrap() = DungeonKeys::default();
+        *self.last_door_scan.lock().unwrap() = None;
+        self.dungeon_doors.lock().unwrap().clear();
+        *self.fairy_entry.lock().unwrap() = None;
+        *self.leap_party.lock().unwrap() = leap::Party::default();
+    }
+
     fn client_chat_received(
         &self,
         host: &mut dyn ClientHost,
@@ -3199,11 +3306,16 @@ impl Hooks for State {
         if event.system && !event.overlay {
             command_completion::observe_friends(&event.message, &line);
             mask_hud::chat(host, &line);
-            if self.in_skyblock.load(Ordering::Relaxed) {
+            let dungeon = self.zone.lock().unwrap().in_catacombs;
+            let skyblock = self.in_skyblock.load(Ordering::Relaxed);
+            if skyblock || dungeon {
+                let config = self.config.get_or_init(|| load_config(host));
+                drt::chat(host, &line, &config.drt, dungeon);
+            }
+            if skyblock {
                 let config = self.config.get_or_init(|| load_config(host));
                 let local = client_local_name(host).unwrap_or_default();
                 party_finder::chat(host, &line, &config.party_finder, &local);
-                let dungeon = self.zone.lock().unwrap().in_catacombs;
                 party_helper::chat(host, &event.message, &line, dungeon, &config.party_helper);
                 if dungeon {
                     dungeon_score::chat(&line);
@@ -3349,7 +3461,12 @@ impl Hooks for State {
                 zone.in_catacombs = true;
             }
             *self.dungeon_keys.lock().unwrap() = DungeonKeys::default();
+            *self.last_door_scan.lock().unwrap() = None;
+            self.dungeon_doors.lock().unwrap().clear();
+            *self.fairy_entry.lock().unwrap() = None;
             self.explored_tiles.lock().unwrap().clear();
+            self.hidden_waypoints.lock().unwrap().clear();
+            self.secret_entity_positions.lock().unwrap().clear();
             self.reset_puzzle_solvers();
         } else if event.system
             && !event.overlay
@@ -3441,6 +3558,11 @@ impl Hooks for State {
         host: &mut dyn ClientHost,
         event: &mut mod_api::ContainerMouseInputPreEvent,
     ) -> Flow {
+        if let Some(config) = self.config.get()
+            && drt_fancy::mouse(host, event.menu, &event.input, &config.drt)
+        {
+            return Flow::Cancel;
+        }
         if self.in_skyblock.load(Ordering::Relaxed)
             && self
                 .config
@@ -3549,6 +3671,11 @@ impl Hooks for State {
         event: &mut mod_api::ContainerClickSentEvent<'_>,
     ) {
         if self.in_skyblock.load(Ordering::Relaxed)
+            && let Some(config) = self.config.get()
+        {
+            drt::click(host, event.click, &config.drt);
+        }
+        if self.in_skyblock.load(Ordering::Relaxed)
             && self.config.get().is_some_and(|c| c.auction_clipboard)
         {
             auction_clipboard::sent(host, event.click);
@@ -3563,12 +3690,27 @@ impl Hooks for State {
         event.commands.extend([
             mod_api::Command::new("pv"),
             mod_api::Command::new("pv <player:word>"),
+            mod_api::Command::new("drt"),
+            mod_api::Command::new("drt <page:word>"),
         ]);
     }
 
     fn command(&self, host: &mut dyn ClientHost, event: &mut CommandEvent<'_>) -> Flow {
         let mut words = event.command.split_whitespace();
-        if words.next() != Some("pv") {
+        let command = words.next();
+        if command == Some("drt") {
+            let page = drt_ui::Page::from_command(words.next()).filter(|_| words.next().is_none());
+            if let Some(page) = page {
+                *self.pending_drt.lock().unwrap() = Some(page);
+            } else {
+                let _ = host.chat_line(Text::literal(
+                    "Usage: /drt [runs|loot|croesus|overlay|config|move]",
+                ));
+            }
+            event.cancelled = true;
+            return Flow::Cancel;
+        }
+        if command != Some("pv") {
             return Flow::Continue;
         }
         if !self.config.get_or_init(|| load_config(host)).profile_viewer {

@@ -1,9 +1,40 @@
 //! Render the active Prism sidebar and Skyblocker Minimal Tab presets from received data.
-use mod_api::{
-    ClientHost, ClientSidebar, ClientTabList, DrawContext, GuiDraw, Text,
-    client::hud_layout::PoseOp,
+use mod_api::{ClientHost, ClientTabList, DrawContext, GuiDraw, Text, client::hud_layout::PoseOp};
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{SystemTime, UNIX_EPOCH},
 };
-use std::sync::atomic::{AtomicBool, Ordering};
+
+#[path = "prism_sidebar_events.rs"]
+mod sidebar_events;
+
+#[derive(PartialEq, Clone)]
+pub(super) struct Sidebar {
+    title: Text,
+    lines: Vec<Text>,
+}
+
+static SIDEBAR: Mutex<Option<(mod_api::LevelRef, Sidebar)>> = Mutex::new(None);
+static TAB_SKINS: Mutex<Option<(mod_api::LevelRef, HashMap<u128, String>)>> = Mutex::new(None);
+
+pub fn observe_sidebar(level: mod_api::LevelRef, sidebar: Option<(Text, Vec<Text>)>) {
+    *SIDEBAR.lock().unwrap() = sidebar.map(|(title, lines)| (level, Sidebar { title, lines }));
+}
+
+pub fn observe_tab_skins(level: mod_api::LevelRef, skins: HashMap<u128, String>) {
+    *TAB_SKINS.lock().unwrap() = Some((level, skins));
+}
+
+pub(super) fn sidebar_snapshot(host: &dyn ClientHost) -> Option<Sidebar> {
+    let level = host.local_player()?.level(host)?;
+    let snapshot = SIDEBAR.lock().unwrap();
+    let (observed, sidebar) = snapshot.as_ref()?;
+    (*observed == level && skyblock_title(&sidebar.title)).then(|| sidebar.clone())
+}
 
 static PLAYER_LIST_DOWN: AtomicBool = AtomicBool::new(false);
 
@@ -16,13 +47,27 @@ pub(super) fn player_list_down() -> bool {
 }
 
 const TITLE: u8 = 0;
+const OBJECTIVE: u8 = 19;
+const SLAYER: u8 = 20;
+const EVENTS: u8 = 22;
 const FOOTER: u8 = 25;
 const UNKNOWN: u8 = 26;
 const TAB_SCALE: f32 = 0.91;
 const TAB_GAP: i32 = 5;
+const SKYBLOCK_EPOCH_MS: u64 = 1_559_829_300_000;
+const SKYBLOCK_HOUR_MS: u64 = 50_000;
+const SKYBLOCK_DAY_MS: u64 = 24 * SKYBLOCK_HOUR_MS;
+const SKYBLOCK_MONTH_MS: u64 = 31 * SKYBLOCK_DAY_MS;
+const SKYBLOCK_YEAR_MS: u64 = 12 * SKYBLOCK_MONTH_MS;
 
 fn plain(text: &Text) -> String {
     crate::clean_zone_text(&text.plain())
+}
+
+fn skyblock_title(title: &Text) -> bool {
+    plain(title)
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| word.eq_ignore_ascii_case("SKYBLOCK"))
 }
 
 fn line_rank(line: &str) -> u8 {
@@ -30,7 +75,6 @@ fn line_rank(line: &str) -> u8 {
     match prefix.trim() {
         "Lobby" | "Server" => 1,
         "Date" => 2,
-        "Time" => 3,
         "Island" => 4,
         "Area" => 5,
         "Profile" => 6,
@@ -38,7 +82,7 @@ fn line_rank(line: &str) -> u8 {
         "Motes" => 8,
         "Bank" => 9,
         "Bits" => 10,
-        "Brass" => 11,
+        "Brass" | "Copper" => 11,
         "Sowdust" => 12,
         "Kernels" => 13,
         "Gems" => 14,
@@ -46,14 +90,26 @@ fn line_rank(line: &str) -> u8 {
         "Cold" => 16,
         "North Stars" => 17,
         "Soulflow" => 18,
-        "Objective" => 19,
-        "Slayer" | "Slayer Quest" => 20,
+        "Objective" | "Quest" => OBJECTIVE,
+        "Slayer" | "Slayer Quest" | "Slayer Quest Started" => SLAYER,
         "Quiver" | "Arrows" => 21,
         "Mayor" => 23,
         "Minister" => 24,
-        _ if line.starts_with("⏣") || line.starts_with("ф ") => 4,
+        _ if line.starts_with(['⏣', 'ф', '\u{e067}', '\u{e020}'])
+            || line.starts_with("Plot -")
+            || line.starts_with("✌ (")
+            || line == "Locked" =>
+        {
+            5
+        }
         _ if line.starts_with("www.hypixel.net") || line.starts_with("alpha.hypixel.net") => FOOTER,
-        _ if line.ends_with("am") || line.ends_with("pm") => 3,
+        _ if line.split_whitespace().next().is_some_and(|time| {
+            (time.ends_with("am") || time.ends_with("pm")) && time.contains(':')
+        }) =>
+        {
+            3
+        }
+        _ if season(line).is_some() => 2,
         _ if line.split_whitespace().next().is_some_and(|date| {
             let mut fields = date.split('/');
             (0..3).all(|_| {
@@ -65,26 +121,6 @@ fn line_rank(line: &str) -> u8 {
         {
             2
         }
-        _ if [
-            "Cleared:",
-            "Time Elapsed:",
-            "Team Deaths:",
-            "Secrets Found:",
-            "Dungeon",
-            "The Catacombs",
-            "Boss:",
-            "Slay the boss",
-            "Flight Duration:",
-            "Event:",
-            "Ends in:",
-            "Starts in:",
-            "Queue:",
-        ]
-        .iter()
-        .any(|prefix| line.starts_with(prefix)) =>
-        {
-            22
-        }
         _ => UNKNOWN,
     }
 }
@@ -94,70 +130,653 @@ struct SidebarRow {
     text: Text,
 }
 
-fn sidebar_rows(sidebar: &ClientSidebar, tab: Option<&ClientTabList>) -> Vec<SidebarRow> {
+fn season(line: &str) -> Option<(u64, u64, &'static str)> {
+    let (line, phase) = if let Some(line) = line.strip_prefix("Early ") {
+        (line, 0)
+    } else if let Some(line) = line.strip_prefix("Late ") {
+        (line, 2)
+    } else {
+        (line, 1)
+    };
+    [
+        ("Spring ", "green"),
+        ("Summer ", "yellow"),
+        ("Autumn ", "gold"),
+        ("Winter ", "aqua"),
+    ]
+    .into_iter()
+    .enumerate()
+    .find_map(|(index, (name, color))| {
+        let day = line
+            .strip_prefix(name)?
+            .split(|c: char| !c.is_ascii_digit())
+            .next()?
+            .parse::<u64>()
+            .ok()?;
+        (1..=31)
+            .contains(&day)
+            .then_some((index as u64 * 3 + phase, day, color))
+    })
+}
+
+fn sidebar_time(
+    value: &str,
+    date: Option<(u64, u64, &'static str)>,
+    now_ms: Option<u64>,
+) -> Option<Text> {
+    let (time, weather) = value.split_once(' ').unwrap_or((value, ""));
+    let (clock, pm) = if let Some(clock) = time.strip_suffix("pm") {
+        (clock, true)
+    } else {
+        (time.strip_suffix("am")?, false)
+    };
+    let (hours, minutes) = clock.split_once(':')?;
+    let hours = hours.parse::<u64>().ok()?;
+    let minutes = minutes.parse::<u64>().ok()?;
+    if !(1..=12).contains(&hours) || minutes >= 60 {
+        return None;
+    }
+    let hour = hours % 12 + if pm { 12 } else { 0 };
+    let (hour, minute) = date
+        .zip(now_ms.and_then(|now| now.checked_sub(SKYBLOCK_EPOCH_MS)))
+        .and_then(|((month, day, _), elapsed)| {
+            let minute = (elapsed % SKYBLOCK_HOUR_MS / 833).min(59);
+            let observed = month * SKYBLOCK_MONTH_MS
+                + (day - 1) * SKYBLOCK_DAY_MS
+                + hour * SKYBLOCK_HOUR_MS
+                + (minutes + minute % 10) * 833;
+            (observed.abs_diff(elapsed % SKYBLOCK_YEAR_MS) < 15_000)
+                .then_some((elapsed % SKYBLOCK_DAY_MS / SKYBLOCK_HOUR_MS, minute))
+        })
+        .unwrap_or((hour, minutes));
+    let display_hour = (hour + 11) % 12 + 1;
+    let suffix = if hour >= 12 { "pm" } else { "am" };
+    let (symbol, color) = match weather.trim() {
+        "" if (6..=18).contains(&hour) => ("☀", "yellow"),
+        "" => ("☽", "aqua"),
+        "☀" => ("☀", "yellow"),
+        "☽" => ("☽", "aqua"),
+        other => (other, "gray"),
+    };
+    Some(
+        colored(
+            format!("{display_hour:02}:{minute:02}{suffix} "),
+            "gray",
+            false,
+        )
+        .append(colored(symbol, color, false)),
+    )
+}
+
+fn tab_island(tab: &ClientTabList) -> Option<String> {
+    let rows = tab.entries.iter().map(|entry| plain(&entry.display));
+    rows.filter_map(|row| {
+        let (label, island) = row.trim().split_once(": ")?;
+        let island = island.trim();
+        (matches!(label, "Area" | "Island" | "Dungeon") && !island.is_empty()).then(|| {
+            match island {
+                "Galatea" => "Moonglade Marsh",
+                "Safari" => "Critter Safari",
+                "The Barn" => "The Farming Islands",
+                "Gold Mine" | "Gold Mines" => "Golemforge",
+                "Rift" | "Rift Dimension" => "The Rift",
+                island => island,
+            }
+            .to_owned()
+        })
+    })
+    .next()
+}
+
+fn sidebar_rows(
+    sidebar: &Sidebar,
+    tab: Option<&ClientTabList>,
+    election: Option<&serde_json::Value>,
+    dungeon: bool,
+    now_ms: Option<u64>,
+) -> Vec<SidebarRow> {
     let mut rows = vec![SidebarRow {
         rank: TITLE,
         text: sidebar.title.clone(),
     }];
-    let mut previous = UNKNOWN;
-    for line in &sidebar.lines {
-        let value = plain(&line.name);
+    let source: Vec<_> = sidebar
+        .lines
+        .iter()
+        .map(|line| (plain(line), line))
+        .collect();
+    let date = source.iter().find_map(|(line, _)| season(line.trim()));
+    let area = source
+        .iter()
+        .find_map(|(line, _)| {
+            line.trim()
+                .strip_prefix(['⏣', 'ф', '\u{e067}', '\u{e020}'])
+                .map(str::trim)
+        })
+        .unwrap_or("");
+    let island = if dungeon {
+        Some("The Catacombs".to_owned())
+    } else {
+        tab.and_then(tab_island).or_else(|| {
+            source
+                .iter()
+                .find_map(|(line, _)| line.trim().strip_prefix("Island: ").map(str::to_owned))
+        })
+    };
+    let (events, consumed) =
+        sidebar_events::groups(&source, tab, island.as_deref().unwrap_or(area), area);
+    if let Some(island) = &island {
+        rows.push(island_row(island));
+    }
+    let mut details = None;
+    for ((value, line), consumed) in source.iter().zip(consumed) {
         let value = value.trim();
-        if value.is_empty() {
-            previous = UNKNOWN;
+        if value.is_empty() || consumed {
+            details = None;
             continue;
         }
         let mut rank = line_rank(value);
-        if rank == UNKNOWN && matches!(previous, 19 | 20) {
-            rank = previous;
+        if rank == 4 && island.is_some() {
+            continue;
+        }
+        if rank == UNKNOWN {
+            if let Some((section, remaining)) = details {
+                rank = section;
+                details = (remaining > 1).then_some((section, remaining - 1));
+            }
+        } else {
+            details = match rank {
+                OBJECTIVE => Some((rank, usize::MAX)),
+                SLAYER => Some((rank, 2)),
+                _ => None,
+            };
         }
         if rank == 2
             && let Some((date, lobby)) = value.split_once(char::is_whitespace)
         {
             let lobby = lobby.trim();
-            if lobby.starts_with('m')
-                && lobby[1..]
-                    .bytes()
-                    .next()
-                    .is_some_and(|b| b.is_ascii_digit())
-            {
+            if date.contains('/') && lobby.starts_with(|c: char| c.is_ascii_alphabetic()) {
                 rows.push(SidebarRow {
                     rank: 1,
-                    text: colored(format!("Lobby: {lobby}"), "gray", false),
+                    text: colored(
+                        format!(
+                            "{} ",
+                            now_ms
+                                .and_then(crate::chat_timestamp::scoreboard_date)
+                                .as_deref()
+                                .unwrap_or(date)
+                        ),
+                        "gray",
+                        false,
+                    )
+                    .append(colored(lobby, "dark_gray", false)),
                 });
-                rows.push(SidebarRow {
-                    rank,
-                    text: colored(date, "gray", false),
-                });
-                previous = rank;
                 continue;
             }
         }
+        let text = match rank {
+            2 => season(value).map(|(_, _, color)| colored(value, color, false)),
+            3 => sidebar_time(value, date, now_ms),
+            7 if value.starts_with("Piggy: ") => {
+                Some(colored("Purse: ", "white", false).append(colored(
+                    &value["Piggy: ".len()..],
+                    "gold",
+                    false,
+                )))
+            }
+            11 if value.starts_with("Copper: ") => {
+                Some(colored("Brass: ", "white", false).append(colored(
+                    &value["Copper: ".len()..],
+                    "red",
+                    false,
+                )))
+            }
+            _ => None,
+        };
         rows.push(SidebarRow {
             rank,
-            text: line.name.clone(),
+            text: text.unwrap_or_else(|| (*line).clone()),
         });
-        previous = rank;
     }
+    rows.extend(
+        events
+            .into_iter()
+            .map(|text| SidebarRow { rank: EVENTS, text }),
+    );
     if let Some(tab) = tab {
-        for entry in &tab.entries {
-            let value = plain(&entry.display);
-            let rank = line_rank(value.trim());
-            if matches!(rank, 1..=6 | 9 | 14 | 18 | 21 | 23 | 24)
-                && value
-                    .split_once(':')
-                    .is_some_and(|(_, detail)| !detail.trim().is_empty())
-                && !rows.iter().any(|line| line.rank == rank)
-            {
-                rows.push(SidebarRow {
-                    rank,
-                    text: entry.display.clone(),
-                });
-            }
-        }
+        sidebar_info(&mut rows, tab);
+        tab_slayer(&mut rows, tab);
+    }
+    let rift = matches!(island.as_deref(), Some("The Rift" | "Rift")) || area == "Rift Dimension";
+    if !rows.iter().any(|row| row.rank == 23)
+        && !rift
+        && let Some(election) = election
+    {
+        election_rows(&mut rows, election, now_ms);
+    }
+    if !rows.iter().any(|row| row.rank == FOOTER) {
+        rows.push(SidebarRow {
+            rank: FOOTER,
+            text: colored("www.hypixel.net", "yellow", false),
+        });
     }
     rows.sort_by_key(|row| row.rank);
+    if let Some(island) = island {
+        currency_visibility(&mut rows, &island, rift, election);
+    }
     rows
+}
+
+fn currency_visibility(
+    rows: &mut Vec<SidebarRow>,
+    island: &str,
+    rift: bool,
+    election: Option<&serde_json::Value>,
+) {
+    let dungeon_currency = matches!(island, "The Catacombs" | "Kuudra");
+    let grand_feast = election.is_some_and(|election| {
+        let mayor = &election["mayor"];
+        mayor["perks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|perk| perk["name"] == "Grand Feast")
+            || mayor["minister"]["perk"]["name"] == "Grand Feast"
+    });
+    // The active Prism preset includes inactive currencies; Java's fields
+    // start at zero until it observes that profile's actual balance.
+    for (rank, label, color, visible) in [
+        (7, "Purse", "gold", !rift),
+        (8, "Motes", "light_purple", rift),
+        (9, "Bank", "gold", !rift),
+        (10, "Bits", "aqua", !dungeon_currency),
+        (11, "Brass", "red", island == "Garden"),
+        (12, "Sowdust", "dark_green", island == "Garden"),
+        (13, "Kernels", "yellow", grand_feast),
+        (14, "Gems", "green", !rift && !dungeon_currency),
+        (
+            17,
+            "North Stars",
+            "light_purple",
+            island == "Jerry's Workshop",
+        ),
+    ] {
+        if !visible {
+            rows.retain(|row| row.rank != rank);
+        } else if !rows.iter().any(|row| row.rank == rank) {
+            upsert_sidebar_row(
+                rows,
+                rank,
+                colored(format!("{label}: "), "white", false).append(colored("0", color, false)),
+            );
+        }
+    }
+    if rift {
+        rows.retain(|row| row.rank != 18);
+    }
+}
+
+fn island_row(name: &str) -> SidebarRow {
+    SidebarRow {
+        rank: 4,
+        text: colored("㋖ ", "gray", false).append(colored(name, "green", false)),
+    }
+}
+
+fn cookie_bits(host: &dyn ClientHost) -> Option<u64> {
+    let title = crate::clean_zone_text(&host.screen_title()?);
+    let item_name = match title.as_str() {
+        "SkyBlock Menu" => "Booster Cookie",
+        "Booster Cookie" => "Bits",
+        _ => return None,
+    };
+    let menu = host.screen_menu()?;
+    menu.slot_kinds(host)?
+        .iter()
+        .enumerate()
+        .filter(|&(_, kind)| *kind == mod_api::MenuSlotKind::Storage)
+        .find_map(|(slot, _)| {
+            let stack = menu.slot(host, slot)??;
+            if crate::clean_zone_text(&stack.display_name_plain(host)?) != item_name {
+                return None;
+            }
+            stack.lore(host).iter().find_map(|line| {
+                let line = plain(line);
+                currency_amount(line.trim().strip_prefix("Bits Available: ")?)
+            })
+        })
+}
+
+fn currency_amount(value: &str) -> Option<u64> {
+    let token = value.split_whitespace().next()?.replace(',', "");
+    let (number, factor) = match token.as_bytes().last()?.to_ascii_lowercase() {
+        b'k' => (&token[..token.len() - 1], 1_000.0),
+        b'm' => (&token[..token.len() - 1], 1_000_000.0),
+        b'b' => (&token[..token.len() - 1], 1_000_000_000.0),
+        _ => (token.as_str(), 1.0),
+    };
+    let amount = number.parse::<f64>().ok()? * factor;
+    (amount.is_finite() && amount >= 0.0).then_some(amount as u64)
+}
+
+fn compact_currency(value: &str) -> Option<String> {
+    let number = currency_amount(value)?;
+    for (unit, suffix) in [
+        (1_000_000_000_000, "T"),
+        (1_000_000_000, "B"),
+        (1_000_000, "M"),
+        (1_000, "K"),
+    ] {
+        if number >= unit {
+            let tenths =
+                ((u128::from(number) * 10 + u128::from(unit) / 2) / u128::from(unit)) as u64;
+            let (whole, digit) = (tenths / 10, tenths % 10);
+            return Some(if digit == 0 {
+                format!("{whole}{suffix}")
+            } else {
+                format!("{whole}.{digit}{suffix}")
+            });
+        }
+    }
+    Some(number.to_string())
+}
+
+fn quiver_line(arrow: &str, amount: u64, unlimited: bool) -> Text {
+    let color = match amount {
+        0..=288 => "red",
+        289..=720 => "gold",
+        721..=1440 => "yellow",
+        1441..=2160 => "dark_green",
+        _ => "green",
+    };
+    colored(format!("{arrow}: "), "white", false).append(colored(
+        if unlimited {
+            "∞".to_owned()
+        } else {
+            amount.to_string()
+        },
+        color,
+        false,
+    ))
+}
+
+fn quiver(host: &dyn ClientHost) -> Option<Text> {
+    let player = host.local_player()?;
+    let items = player.inventory(host)?;
+    if !items
+        .iter()
+        .any(|item| item.item().id(host) == "minecraft:bow")
+    {
+        return None;
+    }
+    let (arrow, count) = items.iter().find_map(|stack| {
+        if !matches!(
+            crate::economy::custom_tag(stack)?.get("quiver_arrow")?,
+            mod_api::Tag::Byte(1)
+        ) {
+            return None;
+        }
+        let arrow = crate::clean_zone_text(&stack.display_name_plain(host)?)
+            .trim()
+            .to_owned();
+        let count = stack.lore(host).iter().find_map(|line| {
+            currency_amount(plain(line).trim().strip_prefix("Arrows Remaining: ")?)
+        })?;
+        (!arrow.is_empty() && count > 0).then_some((arrow, count))
+    })?;
+    let unlimited = host
+        .living(player.entity())
+        .and_then(|living| living.equipment(host, mod_api::EquipmentSlot::Chest))
+        .and_then(|stack| crate::economy::api_id(&stack))
+        .is_some_and(|id| id == "SKELETON_MASTER_CHESTPLATE");
+    Some(quiver_line(&arrow, count, unlimited))
+}
+
+#[derive(Default)]
+struct Bits {
+    level: Option<mod_api::LevelRef>,
+    balance: Option<u64>,
+    available: Option<u64>,
+}
+
+impl Bits {
+    fn observe(
+        &mut self,
+        level: Option<mod_api::LevelRef>,
+        balance: Option<u64>,
+        available: Option<u64>,
+    ) -> bool {
+        let previous = (self.balance, self.available);
+        if self.level != level {
+            *self = Self {
+                level,
+                ..Self::default()
+            };
+        }
+        if let Some(balance) = balance {
+            if let (Some(old), Some(available)) = (self.balance, self.available) {
+                self.available = Some(available.saturating_sub(balance.saturating_sub(old)));
+            }
+            self.balance = Some(balance);
+        }
+        self.available = available.or(self.available);
+        (self.balance, self.available) != previous
+    }
+
+    fn supplement(&self, rows: &mut Vec<SidebarRow>) {
+        let Some(available) = self.available.filter(|&available| available > 0) else {
+            return;
+        };
+        if rows.iter().any(|row| row.rank == 4) && !rows.iter().any(|row| row.rank == 10) {
+            return; // Hide Bits in Catacombs and Kuudra even when a balance is known.
+        }
+        let balance = self.balance.unwrap_or(0);
+        let text = colored("Bits: ", "white", false)
+            .append(colored(
+                crate::economy::coins(balance as f64),
+                "aqua",
+                false,
+            ))
+            .append(colored("/", "gray", false))
+            .append(colored(
+                crate::economy::coins(available as f64),
+                "aqua",
+                false,
+            ));
+        upsert_sidebar_row(rows, 10, text);
+    }
+}
+
+fn sidebar_info(rows: &mut Vec<SidebarRow>, tab: &ClientTabList) {
+    let mut info = false;
+    for entry in &tab.entries {
+        let raw = plain(&entry.display);
+        if raw.trim() == "Info" {
+            info = true;
+            continue;
+        }
+        if !info && !raw.starts_with("Profile: ") {
+            continue;
+        }
+        let Some((label, detail)) = raw.trim().split_once(':') else {
+            continue;
+        };
+        let detail = detail.trim();
+        if detail.is_empty() || detail == "None" {
+            continue;
+        }
+        let (rank, text) = match label {
+            "Profile Type" if !detail.eq_ignore_ascii_case("unknown") => {
+                let (symbol, color) = match detail {
+                    "Ironman" => ("♲ ", "gray"),
+                    "Stranded" => ("☀ ", "green"),
+                    "Bingo" => ("Ⓑ ", "aqua"),
+                    _ => ("", "yellow"),
+                };
+                (6, colored(format!("{symbol}{detail}"), color, false))
+            }
+            "Bank" | "Bank Balance" => {
+                let value = if let Some((coop, personal)) = detail.split_once(" / ") {
+                    let (Some(coop), Some(personal)) =
+                        (compact_currency(coop), compact_currency(personal))
+                    else {
+                        continue;
+                    };
+                    colored(personal, "gold", false)
+                        .append(colored("/", "gray", false))
+                        .append(colored(coop, "gold", false))
+                } else if let Some(value) = compact_currency(detail) {
+                    colored(value, "gold", false)
+                } else {
+                    continue;
+                };
+                (9, colored("Bank: ", "white", false).append(value))
+            }
+            "Gems" | "Copper" | "Brass" | "Sowdust" | "Soulflow" => {
+                let (rank, label, color) = match label {
+                    "Gems" => (14, "Gems", "green"),
+                    "Sowdust" => (12, "Sowdust", "dark_green"),
+                    "Soulflow" => (18, "Soulflow", "dark_aqua"),
+                    _ => (11, "Brass", "red"),
+                };
+                let Some(amount) = currency_amount(detail).filter(|&amount| amount > 0) else {
+                    continue;
+                };
+                if label == "Gems" && island_forbids_gems(rows) {
+                    continue;
+                }
+                let amount = if label == "Gems" {
+                    compact_currency(detail).unwrap_or_default()
+                } else {
+                    crate::economy::coins(amount as f64)
+                };
+                (
+                    rank,
+                    colored(format!("{label}: "), "white", false)
+                        .append(colored(amount, color, false)),
+                )
+            }
+            "Profile" => (6, profile_row(detail)),
+            _ => continue,
+        };
+        if !rows.iter().any(|row| row.rank == rank) {
+            rows.push(SidebarRow { rank, text });
+        }
+    }
+}
+
+fn island_forbids_gems(rows: &[SidebarRow]) -> bool {
+    rows.iter().any(|row| {
+        row.rank == 4
+            && matches!(
+                plain(&row.text).trim(),
+                "㋖ The Rift" | "㋖ Rift" | "㋖ The Catacombs" | "㋖ Kuudra"
+            )
+    })
+}
+
+fn tab_slayer(rows: &mut Vec<SidebarRow>, tab: &ClientTabList) {
+    if rows.iter().any(|row| row.rank == SLAYER) {
+        return;
+    }
+    let mut entries = tab.entries.iter();
+    let Some(header) = entries.find(|entry| plain(&entry.display).trim() == "Slayer:") else {
+        return;
+    };
+    rows.push(SidebarRow {
+        rank: SLAYER,
+        text: header.display.clone(),
+    });
+    rows.extend(entries.take(2).filter_map(|entry| {
+        let value = plain(&entry.display);
+        (value.starts_with(char::is_whitespace) && !value.trim().is_empty()).then(|| SidebarRow {
+            rank: SLAYER,
+            text: entry.display.clone(),
+        })
+    }));
+}
+
+fn profile_row(profile: &str) -> Text {
+    let (icon, name, color) = match profile.chars().last() {
+        Some('♲') => ("♲ ", "Ironman", "gray"),
+        Some('☀') => ("☀ ", "Stranded", "green"),
+        Some('Ⓑ') => ("Ⓑ ", "Bingo", "aqua"),
+        _ => ("", "Normal", "yellow"),
+    };
+    colored(icon, color, false).append(colored(name, "white", false))
+}
+
+fn upsert_sidebar_row(rows: &mut Vec<SidebarRow>, rank: u8, text: Text) {
+    if let Some(index) = rows.iter().position(|row| row.rank >= rank) {
+        if rows[index].rank == rank {
+            rows[index].text = text;
+        } else {
+            rows.insert(index, SidebarRow { rank, text });
+        }
+    } else {
+        rows.push(SidebarRow { rank, text });
+    }
+}
+
+fn election_rows(rows: &mut Vec<SidebarRow>, election: &serde_json::Value, now_ms: Option<u64>) {
+    let mayor = &election["mayor"];
+    let minister = &mayor["minister"];
+    let perks = mayor["perks"].as_array().into_iter().flatten();
+    for (rank, candidate, perks) in [
+        (23, mayor, perks.collect::<Vec<_>>()),
+        (24, minister, vec![&minister["perk"]]),
+    ] {
+        let Some(name) = candidate["name"].as_str() else {
+            continue;
+        };
+        let color = match name {
+            "Aatrox" => "dark_aqua",
+            "Diana" => "dark_green",
+            "Diaz" => "gold",
+            "Finnegan" | "Paul" => "red",
+            "Foxy" | "Scorpius" | "Jerry" | "Derpy" => "light_purple",
+            "Marina" => "aqua",
+            _ => "yellow",
+        };
+        let mut text = colored(name, color, false);
+        if rank == 23
+            && let Some(elapsed) = now_ms.and_then(|now| now.checked_sub(SKYBLOCK_EPOCH_MS))
+        {
+            let term = 2 * SKYBLOCK_MONTH_MS + 26 * SKYBLOCK_DAY_MS;
+            let left = (term + SKYBLOCK_YEAR_MS - elapsed % SKYBLOCK_YEAR_MS) % SKYBLOCK_YEAR_MS;
+            let seconds = if left == 0 { SKYBLOCK_YEAR_MS } else { left } / 1000;
+            let duration = [
+                (seconds / 86_400, "d"),
+                (seconds / 3600 % 24, "h"),
+                (seconds / 60 % 60, "min"),
+                (seconds % 60, "s"),
+            ]
+            .into_iter()
+            .filter(|&(value, _)| value > 0)
+            .take(2)
+            .map(|(value, suffix)| format!("{value}{suffix}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+            text = text
+                .append(colored(" (", "gray", false))
+                .append(colored(
+                    if duration.is_empty() {
+                        "0 seconds".to_owned()
+                    } else {
+                        duration
+                    },
+                    "yellow",
+                    false,
+                ))
+                .append(colored(")", "gray", false));
+        }
+        rows.push(SidebarRow { rank, text });
+        for perk in perks.into_iter().filter_map(|perk| perk["name"].as_str()) {
+            rows.push(SidebarRow {
+                rank,
+                text: colored(" - ", "gray", false).append(colored(perk, color, false)),
+            });
+        }
+    }
 }
 
 fn colored(value: impl Into<String>, color: &str, bold: bool) -> Text {
@@ -187,11 +806,14 @@ fn fill(draws: &mut Vec<GuiDraw>, x: i32, y: i32, w: i32, h: i32, color: u32) {
     });
 }
 
-fn sidebar_draws(rows: &[SidebarRow], draw: &mut dyn DrawContext) -> bool {
+fn sidebar_draws(rows: &[SidebarRow], host: &dyn ClientHost, draw: &mut dyn DrawContext) -> bool {
     if rows.len() < 2 {
         return false;
     }
-    let width_of = |text: &Text| draw.text_width(&plain(text)).ceil() as i32;
+    let width_of = |text: &Text| {
+        host.text_width(text)
+            .unwrap_or_else(|_| draw.text_width(&plain(text)).ceil() as i32)
+    };
     let width = rows
         .iter()
         .map(|row| width_of(&row.text))
@@ -223,25 +845,42 @@ fn sidebar_draws(rows: &[SidebarRow], draw: &mut dyn DrawContext) -> bool {
     let height = y + 5;
     let [screen_w, screen_h] = draw.size();
     let mut commands = vec![GuiDraw::Push(vec![PoseOp::Translate(
-        (screen_w - width as f32).max(0.0).floor(),
-        ((screen_h - height as f32) * 0.5).max(0.0).floor(),
+        (screen_w as i32 - width) as f32,
+        ((screen_h as i32 - height) / 2) as f32,
     )])];
-    // Five-pixel radius, neutral black at 0x55 alpha; horizontal strips
-    // avoid overlapping translucent corners.
-    let corners = [3, 2, 1, 0, 0];
-    for (dy, inset) in corners.into_iter().enumerate() {
-        let dy = dy as i32;
-        fill(&mut commands, inset, dy, width - inset * 2, 1, 0x55000000);
-        fill(
-            &mut commands,
-            inset,
-            height - 1 - dy,
-            width - inset * 2,
-            1,
-            0x55000000,
-        );
+    // The reference uses radius 5 and opacity 0x55. Draw disjoint strips
+    // and attenuate corner pixels without blending the same area twice.
+    const RADIUS: i32 = 5;
+    for y in 0..RADIUS {
+        for row_y in [y, height - 1 - y] {
+            fill(
+                &mut commands,
+                RADIUS,
+                row_y,
+                width - 2 * RADIUS,
+                1,
+                0x55000000,
+            );
+            for x in 0..RADIUS {
+                let dx = RADIUS as f32 - x as f32 - 0.5;
+                let dy = RADIUS as f32 - y as f32 - 0.5;
+                let coverage = (RADIUS as f32 + 1.0 - dx.hypot(dy)).clamp(0.0, 1.0);
+                let color = ((85.0 * coverage).round() as u32) << 24;
+                if color != 0 {
+                    fill(&mut commands, x, row_y, 1, 1, color);
+                    fill(&mut commands, width - x - 1, row_y, 1, 1, color);
+                }
+            }
+        }
     }
-    fill(&mut commands, 0, 5, width, height - 10, 0x55000000);
+    fill(
+        &mut commands,
+        0,
+        RADIUS,
+        width,
+        height - 2 * RADIUS,
+        0x55000000,
+    );
     commands.extend(lines);
     commands.push(GuiDraw::Pop);
     draw.gui_paint(&commands).is_ok()
@@ -512,6 +1151,7 @@ fn tab_draws(cards: &[Card], host: &dyn ClientHost, draw: &mut dyn DrawContext) 
         PoseOp::Scale(scale, scale),
     ])];
     let mut icons = Vec::new();
+    let mut faces = Vec::new();
     let mut col_x = 0;
     for (index, (col_width, col_height, column)) in columns.iter().enumerate() {
         let mut y = (height + TAB_GAP - col_height) / 2;
@@ -536,15 +1176,7 @@ fn tab_draws(cards: &[Card], host: &dyn ClientHost, draw: &mut dyn DrawContext) 
                 let row_y = y + 12 + row_index as i32 * 11;
                 let mut row_x = x + 4;
                 if let Some(uuid) = row.face {
-                    commands.push(GuiDraw::PlayerFace {
-                        uuid,
-                        x: row_x,
-                        y: row_y,
-                        size: 8,
-                        hat: true,
-                        flip: false,
-                        color: u32::MAX,
-                    });
+                    faces.push((uuid, row_x, row_y));
                     row_x += 12;
                 } else if let Some(id) = row.icon {
                     icons.push((id, row_x, row_y - 1));
@@ -559,6 +1191,23 @@ fn tab_draws(cards: &[Card], host: &dyn ClientHost, draw: &mut dyn DrawContext) 
     commands.push(GuiDraw::Pop);
     if draw.gui_paint(&commands).is_err() {
         return false;
+    }
+    if let Some(level) = host.local_player().and_then(|player| player.level(host))
+        && let Some((observed, skins)) = TAB_SKINS.lock().unwrap().as_ref()
+        && *observed == level
+    {
+        for (uuid, x, y) in faces {
+            if let Some(skin) = skins.get(&uuid) {
+                let dst = [
+                    left + x as f32 * scale,
+                    top + y as f32 * scale,
+                    8.0 * scale,
+                    8.0 * scale,
+                ];
+                draw.sprite(skin, [8.0, 8.0, 8.0, 8.0], dst, None);
+                draw.sprite(skin, [40.0, 8.0, 8.0, 8.0], dst, None);
+            }
+        }
     }
     for (id, x, y) in icons {
         if let Ok(id) = mod_api::Identifier::parse(id)
@@ -576,9 +1225,12 @@ fn tab_draws(cards: &[Card], host: &dyn ClientHost, draw: &mut dyn DrawContext) 
 
 #[derive(Default)]
 pub(super) struct View {
-    sidebar: Option<ClientSidebar>,
+    sidebar: Option<Sidebar>,
+    election: Option<Arc<serde_json::Value>>,
     tab: Option<ClientTabList>,
     dungeon: bool,
+    sidebar_clock: Option<u64>,
+    bits: Bits,
     rows: Vec<SidebarRow>,
     cards: Vec<Card>,
 }
@@ -586,16 +1238,58 @@ pub(super) struct View {
 impl View {
     pub fn update(
         &mut self,
-        sidebar: Option<ClientSidebar>,
+        host: &dyn ClientHost,
+        sidebar: Option<Sidebar>,
         tab: Option<&ClientTabList>,
         dungeon: bool,
     ) {
         let changed_tab = self.tab.as_ref() != tab || self.dungeon != dungeon;
-        if changed_tab || self.sidebar != sidebar {
-            self.rows = sidebar
+        let election = sidebar
+            .as_ref()
+            .and_then(|_| crate::skyblock_election::cached());
+        let changed_election = match (&self.election, &election) {
+            (Some(old), Some(new)) => !Arc::ptr_eq(old, new),
+            (None, None) => false,
+            _ => true,
+        };
+        let clock = sidebar.as_ref().and_then(|_| {
+            let ms = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .ok()?
+                .as_millis() as u64;
+            Some(ms / 250 * 250)
+        });
+        let sidebar_changed = self.sidebar != sidebar;
+        let bits_changed = self.bits.observe(
+            host.local_player().and_then(|player| player.level(host)),
+            sidebar
                 .as_ref()
-                .map_or_else(Vec::new, |sidebar| sidebar_rows(sidebar, tab));
+                .filter(|_| sidebar_changed)
+                .and_then(|sidebar| {
+                    sidebar.lines.iter().find_map(|line| {
+                        currency_amount(plain(line).trim().strip_prefix("Bits: ")?)
+                    })
+                }),
+            sidebar.as_ref().and_then(|_| cookie_bits(host)),
+        );
+        if sidebar_changed
+            || changed_tab
+            || changed_election
+            || self.sidebar_clock != clock
+            || bits_changed
+        {
+            self.rows = sidebar.as_ref().map_or_else(Vec::new, |sidebar| {
+                sidebar_rows(sidebar, tab, election.as_deref(), dungeon, clock)
+            });
+            if sidebar.is_some() {
+                self.bits.supplement(&mut self.rows);
+                if let Some(line) = quiver(host) {
+                    upsert_sidebar_row(&mut self.rows, 21, line);
+                }
+            }
             self.sidebar = sidebar;
+            self.election = election;
+            self.sidebar_clock = clock;
         }
         if changed_tab {
             self.cards =
@@ -605,8 +1299,8 @@ impl View {
         }
     }
 
-    pub fn sidebar(&self, draw: &mut dyn DrawContext) -> bool {
-        sidebar_draws(&self.rows, draw)
+    pub fn sidebar(&self, host: &dyn ClientHost, draw: &mut dyn DrawContext) -> bool {
+        sidebar_draws(&self.rows, host, draw)
     }
 
     pub fn tab(&self, host: &dyn ClientHost, draw: &mut dyn DrawContext) -> bool {
@@ -617,7 +1311,7 @@ impl View {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mod_api::{ClientSidebarLine, ClientTabListEntry, GameMode};
+    use mod_api::{ClientTabListEntry, GameMode};
 
     fn tab(lines: &[&str]) -> ClientTabList {
         ClientTabList::new(
@@ -640,34 +1334,246 @@ mod tests {
     }
 
     #[test]
-    fn sidebar_groups_received_fields_without_dropping_unknown_server_rows() {
-        let board = ClientSidebar::new(
-            Text::literal("SKYBLOCK"),
-            [
+    fn sidebar_keeps_server_details_with_their_sections() {
+        let board = Sidebar {
+            title: Text::literal("SKYBLOCK"),
+            lines: [
                 "www.hypixel.net",
+                "Jacob's Contest",
+                "Wheat: 137",
+                "",
                 "Purse: 2,000",
                 "Server message",
                 "⏣ Village",
+                "Objective",
+                "Talk to the villagers",
             ]
             .into_iter()
-            .map(|line| ClientSidebarLine::new(Text::literal(line), Text::literal(""), 0))
+            .map(Text::literal)
             .collect(),
-        );
-        let source = tab(&["Profile: Apple", "Bank: 10,000", "Purse: 0", "Mayor: Diana"]);
-        let rows = sidebar_rows(&board, Some(&source));
+        };
+        let rows = sidebar_rows(&board, None, None, false, None);
         let lines: Vec<_> = rows.iter().map(|row| row.text.plain()).collect();
         assert_eq!(
             lines,
             [
                 "SKYBLOCK",
                 "⏣ Village",
-                "Profile: Apple",
                 "Purse: 2,000",
-                "Bank: 10,000",
-                "Mayor: Diana",
+                "Objective",
+                "Talk to the villagers",
+                "Jacob's Contest",
+                "Wheat: 137",
                 "www.hypixel.net",
                 "Server message"
             ]
+        );
+    }
+
+    #[test]
+    fn sidebar_uses_current_skyblock_title_instead_of_tab_context() {
+        assert!(skyblock_title(&Text::literal("§6SKYBLOCK ♫")));
+        assert!(!skyblock_title(&Text::literal("HYPIXEL")));
+        assert!(!skyblock_title(&Text::literal("SKYWARS")));
+    }
+
+    #[test]
+    fn sidebar_recovers_prism_fields_from_confirmed_sources() {
+        let board = Sidebar {
+            title: Text::literal("SKYBLOCK"),
+            lines: [
+                "12/29/26 m123A",
+                "Late Autumn 15th",
+                "5:40pm ☀",
+                "⏣ Village",
+                "www.hypixel.net",
+            ]
+            .map(Text::literal)
+            .to_vec(),
+        };
+        let tab = tab(&[
+            "Bank: 999",
+            "Info",
+            "Area: Hub",
+            "Bank: 1.2M",
+            "Profile Type: Ironman",
+        ]);
+        let election = serde_json::json!({"mayor": {
+            "name": "Aatrox", "perks": [{"name": "Pathfinder"}],
+            "minister": {"name": "Finnegan", "perk": {"name": "Grand Feast"}}
+        }});
+        let rows = sidebar_rows(&board, Some(&tab), Some(&election), false, None);
+        let lines: Vec<_> = rows.iter().map(|row| row.text.plain()).collect();
+        assert_eq!(
+            lines,
+            [
+                "SKYBLOCK",
+                "12/29/26 m123A",
+                "Late Autumn 15th",
+                "05:40pm ☀",
+                "㋖ Hub",
+                "⏣ Village",
+                "♲ Ironman",
+                "Purse: 0",
+                "Bank: 1.2M",
+                "Bits: 0",
+                "Kernels: 0",
+                "Gems: 0",
+                "Aatrox",
+                " - Pathfinder",
+                "Finnegan",
+                " - Grand Feast",
+                "www.hypixel.net",
+            ]
+        );
+    }
+
+    #[test]
+    fn scoreboard_dungeon_details_and_clock_use_the_reference_order_and_format() {
+        let board = Sidebar {
+            title: Text::literal("SKYBLOCK"),
+            lines: [
+                "Early Spring 1st",
+                "9:10am",
+                "⏣ The Catacombs (F7)",
+                "Piggy: 2,000",
+                "Keys: ■ ✓ ■ 1x",
+                "Cleared: 66% (137)",
+                "",
+                "[M] MagePlayer 1234❤",
+                "Server closing: 30s",
+            ]
+            .map(Text::literal)
+            .to_vec(),
+        };
+        let now = SKYBLOCK_EPOCH_MS + 9 * SKYBLOCK_HOUR_MS + 13 * 833;
+        let election = serde_json::json!({"mayor": {"name": "Aatrox"}});
+        let rows = sidebar_rows(&board, None, Some(&election), true, Some(now));
+        let lines: Vec<_> = rows.iter().map(|row| row.text.plain()).collect();
+        assert_eq!(
+            lines,
+            [
+                "SKYBLOCK",
+                "Early Spring 1st",
+                "09:13am ☀",
+                "㋖ The Catacombs",
+                "⏣ The Catacombs (F7)",
+                "Purse: 2,000",
+                "Bank: 0",
+                "Server closing: 30s",
+                "Keys: ■ ✓ ■ 1x",
+                "Cleared: 66% (137)",
+                "",
+                "[M] MagePlayer 1234❤",
+                "Aatrox (1d, 5h)",
+                "www.hypixel.net",
+            ]
+        );
+        assert_eq!(
+            sidebar_time("9:10am", season("Late Autumn 2nd"), Some(now))
+                .unwrap()
+                .plain(),
+            "09:10am ☀"
+        );
+    }
+
+    #[test]
+    fn scoreboard_bits_use_confirmed_cookie_amount_and_subtract_only_gains() {
+        let level = Some(mod_api::LevelRef::new(
+            mod_api::WorldEpoch::new(10),
+            mod_api::DimensionKey::OVERWORLD,
+        ));
+        let mut bits = Bits::default();
+        bits.observe(level, Some(50), currency_amount("1.2k"));
+        bits.observe(level, Some(150), None);
+        bits.observe(level, Some(100), None);
+        let mut rows = Vec::new();
+        bits.supplement(&mut rows);
+        assert_eq!(rows[0].text.plain(), "Bits: 100/1,100");
+        bits.observe(None, None, None);
+        rows.clear();
+        bits.supplement(&mut rows);
+        assert!(rows.is_empty());
+    }
+
+    #[test]
+    fn scoreboard_orders_the_preset_events_without_leaking_a_different_islands_widgets() {
+        let board = Sidebar {
+            title: Text::literal("SKYBLOCK"),
+            lines: [
+                "Server closing: 1m",
+                "Tidying up",
+                "Cleanup: 82%",
+                "Queued: Dungeon",
+                "Jacob's Contest",
+                "Wheat: 137",
+                "",
+                "Flight Duration: 2:5",
+                "Next Wave: Soon!",
+                "www.hypixel.net",
+            ]
+            .map(Text::literal)
+            .to_vec(),
+        };
+        let tab = tab(&[
+            "Profile: Pear ♲",
+            "Info",
+            "Area: Garden",
+            "Bank: 1500000 / 250000",
+            "Event: Double Drops",
+            " Ends In: 4m",
+        ]);
+        let rows = sidebar_rows(&board, Some(&tab), None, false, None);
+        assert_eq!(
+            rows.iter()
+                .filter(|row| row.rank == EVENTS)
+                .map(|row| row.text.plain())
+                .collect::<Vec<_>>(),
+            [
+                "Cleanup: 82%",
+                "Queued: Dungeon",
+                "Flight Duration: 02:05",
+                "Server closing: 1m",
+                "Event: Double Drops",
+                " Ends In: 4m",
+                "Jacob's Contest",
+                "Wheat: 137",
+            ]
+        );
+        assert!(
+            rows.iter()
+                .any(|row| row.rank == UNKNOWN && row.text.plain() == "Next Wave: Soon!")
+        );
+        assert!(
+            rows.iter()
+                .any(|row| row.rank == 6 && row.text.plain() == "♲ Ironman")
+        );
+        assert!(
+            rows.iter()
+                .any(|row| row.rank == 9 && row.text.plain() == "Bank: 250K/1.5M")
+        );
+    }
+
+    #[test]
+    fn scoreboard_quiver_uses_the_reference_thresholds_and_infinite_chestplate_marker() {
+        for (count, expected) in [
+            (288, "red"),
+            (289, "gold"),
+            (721, "yellow"),
+            (1441, "dark_green"),
+            (2161, "green"),
+        ] {
+            assert_eq!(
+                quiver_line("Flint Arrow", count, false).children[0]
+                    .style
+                    .color
+                    .as_deref(),
+                Some(expected)
+            );
+        }
+        assert_eq!(
+            quiver_line("Flint Arrow", 42, true).plain(),
+            "Flint Arrow: ∞"
         );
     }
 

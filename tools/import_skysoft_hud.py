@@ -43,7 +43,7 @@ def main():
     parser.add_argument("--jar", type=Path, help="Copy the installed mod's licence notices")
     parser.add_argument("--output", type=Path, default=Path(__file__).resolve().parents[1] / "data/skyblock_core/skysoft_hud.json")
     args = parser.parse_args()
-    source = json.loads(args.config.read_text())
+    source = json.loads(args.config.read_text(encoding="utf-8-sig"))
     # Keep the original field names, anchors, colours, offsets and modes.
     result = {
         # Do not silently replace the player's HUD with an unfinished port.
@@ -61,7 +61,8 @@ def main():
         "enabledFeatures": enabled_features(source),
         "activeBooleanOptions": active_boolean_options(source),
     }
-    args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+    args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n",
+                           encoding="utf-8", newline="\n")
     if args.jar:
         destination = args.output.resolve().parents[2] / "licenses/skysoft"
         destination.mkdir(parents=True, exist_ok=True)

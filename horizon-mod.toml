@@ -37,7 +37,7 @@ helper = "src/mixins/prism_crosshair_spectator.rs"
 
 [[native.mixin]]
 id = "prism_tab_key"
-target = "horizon_client::game::hud::Game<'_>::hud_into"
+target = "horizon_client::game::Game<'_>::hud_into"
 kind = "HEAD"
 helper = "src/mixins/prism_tab_key.rs"
 bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
@@ -46,7 +46,7 @@ bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
 # linear-filtered font pages. Render the current screen's queue in this frame.
 [[native.mixin]]
 id = "stella_settings_metrics"
-target = "horizon_client::game::hud::Game<'_>::hud_into"
+target = "horizon_client::game::Game<'_>::hud_into"
 kind = "HEAD"
 helper = "src/mixins/settings_metrics.rs"
 bindings = [
@@ -56,7 +56,7 @@ bindings = [
 
 [[native.mixin]]
 id = "stella_settings_paint"
-target = "horizon_client::game::hud::Game<'_>::hud_into"
+target = "horizon_client::game::Game<'_>::hud_into"
 kind = "AFTER_CALL"
 selector = "self.draw_pad_over_hud"
 result = "()"
@@ -71,7 +71,7 @@ bindings = [
 # Read-only client inventory snapshot for the imported Skysoft HUD.
 [[native.mixin]]
 id = "skysoft_client_hud_snapshot"
-target = "horizon_client::game::hud::Game<'_>::hud_into"
+target = "horizon_client::game::Game<'_>::hud_into"
 kind = "HEAD"
 helper = "src/mixins/skysoft_snapshot.rs"
 bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
@@ -109,7 +109,7 @@ bindings = [
 
 [[native.mixin]]
 id = "m7_dragon_title"
-target = "horizon_client::game::hud::Game<'_>::hud_into"
+target = "horizon_client::game::Game<'_>::hud_into"
 kind = "HEAD"
 helper = "src/mixins/m7_dragon_title.rs"
 bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
@@ -118,15 +118,127 @@ bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
 id = "m7_dragon_outline"
 target = "horizon_client::game::dragon::Game<'_>::dragon_geometry"
 kind = "OVERWRITE"
-fingerprint = "1c89894f5bc093e0ac160c9922efe365431cc7bdb3a777e2a83b471ae47c0238"
+fingerprint = "22b21ae67370aff984c29e987446345259aeb8c638216f75fb6861878226d813"
 helper = "src/mixins/m7_dragon_outline.rs"
 bindings = [
     { name = "game", ty = "&Game<'_>", value = "&*self" },
-    { name = "d", ty = "&Dragon", value = "d" },
     { name = "camera", ty = "glam::DVec3", value = "camera" },
     { name = "alpha", ty = "f64", value = "alpha" },
     { name = "out", ty = "&mut Vec<Vertex>", value = "&mut *out" },
     { name = "additive", ty = "&mut Vec<Vertex>", value = "&mut *additive" },
+]
+
+[[native.module]]
+id = "remote_dragon_geometry"
+file = "crates/horizon-client/src/game/mobs/dragon.rs"
+name = "skycore_dragon_geometry"
+source = "src/mixins/remote_dragon_geometry.rs"
+
+[[native.module]]
+id = "remote_dragons"
+file = "crates/horizon-client/src/game/mobs/dragon.rs"
+name = "skycore_remote_dragons"
+source = "src/mixins/remote_dragons.rs"
+
+[[native.module]]
+id = "remote_dragon_removal"
+file = "crates/horizon-client/src/game/modding/native_entity_refs/dragon_parts_table.rs"
+name = "skycore_dragon_removal"
+source = "src/mixins/remote_dragon_removal.rs"
+
+[[native.mixin]]
+id = "remote_dragon_spawn"
+target = "horizon_client::game::dragon::Game<'_>::spawn_remote_dragon"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_spawn.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+    { name = "position", ty = "[f64; 3]", value = "position" },
+    { name = "yaw", ty = "f32", value = "yaw" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_remove"
+target = "horizon_client::game::dragon::Game<'_>::remove_remote_dragon"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_remove.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_query"
+target = "horizon_client::game::native_entity_refs::dragon_query::Game<'_>::append_dragon_query_ids"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_query.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "bounds", ty = "Aabb", value = "bounds" },
+    { name = "parts", ty = "bool", value = "parts" },
+    { name = "ids", ty = "&mut Vec<u32>", value = "&mut *ids" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_metadata"
+target = "horizon_client::game::dragon::Game<'_>::remote_dragon_data"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_metadata.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+    { name = "values", ty = "&[(u8, i32, Value)]", value = "values" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_velocity"
+target = "horizon_client::game::dragon::Game<'_>::remote_dragon_motion"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_velocity.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+    { name = "velocity", ty = "[f64; 3]", value = "velocity" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_hurt"
+target = "horizon_client::game::dragon::Game<'_>::remote_dragon_hurt"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_hurt.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_movement"
+target = "horizon_client::game::remote::entities::Game<'_>::move_entity_body"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/remote_dragon_movement.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+    { name = "path", ty = "&Option<Path>", value = "&path" },
+    { name = "rotation", ty = "Option<(f32, f32)>", value = "rotation" },
+]
+
+[[native.mixin]]
+id = "remote_dragon_tick"
+target = "horizon_client::game::remote::Game<'_>::tick_remote_entities"
+kind = "HEAD"
+helper = "src/mixins/remote_dragon_tick.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "running", ty = "bool", value = "running" },
 ]
 
 [[native.mixin]]
@@ -205,20 +317,13 @@ kind = "HEAD"
 cancellable = true
 helper = "src/mixins/hide_block_particles.rs"
 
-# Patch the visual stack before the held and GUI caches, and at the uncached
-# entry used by world draws. The original inventory stack stays untouched.
-[[native.module]]
-id = "detexturify_visual_stack"
-file = "crates/horizon-client/src/game/interface/item_draw.rs"
-name = "skycore_detexturify"
-source = "src/mixins/detexturify.rs"
-
+# Visual copy only: shared by GUI, held, dropped and framed item rendering.
 [[native.mixin]]
-id = "detexturify_static_held_models"
-target = "horizon_client::game::item_draw::Game<'_>::resolve_item_in_hand"
+id = "detexturify_item_models"
+target = "horizon_client::game::item_draw::Game<'_>::resolve_item_uncached_into"
 kind = "HEAD"
 cancellable = true
-helper = "src/mixins/detexturify_resolve.rs"
+helper = "src/mixins/detexturify.rs"
 bindings = [
     { name = "game", ty = "&Game<'_>", value = "&*self" },
     { name = "stack", ty = "&ItemStack", value = "stack" },
@@ -228,33 +333,19 @@ bindings = [
     { name = "hand", ty = "CitHand", value = "hand" },
 ]
 
+# Scale GUI heads after Horizon has drawn the original item model.
 [[native.mixin]]
-id = "detexturify_static_gui_models"
+id = "scale_gui_heads"
 target = "horizon_client::game::item_draw::Game<'_>::draw_item_model"
 kind = "HEAD"
 cancellable = true
-helper = "src/mixins/detexturify_gui.rs"
+helper = "src/mixins/gui_head_scale.rs"
 bindings = [
     { name = "game", ty = "&Game<'_>", value = "&*self" },
     { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" },
     { name = "stack", ty = "&ItemStack", value = "stack" },
     { name = "x", ty = "f32", value = "x" },
     { name = "y", ty = "f32", value = "y" },
-]
-
-[[native.mixin]]
-id = "detexturify_item_models"
-target = "horizon_client::game::item_draw::Game<'_>::resolve_item_uncached_into"
-kind = "HEAD"
-cancellable = true
-helper = "src/mixins/detexturify_resolve.rs"
-bindings = [
-    { name = "game", ty = "&Game<'_>", value = "&*self" },
-    { name = "stack", ty = "&ItemStack", value = "stack" },
-    { name = "display", ty = "DisplayContext", value = "display" },
-    { name = "owner", ty = "Option<&OwnerState>", value = "owner" },
-    { name = "seed", ty = "i32", value = "seed" },
-    { name = "hand", ty = "CitHand", value = "hand" },
 ]
 
 # Keep unchanged API stacks decoded only at the GUI drawing boundary.
@@ -269,6 +360,18 @@ helper = "src/mixins/gui_stack_cache.rs"
 bindings = [
     { name = "stack", ty = "&mod_api::ItemStack", value = "$arg0" },
     { name = "operation", ty = "impl FnOnce(&mod_api::ItemStack) -> Result<horizon_client::items::ItemStack, mod_api::StackWriteError>", value = "$operation" },
+]
+
+# Preserve full crash reports without reformatting unchanged item NBT per draw.
+[[native.mixin]]
+id = "cached_item_crash_details"
+target = "horizon_client::game::item_draw::item_crash_details"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/item_crash_cache.rs"
+bindings = [
+    { name = "stack", ty = "&ItemStack", value = "stack" },
+    { name = "foil", ty = "bool", value = "foil" },
 ]
 
 # Odin's temporary terminal GUI scale; does not change/save user preferences.
@@ -286,7 +389,7 @@ bindings = [
 
 [[native.mixin]]
 id = "odin_terminal_scale"
-target = "horizon_client::game::hud::Game<'_>::gui_metrics"
+target = "horizon_client::game::Game<'_>::gui_metrics"
 kind = "HEAD"
 cancellable = true
 helper = "src/mixins/terminal_scale.rs"
@@ -297,7 +400,7 @@ bindings = [
 
 [[native.mixin]]
 id = "odin_terminal_hud_scale"
-target = "horizon_client::game::hud::Game<'_>::hud_layers_into"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "WRAP_OPERATION"
 selector = "batch.reset"
 require = 1
@@ -312,7 +415,7 @@ bindings = [
 
 [[native.mixin]]
 id = "skycore_hud_titles"
-target = "horizon_client::game::hud::Game<'_>::hud_into"
+target = "horizon_client::game::Game<'_>::hud_into"
 kind = "HEAD"
 helper = "src/mixins/hud_titles.rs"
 bindings = [
@@ -330,9 +433,9 @@ bindings = [
 ]
 
 [native]
-game = "26.4.1"
-horizon = "050b30414bdb49c022cc73e0bcdee6af25f6ea6a"
-mixins = "4b21053b491513f3991272cca1898e39889de06c"
+game = "26.3"
+horizon = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
 
 [[native.mixin]]
 id = "focused_menu_fps"

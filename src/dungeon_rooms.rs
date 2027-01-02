@@ -71,7 +71,10 @@ fn color(value: Option<&serde_json::Value>, fallback: u32) -> u32 {
 pub(super) fn load_points(host: &dyn ClientHost, mode: &str) -> Vec<Point> {
     let mut points = Vec::new();
     let (resource_path, data_path) = if mode == "clear" {
-        (ODIN_CLEAR_PATH, "odin_waypoints/odin_clear_waypoints.json")
+        (
+            "skyblock_core:odin_clear_waypoints.json",
+            "odin_waypoints/odin_clear_waypoints.json",
+        )
     } else {
         (ODIN_PATH, "odin_waypoints/waypoints.json")
     };
@@ -248,18 +251,12 @@ pub(super) fn hide_secret_near(
     projection: &RoomProjection,
     hidden: &mut HashSet<String>,
     position: [f64; 3],
-    radius: f64,
+    category: &str,
 ) {
-    let radius_squared = radius * radius;
+    let radius_squared = 3.5 * 3.5;
     if let Some(point) = points
         .iter()
-        .filter(|point| {
-            point_room_matches(point, &projection.room)
-                && matches!(
-                    point.category.as_str(),
-                    "CHEST" | "ITEM" | "ESSENCE" | "BAT" | "CRYPT" | "PRINCE" | "REDSTONE_KEY"
-                )
-        })
+        .filter(|point| point_room_matches(point, &projection.room) && point.category == category)
         .filter_map(|point| {
             let at = projected_point(point, projection);
             if !point_in_room_bounds(at, projection) {
@@ -366,11 +363,13 @@ pub(super) fn refresh_projection_terracotta(
     }
 }
 
-// Slime's canonical secret coordinates do not share the blue-clay facing of
-// this room variant. A U replay proves SW (1/1 loaded chest) while the clay
-// corner gives NE (0/1). Use received chest evidence, keep the last verified
-// pivot when the chest unloads, and never apply a global rotation to other
-// rooms or guess from an unloaded block.
+// Slime's waypoint origin is opposite the blue clay. A loaded chest proved
+// this in the NE-clay layout; the same layout can have no matching chest.
+pub(super) fn slime_clay_rotation(projection: &RoomProjection) -> Option<u8> {
+    (projection.room == "Slime" && projection.tiles.len() == 3 && projection.terracotta_found)
+        .then(|| (physical_corner(projection, projection.terracotta) + 2) % 4)
+}
+
 pub(super) fn refresh_slime_pivot(
     host: &dyn ClientHost,
     level: mod_api::LevelRef,
@@ -384,25 +383,23 @@ pub(super) fn refresh_slime_pivot(
     let Some(room) = rooms.iter().find(|room| room.name == projection.room) else {
         return;
     };
-    if !points
-        .iter()
-        .any(|point| point_room_matches(point, &room.name) && point.category == "CHEST")
-    {
-        return;
-    }
-    let Some((rotation, ox, oz, width, height)) =
+    if let Some((rotation, ox, oz, width, height)) =
         verified_chest_pivot(host, level, room, &projection.tiles, points)
-    else {
-        return;
-    };
-    projection.origin_x = ox;
-    projection.origin_z = oz;
-    projection.width = width;
-    projection.height = height;
-    projection.rotation = rotation;
-    projection.terracotta_found = true;
-    projection.pivot_from_chests = true;
-    set_physical_corner(projection);
+    {
+        projection.origin_x = ox;
+        projection.origin_z = oz;
+        projection.width = width;
+        projection.height = height;
+        projection.rotation = rotation;
+        projection.terracotta_found = true;
+        projection.pivot_from_chests = true;
+        set_physical_corner(projection);
+    } else if !projection.pivot_from_chests
+        && let Some(rotation) = slime_clay_rotation(projection)
+    {
+        projection.rotation = rotation;
+        set_physical_corner(projection);
+    }
 }
 
 // The clay determines which physical corner to choose. The Skyblocker
@@ -472,62 +469,82 @@ pub(super) fn scan_doors(
     room: &RoomProjection,
     keys: &DungeonKeys,
 ) -> HashMap<[i32; 3], &'static str> {
+    scan_door_tiles(host, level, room.tiles.iter().copied(), keys)
+}
+
+pub(super) fn scan_door_tiles(
+    host: &dyn ClientHost,
+    level: mod_api::LevelRef,
+    tiles: impl IntoIterator<Item = (i32, i32)>,
+    keys: &DungeonKeys,
+) -> HashMap<[i32; 3], &'static str> {
     let mut doors = HashMap::new();
-    for &tile in &room.tiles {
-        for next in [
-            (tile.0 + 1, tile.1),
-            (tile.0 - 1, tile.1),
-            (tile.0, tile.1 + 1),
-            (tile.0, tile.1 - 1),
-        ] {
-            let x = (dungeon_center(tile.0) + dungeon_center(next.0)) / 2;
-            let z = (dungeon_center(tile.1) + dungeon_center(next.1)) / 2;
-            let mut kind = None;
-            let mut opening = [false; 3];
-            for y in 69..=73 {
-                let id = level
-                    .block(host, [x, y, z])
-                    .and_then(mod_api::__private::block_key_id);
-                if (70..=72).contains(&y) {
-                    opening[(y - 70) as usize] = matches!(
-                        id,
-                        Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")
-                    );
-                }
-                if id == Some("minecraft:coal_block") {
-                    kind = Some("wither");
-                } else if matches!(
+    for (x, z) in room_door_columns(tiles) {
+        let mut kind = None;
+        let mut opening = [false; 3];
+        for y in 69..=73 {
+            let id = level
+                .block(host, [x, y, z])
+                .and_then(mod_api::__private::block_key_id);
+            if (70..=72).contains(&y) {
+                opening[(y - 70) as usize] = matches!(
                     id,
-                    Some(
-                        "minecraft:red_terracotta"
-                            | "minecraft:red_stained_hardened_clay"
-                            | "minecraft:stained_hardened_clay"
-                    )
-                ) {
-                    kind = Some("blood");
-                }
+                    Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")
+                );
             }
-            // The door's descending animation can leave its upper coal/red
-            // blocks visible. Two open eye-level blocks prove a visible
-            // passage; bats involved in the animation do not.
-            if door_passable(opening) {
-                kind = None;
+            if id == Some("minecraft:coal_block") {
+                kind = Some("wither");
+            } else if matches!(
+                id,
+                Some(
+                    "minecraft:red_terracotta"
+                        | "minecraft:red_stained_hardened_clay"
+                        | "minecraft:stained_hardened_clay"
+                )
+            ) {
+                kind = Some("blood");
             }
-            if let Some(kind) = kind {
-                let state = match (kind, keys.wither, keys.blood) {
-                    ("wither", true, _) => "wither_ready",
-                    ("blood", _, true) => "blood_ready",
-                    ("wither", _, _) => "wither_locked",
-                    ("blood", _, _) => "blood_locked",
-                    _ => unreachable!(),
-                };
-                // One column is enough: render the whole five-block-high door
-                // rather than five overlapping boxes.
-                doors.insert([x, 69, z], state);
-            }
+        }
+        // The door's descending animation can leave its upper coal/red
+        // blocks visible. Two open eye-level blocks prove a visible
+        // passage; bats involved in the animation do not.
+        if door_passable(opening) {
+            kind = None;
+        }
+        if let Some(kind) = kind {
+            let state = match (kind, keys.wither, keys.blood) {
+                ("wither", true, _) => "wither_ready",
+                ("blood", _, true) => "blood_ready",
+                ("wither", _, _) => "wither_locked",
+                ("blood", _, _) => "blood_locked",
+                _ => unreachable!(),
+            };
+            // One column is enough: render the whole five-block-high door
+            // rather than five overlapping boxes.
+            doors.insert([x, 69, z], state);
         }
     }
     doors
+}
+
+pub(super) fn room_door_columns(
+    tiles: impl IntoIterator<Item = (i32, i32)>,
+) -> HashSet<(i32, i32)> {
+    let tiles: HashSet<_> = tiles.into_iter().collect();
+    tiles
+        .iter()
+        .flat_map(|&(x, z)| {
+            [(x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)]
+                .into_iter()
+                .filter(|next| !tiles.contains(next))
+                .map(move |next| {
+                    (
+                        (dungeon_center(x) + dungeon_center(next.0)) / 2,
+                        (dungeon_center(z) + dungeon_center(next.1)) / 2,
+                    )
+                })
+        })
+        .collect()
 }
 
 pub(super) fn door_color(state: &str) -> u32 {
@@ -548,14 +565,20 @@ pub(super) fn door_bounds([x, y, z]: [i32; 3]) -> ([f64; 3], [f64; 3]) {
 pub(super) fn fairy_entry_door(
     host: &dyn ClientHost,
     level: mod_api::LevelRef,
-    projection: &RoomProjection,
+    current: (i32, i32),
+    tiles: impl IntoIterator<Item = (i32, i32)>,
     rooms: &[RoomInfo],
     doors: &HashMap<[i32; 3], &'static str>,
 ) -> Option<[i32; 3]> {
-    if projection.room == "Fairy" {
+    let fairy = rooms.iter().find(|room| room.name == "Fairy")?;
+    let is_fairy = |(x, z)| {
+        scan_core(host, level, dungeon_center(x), dungeon_center(z)).is_some_and(|scan| {
+            fairy.cores.contains(&scan.hash) || fairy.cores.contains(&scan.legacy_hash)
+        })
+    };
+    if is_fairy(current) {
         return None;
     }
-    let fairy = rooms.iter().find(|room| room.name == "Fairy")?;
     let is_air = |at| {
         level
             .block(host, at)
@@ -567,7 +590,7 @@ pub(super) fn fairy_entry_door(
                 )
             })
     };
-    for &(tile_x, tile_z) in &projection.tiles {
+    for (tile_x, tile_z) in tiles {
         for next in [
             (tile_x + 1, tile_z),
             (tile_x - 1, tile_z),
@@ -589,11 +612,7 @@ pub(super) fn fairy_entry_door(
             {
                 continue;
             }
-            let Some(scan) = scan_core(host, level, dungeon_center(next.0), dungeon_center(next.1))
-            else {
-                continue;
-            };
-            if fairy.cores.contains(&scan.hash) || fairy.cores.contains(&scan.legacy_hash) {
+            if is_fairy(next) {
                 return Some(door);
             }
         }
@@ -750,7 +769,9 @@ pub(super) fn projection_complete(projection: &RoomProjection, rooms: &[RoomInfo
             .find(|room| room.name == projection.room)
             .is_some_and(|room| {
                 projection.tiles.len() >= room_tile_count(room)
-                    || (room_tile_count(room) > 1 && !projection.tiles.is_empty())
+                    || (room.name != "Slime"
+                        && room_tile_count(room) > 1
+                        && !projection.tiles.is_empty())
             })
 }
 

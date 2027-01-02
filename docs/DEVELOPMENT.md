@@ -24,14 +24,15 @@ and Python 3.11+:
 python3 tools/bootstrap_sdk.py
 cargo fmt --check
 cargo test --locked
-bash tools/test_geometry.sh
+bash tools/test_geometry.sh "$PWD/.horizon/sdk/api/crates/horizon-mod-api"
 python3 tools/check_repo.py
 git diff --check
 ```
 
 `test_geometry.sh` runs the library test suite, including solver/geometry tests.
-It no longer creates machine-specific SDK links or restores a modified lockfile.
-Tests must work with `--locked`; resolve dependency changes deliberately.
+Pass the bootstrapped API directory explicitly if it is different from the
+launcher's cached source. Tests must work with `--locked`; resolve dependency
+changes deliberately.
 
 For an existing trusted source checkout only:
 
@@ -52,62 +53,13 @@ python3 tools/build_native.py --instance SkyCore-Test --trust-native-code
 The instance must exist and have the compatible base. Do not infer native
 compatibility from Cargo tests. Trait identity, mixins, exports and dependency
 provider conflicts can fail only in the official native build.
+If the signed release list has dropped the 26.3 SDK, use the
+[local SDK and developer build procedure](INSTALL.md#when-the-launcher-no-longer-lists-the-263-sdk).
 
 For agent runs, use isolated launcher/game homes and an offscreen client;
 see [AGENTS.md](../AGENTS.md). CI does not log in, run Hypixel, or claim visual
 validation. Manual checks should record the source commit, native build ID,
 platform, observed behavior and remaining unknowns, with private paths removed.
-
-## Optional Horizon 26.4.1 lava-exit patch
-
-[The source patch](../patches/horizon-26.4.1-legacy-lava-exit.patch) targets the
-Horizon revision pinned by SkyCore. It is an opt-in engine patch, separate from
-the normal SkyCore build. In remote sessions it can resample lava depth after
-an upward move, independent of the negotiated protocol. The resolved collision
-and server-sent impulse are preserved.
-
-In a separate checkout of Horizon, check out
-`050b30414bdb49c022cc73e0bcdee6af25f6ea6a`, then apply and commit the patch:
-
-```bash
-git apply --check /path/to/SkyCore/patches/horizon-26.4.1-legacy-lava-exit.patch
-git apply --index /path/to/SkyCore/patches/horizon-26.4.1-legacy-lava-exit.patch
-git commit -m "Restore pre-26.4 lava exit depth for opted-in sessions"
-HORIZON_TEST_RESOURCES=/path/to/prepared/26.4.1 \
-  cargo test --locked --profile fast -p horizon-client-lib --lib \
-  legacy_lava_exit_uses_the_depth_after_the_resolved_move -- --ignored
-```
-
-In that checkout, build with the launcher's Rust 1.99.1 toolchain. Follow
-`horizon-launcher developer-install --help` for the executable, companion
-programs, WASM standard library and exporters needed to install the developer
-build. Also run `python3 tools/prebuilt_game.py build /path/to/local-sdk`
-from the Horizon checkout. Prepare the installed developer build with
-`horizon-launcher prepare --version <developer-build>`.
-
-In a **separate copy** of SkyCore, set `native.horizon` in `horizon-mod.toml`
-to the patched Horizon commit. Select the developer build as the base for an
-existing test instance, then run SkyCore's usual native build:
-
-```bash
-HORIZON_LAUNCHER_DEVELOPER_SDK=/path/to/local-sdk \
-  python3 tools/build_native.py --instance SkyCore-Test --trust-native-code
-```
-
-For Hypixel SkyBlock, enable the patch with `HORIZON_LEGACY_LAVA_EXIT=1` and
-leave `HORIZON_SERVER_PROTOCOL` unset so Horizon negotiates as usual.
-`--version` launches the resulting native build with the existing instance's
-settings without changing its selected version:
-
-```bash
-env -u HORIZON_SERVER_PROTOCOL HORIZON_LEGACY_LAVA_EXIT=1 \
-  horizon-launcher play --instance skyblock --version <native-build>
-```
-
-Linux validation: the regression test measures about 2.351 instead of 1.465
-blocks/tick after the same lava exit and verifies that a ceiling still
-interrupts upward motion. The patched rebound with automatic protocol
-negotiation has not been confirmed on Hypixel.
 
 ## Updating references and datasets
 

@@ -27,7 +27,7 @@ class SkysoftImportTests(unittest.TestCase):
             out = root / "port.json"
             player = {"customBars": {"enabled": True, "manaPosition": {
                 "x": 53, "y": 36, "scale": 1.1, "horizontalAnchor": "CENTER",
-            }, "details": {"mana": {"barColor": "0:255:123:184:255"}}}}
+            }, "details": {"mana": {"barColor": "0:255:123:184:255", "label": "Énergie"}}}}
             pet = {"general": {"enabled": True, "position": {
                 "horizontalAnchor": "END", "horizontalObjectAnchor": "CENTER",
             }}}
@@ -43,10 +43,13 @@ class SkysoftImportTests(unittest.TestCase):
                 "pets": {"petDisplay": {"display": pet}},
                 "chat": chat,
             }
-            source.write_text(json.dumps(config))
+            source.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8-sig")
             before = source.read_bytes()
             subprocess.run([sys.executable, str(SCRIPT), str(source), "--output", str(out)], check=True, capture_output=True)
-            imported = json.loads(out.read_text())
+            generated = out.read_bytes()
+            self.assertNotIn(b"\r\n", generated)
+            self.assertFalse(generated.startswith(b"\xef\xbb\xbf"))
+            imported = json.loads(generated.decode("utf-8"))
             self.assertEqual(imported["playerHud"], player)
             self.assertEqual(imported["petDisplay"], pet)
             self.assertEqual(imported["chat"], chat)

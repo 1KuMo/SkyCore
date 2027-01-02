@@ -19,14 +19,10 @@ def run(*args, cwd=None, capture=False):
 def link_directory(link, target):
     """Create a directory link without Windows Developer Mode privileges."""
     if os.name == "nt":
-        env = dict(os.environ, SKYCORE_LINK=str(link), SKYCORE_TARGET=str(target.resolve()))
-        subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-             "$ErrorActionPreference = 'Stop'; "
-             "New-Item -ItemType Junction -Path $env:SKYCORE_LINK "
-             "-Target $env:SKYCORE_TARGET | Out-Null"],
-            env=env, check=True,
-        )
+        # Use the Windows CPython primitive so paths are passed literally.
+        from _winapi import CreateJunction
+
+        CreateJunction(str(target.resolve(strict=True)), str(link.parent.resolve() / link.name))
     else:
         link.symlink_to(target, target_is_directory=True)
 
@@ -61,6 +57,8 @@ def main():
     else:
         sdk.mkdir(parents=True)
         run("git", "init", "--quiet", str(sdk))
+        if os.name == "nt":
+            run("git", "config", "--local", "core.longpaths", "true", cwd=sdk)
         run("git", "remote", "add", "origin", URL, cwd=sdk)
         run("git", "fetch", "--depth=1", "origin", revision, cwd=sdk)
         run("git", "checkout", "--detach", "--quiet", "FETCH_HEAD", cwd=sdk)

@@ -1,6 +1,6 @@
 //! Room diagnostics and slow-phase reporting.
 
-use super::{puzzle_water_board::water_board_debug, *};
+use super::{dungeon_rooms::slime_clay_rotation, puzzle_water_board::water_board_debug, *};
 
 pub(super) fn write_room_debug(
     host: &dyn ClientHost,
@@ -310,7 +310,7 @@ pub(super) fn write_room_debug(
             projection
                 .terracotta_found
                 .then_some((projection.pivot_x, projection.pivot_z)),
-            if projection.pivot_from_chests { "UNIQUE_CHEST_GEOMETRY" } else if projection.terracotta_found { "BLUE_TERRACOTTA" } else { "UNKNOWN" },
+            if projection.pivot_from_chests { "UNIQUE_CHEST_GEOMETRY" } else if slime_clay_rotation(projection).is_some() { "SLIME_OPPOSITE_CLAY" } else if projection.terracotta_found { "BLUE_TERRACOTTA" } else { "UNKNOWN" },
             (projection.terracotta_found && !projection.pivot_from_chests).then_some(projection.terracotta),
             projection.origin_x,
             projection.origin_x + projection.width,
@@ -707,6 +707,8 @@ fn room_verdict_line(
         let accepted = projection.terracotta_found;
         let reason = if accepted && projection.pivot_from_chests {
             "ACCEPT_UNIQUE_CHEST_GEOMETRY"
+        } else if slime_clay_rotation(projection).is_some() {
+            "ACCEPT_SLIME_OPPOSITE_CLAY"
         } else if accepted && projection.tiles.len() < room_tile_count(room) {
             "ACCEPT_PARTIAL_BLUE_TERRACOTTA"
         } else if accepted {

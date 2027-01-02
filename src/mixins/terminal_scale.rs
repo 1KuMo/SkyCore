@@ -3,7 +3,6 @@ fn terminal_scale(size: [u32; 2], inputs: horizon_client_render::hud::GuiScale) 
         Some(requested) => {
             let gui = horizon_client_input::window::GuiSize::new(size, requested, inputs.unicode);
             ::core::ops::ControlFlow::Break(GuiMetrics {
-                screen: size,
                 gui,
                 scale: gui.scale as f32,
                 width: gui.size[0] as f32,

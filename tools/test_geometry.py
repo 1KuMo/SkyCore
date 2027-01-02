@@ -11,6 +11,7 @@ from bootstrap_sdk import link_directory
 
 REPO = Path(__file__).resolve().parents[1]
 API = Path("crates") / "horizon-mod-api"
+SDK = REPO / ".horizon" / "sdk" / "api"
 
 
 def launcher_home():
@@ -34,12 +35,11 @@ def provision_sdk(crate):
     if not (root / "Cargo.toml").is_file():
         raise ValueError(f"Missing SDK workspace manifest: {root / 'Cargo.toml'}")
 
-    link = REPO / ".horizon" / "sdk" / "api"
-    link.parent.mkdir(parents=True, exist_ok=True)
-    if not os.path.lexists(link):
-        link_directory(link, root)
-    if not link.exists() or not link.samefile(root):
-        raise ValueError(f"Existing SDK workspace differs: {link} (expected {root})")
+    SDK.parent.mkdir(parents=True, exist_ok=True)
+    if not os.path.lexists(SDK):
+        link_directory(SDK, root)
+    if not SDK.exists() or not SDK.samefile(root):
+        raise ValueError(f"Existing SDK workspace differs: {SDK} (expected {root})")
 
 
 def main():
@@ -47,15 +47,13 @@ def main():
     parser.add_argument("sdk", nargs="?", type=Path, help="path to the pinned horizon-mod-api crate")
     args = parser.parse_args()
     try:
-        crate = args.sdk
-        if crate is None:
-            local = REPO / ".horizon" / "sdk" / "api" / API
-            if local.is_dir():
-                crate = local
-            else:
-                with (REPO / "horizon-mod.toml").open("rb") as manifest:
-                    revision = tomllib.load(manifest)["native"]["horizon"]
-                crate = launcher_home() / "native" / "source" / revision / API
+        if args.sdk is not None:
+            crate = args.sdk
+        elif os.path.lexists(SDK):
+            crate = SDK / API
+        else:
+            manifest = tomllib.loads((REPO / "horizon-mod.toml").read_text(encoding="utf-8"))
+            crate = launcher_home() / "native" / "source" / manifest["native"]["horizon"] / API
         provision_sdk(crate)
         # A failed lock check is actionable; never overwrite a dirty lockfile.
         return subprocess.run(

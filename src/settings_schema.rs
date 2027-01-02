@@ -6,6 +6,7 @@ pub enum Kind {
     TextToggle { on: &'static str, off: &'static str },
     HudEditor(&'static str),
     InventoryButtonsEditor,
+    DrtPage(crate::drt_ui::Page),
     Number { min: f32, max: f32, step: f32 },
 }
 pub struct Item {
@@ -257,6 +258,30 @@ pub fn panels() -> Vec<Panel> {
                     "Terracotta Timer",
                     Some("/boss_overlays/terracotta_timer"),
                     vec![],
+                ),
+                group(
+                    "Livid Helper",
+                    Some("/boss_overlays/livid_helper/enabled"),
+                    vec![
+                        toggle("Invulnerability Timer", "/boss_overlays/livid_helper/timer"),
+                        Item {
+                            label: "Move / Resize",
+                            path: "/boss_overlays/livid_helper",
+                            kind: Kind::HudEditor("boss_overlays/livid_helper"),
+                        },
+                    ],
+                ),
+                group(
+                    "Odin Tick Timers",
+                    Some("/boss_overlays/odin_tick_timers/enabled"),
+                    vec![
+                        toggle(
+                            "Display in Ticks",
+                            "/boss_overlays/odin_tick_timers/display_in_ticks",
+                        ),
+                        toggle("Show Unit", "/boss_overlays/odin_tick_timers/show_symbol"),
+                        toggle("Show Prefix", "/boss_overlays/odin_tick_timers/show_prefix"),
+                    ],
                 ),
                 group(
                     "M7 Dragons",
@@ -738,5 +763,97 @@ pub fn panels() -> Vec<Panel> {
             ),
         ],
     });
+    panels.push(Panel {
+        label: "Dungeon Run Tracker",
+        groups: vec![
+            group(
+                "DRT Window",
+                None,
+                vec![
+                    Item {
+                        label: "Overview",
+                        path: "/drt/overview",
+                        kind: Kind::DrtPage(crate::drt_ui::Page::Overview),
+                    },
+                    Item {
+                        label: "Runs",
+                        path: "/drt/runs",
+                        kind: Kind::DrtPage(crate::drt_ui::Page::Runs),
+                    },
+                    Item {
+                        label: "Loot",
+                        path: "/drt/loot",
+                        kind: Kind::DrtPage(crate::drt_ui::Page::Loot),
+                    },
+                    Item {
+                        label: "Croesus",
+                        path: "/drt/croesus_view",
+                        kind: Kind::DrtPage(crate::drt_ui::Page::Croesus),
+                    },
+                    Item {
+                        label: "Overlay",
+                        path: "/drt/overlay",
+                        kind: Kind::DrtPage(crate::drt_ui::Page::Overlay),
+                    },
+                    Item {
+                        label: "Settings",
+                        path: "/drt/settings",
+                        kind: Kind::DrtPage(crate::drt_ui::Page::Settings),
+                    },
+                ],
+            ),
+            group(
+                "Tracking",
+                Some("/drt/tracking"),
+                vec![
+                    toggle("Enabled", "/drt/enabled"),
+                    toggle("Essence Counts Toward Profit", "/drt/essence"),
+                    toggle("Bazaar Sell Offer Pricing", "/drt/bazaar_order"),
+                ],
+            ),
+            group(
+                "HUD",
+                Some("/drt/hud"),
+                vec![
+                    toggle("Always Visible", "/drt/hud_always"),
+                    Item {
+                        label: "Move / Resize HUD",
+                        path: "/drt/hud",
+                        kind: Kind::HudEditor("drt"),
+                    },
+                ],
+            ),
+            group(
+                "Reward Chests",
+                None,
+                vec![
+                    toggle("Croesus Overlay", "/drt/croesus"),
+                    toggle("Fancy Menu", "/drt/fancy"),
+                ],
+            ),
+        ],
+    });
+    let boss = panels
+        .iter_mut()
+        .find(|panel| panel.label == "Boss Overlays")
+        .unwrap();
+    boss.groups
+        .extend(crate::odin_tick_timers::TIMERS.map(|timer| {
+            let mut items = vec![Item {
+                label: "Move / Resize",
+                path: timer.toggle,
+                kind: Kind::HudEditor(timer.layout),
+            }];
+            if timer.key == "goldor" {
+                items.push(slider(
+                    "Advance Cue (ticks)",
+                    "/boss_overlays/odin_tick_timers/goldor_advance_ticks",
+                    0.0,
+                    59.0,
+                    1.0,
+                ));
+            }
+            group(timer.label, Some(timer.toggle), items)
+        }));
     panels
 }

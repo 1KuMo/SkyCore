@@ -2,6 +2,7 @@ fn observe(game: &Game<'_>, stage: mod_api::RenderLevelStage) {
     if stage != mod_api::RenderLevelStage::AfterLevel {
         return;
     }
+    skyblock_core::observe_livid_blindness(game.potions.effects.get("blindness").is_some());
     let data = game
         .local_held_stack(mod_api::Hand::Main)
         .and_then(|stack| stack.data())

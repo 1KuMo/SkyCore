@@ -3,15 +3,18 @@
 ## Supported installation route
 
 SkyCore is native Rust source for Horizon, not a Fabric/Forge JAR.
-Follow the [README](../README.md#installation) using a **separate Horizon instance**.
-The launcher must provide the exact engine and prebuilt SDK pinned in
-`horizon-mod.toml`. Source-level compatibility alone is insufficient:
+Clone the `horizon-26.3` branch and follow the
+[installation guide](INSTALL.md) using a **separate Horizon instance**.
+The launcher must use the exact engine and native SDK pinned in
+`horizon-mod.toml`. If the release list no longer provides that SDK, see the
+[local 26.3 build procedure](INSTALL.md#when-the-launcher-no-longer-lists-the-263-sdk).
+Source-level compatibility alone is insufficient:
 native trait/type identities and internal mixin declarations are tied to that build.
 
 ### Prerequisites
 
 - A legitimate Minecraft: Java Edition account, signed in through Horizon.
-- Current Horizon launcher (0.2.142 for this guide) and prepared Minecraft 26.4.1 resources.
+- Horizon launcher and prepared Minecraft 26.3 resources.
 - Matching Horizon base and official native prebuild for the pinned commit.
 - Linux x86-64 is the only SkyCore runtime platform currently tested.
 - Native compiler/linker and OpenSSL headers; on Arch Linux install
@@ -28,14 +31,6 @@ or administrator-run game is part of the installation.
 
 ## Build, then play
 
-With an existing `SkyCore` instance, install, prepare and select the base:
-
-```bash
-horizon-launcher install nightly-2026-12-27-050b304
-horizon-launcher prepare --version nightly-2026-12-27-050b304
-horizon-launcher instance version SkyCore nightly-2026-12-27-050b304
-```
-
 ```bash
 python3 tools/build_native.py --instance SkyCore --trust-native-code
 ```
@@ -49,7 +44,7 @@ horizon-launcher native-build . --instance SkyCore --trust-native-code
 Read the native ID printed by that invocation:
 
 ```bash
-horizon-launcher play --instance SkyCore --version native-050b304-YOUR_BUILD_ID
+horizon-launcher play --instance SkyCore --version native-7ec3f5b-YOUR_BUILD_ID
 ```
 
 Do not copy the hash from someone else's machine. Build IDs are launcher-generated,
@@ -95,7 +90,9 @@ or overwrite your Prism/Java-mod configuration.
 | Symptom | What to check |
 | --- | --- |
 | Missing `.horizon/sdk/api` during Cargo tests | Run `python3 tools/bootstrap_sdk.py`; it downloads the exact pinned source, not a current SDK |
-| Missing base version / prebuilt game | Install the matching official Horizon base; `nightly` is a moving alias and may no longer be the pinned commit |
+| Missing base version / prebuilt game | Use the matching 26.3 base and the [pinned SDK procedure](INSTALL.md#when-the-launcher-no-longer-lists-the-263-sdk); `nightly` moves |
+| Native build contains a missing or disabled mod | Rebuild from the explicit SkyCore source using the wrapper and use the new tag |
+| Login fails with HTTP 429 | Wait for the Minecraft session-service rate limit before trying again |
 | Launcher does not recognize native commands | Use an upstream launcher that supports this native SDK; check `native-build --help` |
 | Cargo.lock pinned-package / graph conflict | Do not blindly run `cargo update`; native dependencies must remain compatible with the exact prebuilt SDK |
 | Missing OpenSSL / pkg-config / linker | Install development packages for your platform, not just the OpenSSL command-line program |

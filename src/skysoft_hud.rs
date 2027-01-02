@@ -8,8 +8,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 static CONFIG: OnceLock<Value> = OnceLock::new();
-// Zero keeps Horizon's default until instance configuration is readable in-world.
-static CHAT_HISTORY_LIMIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static CHAT_HISTORY_LIMIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(10_000);
 static CHAT_TOOLS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(u8::MAX);
 pub(super) const CHAT_TABS: u8 = 1 << 0;
 const CHAT_TIMESTAMPS: u8 = 1 << 1;
@@ -355,9 +354,17 @@ pub fn tick(
         None
     };
     let mut hud = HUD.lock().unwrap();
-    if hud.level != level || !skyblock {
+    if hud.level != level {
+        let pet = if level.is_some() && hud.level.is_some() {
+            Some(std::mem::take(&mut hud.pet))
+        } else {
+            None
+        };
         *hud = Hud::new();
         hud.level = level;
+        if let Some(pet) = pet {
+            hud.pet = pet;
+        }
     }
     hud.active = skyblock && level.is_some() && hud_enabled;
     hud.pet_active = skyblock && level.is_some() && pet_enabled;
@@ -1011,9 +1018,11 @@ pub fn render(
     let c = config(host);
     super::skysoft_server_info::render(host, draw, &c["information"], information);
     let mut hud = HUD.lock().unwrap();
-    if !hud.ready() {
-        return;
-    }
+    if (hud.active || hud.pet_active)
+        && !hud
+            .snapshot
+            .as_ref()
+            .is_some_and(|(_, snapshot)| snapshot.spectator)
     {
         let Hud {
             pet, pet_renderer, ..
@@ -1022,7 +1031,7 @@ pub fn render(
             .get_or_insert_with(super::skysoft_pet_render::Renderer::default)
             .render(host, draw, &c["petDisplay"], pet);
     }
-    if !hud.active {
+    if !hud.active || !hud.ready() {
         return;
     }
     let mut transformed = crate::skysoft_hud_draw::HudDraw::new(draw);

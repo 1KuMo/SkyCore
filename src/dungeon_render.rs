@@ -69,14 +69,27 @@ impl State {
                     event.draw,
                 );
             }
-            if config.boss_overlays.enabled
-                && let Some(level) = host.level("minecraft:overworld")
-            {
+            if let Some(level) = player.level(host) {
+                let (floor, in_boss) = {
+                    let splits = self.dungeon_splits.lock().unwrap();
+                    (splits.floor_number(), splits.in_boss())
+                };
+                let candidates = self.boss_candidates.lock().unwrap();
+                if floor == 5 && in_boss && config.boss_overlays.hud.livid.enabled {
+                    livid_helper::render(
+                        host,
+                        level,
+                        &config.boss_overlays.hud.livid,
+                        &candidates,
+                        &mut lines,
+                        &mut quads,
+                    );
+                }
                 boss_overlays::render(
                     host,
                     level,
-                    self.dungeon_splits.lock().unwrap().floor_number(),
-                    &self.boss_candidates.lock().unwrap(),
+                    floor,
+                    &candidates,
                     pos,
                     &config.boss_overlays,
                     &mut lines,
@@ -248,22 +261,12 @@ impl State {
             && config.puzzle_teleport_maze
             && current_room.as_deref() == Some("Teleport Maze")
         {
-            let maze = self.teleport_maze.lock().unwrap();
-            for &pad in &maze.pads {
-                let [x, y, z] = pad;
-                add_box(
-                    &mut lines,
-                    &mut quads,
-                    [x as f64, y as f64, z as f64],
-                    [x as f64 + 1.0, y as f64 + 0.15, z as f64 + 1.0],
-                    if maze.visited.contains(&pad) {
-                        0xffff1744
-                    } else {
-                        0xff00e676
-                    },
-                    WorldDepth::ThroughWalls,
-                );
-            }
+            self.teleport_maze.lock().unwrap().draw(
+                event.view.camera,
+                player.entity().rotation(host),
+                &mut lines,
+                &mut quads,
+            );
         }
         if in_catacombs
             && config.puzzle_water_board
@@ -342,36 +345,32 @@ impl State {
         if in_catacombs
             && !self.dungeon_keys.lock().unwrap().blood_open
             && !self.dungeon_splits.lock().unwrap().in_boss()
-            && projection.as_ref().is_some_and(|room| {
-                room.tiles
-                    .contains(&(dungeon_tile(pos[0]), dungeon_tile(pos[2])))
-            })
         {
             let doors = self.dungeon_doors.lock().unwrap();
             let fairy = *self.fairy_entry.lock().unwrap();
-            if let Some(door) = fairy.filter(|_| config.fairy_entrance.enabled) {
-                let color = doors
-                    .get(&door)
-                    .map_or(config.fairy_entrance.color, |kind| door_color(kind));
+            let fairy = fairy.filter(|_| config.fairy_entrance.enabled);
+            for (&door, &kind) in doors.iter() {
+                if fairy == Some(door) {
+                    continue;
+                }
                 let (min, max) = door_bounds(door);
                 outline_edges(
                     &mut lines,
                     box_corners(min, max),
-                    color,
+                    door_color(kind),
                     WorldDepth::ThroughWalls,
                     3.0,
                 );
-            } else {
-                for (&door, &kind) in doors.iter() {
-                    let (min, max) = door_bounds(door);
-                    outline_edges(
-                        &mut lines,
-                        box_corners(min, max),
-                        door_color(kind),
-                        WorldDepth::ThroughWalls,
-                        3.0,
-                    );
-                }
+            }
+            if let Some(door) = fairy {
+                let (min, max) = door_bounds(door);
+                outline_edges(
+                    &mut lines,
+                    box_corners(min, max),
+                    config.fairy_entrance.color,
+                    WorldDepth::ThroughWalls,
+                    3.0,
+                );
             }
         }
         if in_catacombs && config.star_mobs && config.dungeon_star_scan {

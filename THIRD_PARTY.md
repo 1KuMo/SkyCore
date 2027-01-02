@@ -9,12 +9,13 @@ work or grant rights to Minecraft, Hypixel, or downloaded game assets.
 
 | Component | Use | License / attribution |
 | --- | --- | --- |
-| [Horizon](https://github.com/horizon-rust/horizon) | Native engine, mod API, pinned SDK | Follow Horizon's repository license and notices. SkyCore targets commit [`050b30414bdb49c022cc73e0bcdee6af25f6ea6a`](https://github.com/horizon-rust/horizon/commit/050b30414bdb49c022cc73e0bcdee6af25f6ea6a). Horizon is not bundled here. |
-| Horizon lava-exit compatibility | [Optional source patch](patches/horizon-26.4.1-legacy-lava-exit.patch) for Horizon at the same commit, in its player motion, remote tick and prediction code | LGPL-3.0-or-later; see [Horizon’s license](https://github.com/horizon-rust/horizon/blob/050b30414bdb49c022cc73e0bcdee6af25f6ea6a/LICENSE). |
-| Horizon dragons | Horizon 26.4.1 handles simultaneous dragons directly. `src/mixins/m7_dragon_outline.rs` adapts its per-dragon geometry to add the M7 outline. | LGPL-3.0-or-later; see [Horizon’s license](https://github.com/horizon-rust/horizon/blob/050b30414bdb49c022cc73e0bcdee6af25f6ea6a/LICENSE) and the bundled [LGPL text](licenses/skyblocker/LICENSE). |
-| [Odin](https://github.com/odtheking/Odin) | Dungeon room, terminal, device and inventory behavior references | BSD-3-Clause; see the upstream [license](https://github.com/odtheking/Odin/blob/main/LICENSE). |
+| [Horizon](https://github.com/horizon-rust/horizon) | Native engine, mod API, pinned SDK | Follow Horizon's repository license and notices. SkyCore targets commit [`7ec3f5b46c2cd06bff377e8080bffef3e7edff19`](https://github.com/horizon-rust/horizon/commit/7ec3f5b46c2cd06bff377e8080bffef3e7edff19). Horizon is not bundled here. |
+| Horizon dragons | `src/mixins/remote_dragon_geometry.rs` and `src/mixins/remote_dragons.rs` adapt the pinned SDK’s dragon renderer, part layout and remote animation for simultaneous dragons | LGPL-3.0-or-later; see [Horizon’s license](https://github.com/horizon-rust/horizon/blob/7ec3f5b46c2cd06bff377e8080bffef3e7edff19/LICENSE) and the bundled [LGPL text](licenses/skyblocker/LICENSE). |
+| [Odin](https://github.com/odtheking/Odin) | Dungeon room, terminal, device and inventory behavior references, Tick Timers, Blood Camp and Teleport Maze | BSD-3-Clause; see [licenses/odin/NOTICE.md](licenses/odin/NOTICE.md) and the upstream [license](https://github.com/odtheking/Odin/blob/main/LICENSE). |
 | [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) | Room, puzzle and waypoint behavior references, live dungeon score, Leap and Croesus adaptations, Minimal Tab HUD reference, and selected data | LGPL-3.0-or-later; see [licenses/skyblocker/NOTICE.md](licenses/skyblocker/NOTICE.md) and the upstream repository. |
-| [Custom Scoreboard](https://github.com/meowdding/CustomScoreboard) / [EntityCrosshair](https://github.com/TomekoYT/EntityCrosshair) | Sidebar appearance and crosshair rendering references from the active Prism preset | The Rust sidebar and crosshair are independent implementations. The 15×15 pixel design is the user's drawing; no third-party textures, configuration files or JARs are bundled. |
+| [Custom Scoreboard](https://github.com/meowdding/CustomScoreboard/tree/c14e40ad5bca73ca8c845f161fba0451d604bc5e) / [EntityCrosshair](https://github.com/TomekoYT/EntityCrosshair) | Custom Scoreboard 1.14.2 sidebar layout (including Olympus TextWidget sizing), field formatting and event rules (`elements/`, `events/`), and crosshair rendering reference from the active Prism preset | Independent Rust implementations. The 15×15 pixel design is the user's drawing; no third-party textures, shaders, configuration files or JARs are bundled. |
+| [Dungeon Run Tracker](https://github.com/Vyriv/drt/tree/a2720b44871ce3fb880f39683936d557c11479b0) | 1.2.2 completion and reward chat rules, chest menu conventions, `DrtScreen`/`MainWindowLayout` GUI geometry and default palette, `OverlayLayouts`, and Fancy Reward Menu (`src/drt*.rs`) | MIT upstream; [Vyriv's license](licenses/drt/LICENSE). Native Rust adaptation using SkyCore's market and Horizon UI. |
+| [SkyBlockAPI 4.3.9](https://github.com/SkyblockAPI/SkyblockAPI/tree/4.3.9) | SkyBlock calendar epoch and units, and a reference for which received fields supply Custom Scoreboard | Behavioral reference; the dependency and its JAR are not bundled. |
 | [Skysoft](https://github.com/1KuMo/Skysoft) | Item List, protection, valuation, chat, HUD, pet and GUI head scaling adaptations | The 0.1.33 adaptations retain LGPL-3.0-only and the separately applicable LGPL-2.1-only notices. See [licenses/skysoft/NOTICE.md](licenses/skysoft/NOTICE.md). No JAR is bundled. |
 | [NoammAddons](https://github.com/Noamm9/NoammAddons) | Puzzle layouts and class-ability references; passive Quiz, Draft failure messages, score formula and alerts | GPL-3.0 for the Quiz, Draft and score adaptations; see [licenses/noamm/NOTICE.md](licenses/noamm/NOTICE.md). NoammAddons is not a runtime dependency. |
 | [Detexturify](https://modrinth.com/mod/detexturify) | Item model/head restoration behavior and item metadata snapshot | BSD-3-Clause; Detexturify 0.1.6+26.2 by Starred. The data snapshot comes from <https://data.starred.foo/items.json>; see `docs/DETEXTURIFY.md`. |
@@ -28,9 +29,12 @@ These are references and adaptations, not copied JARs. Any substantially
 derived or separately distributed component must continue to carry the
 applicable upstream notice and license.
 
-Horizon 26.4.1 records item crash details on demand when a crash occurs.
-The [historical performance notes](docs/INVENTORY_PERFORMANCE.md) cover
-SkyCore's earlier cache. No Horizon source workspace or binary is bundled.
+The item crash-detail cache wraps Horizon's pinned
+`game/interface/item_draw.rs::item_crash_details` contract: its three report
+keys and full component Debug text are preserved, with a bounded cache for
+unchanged component Arcs. The cache implementation is original SkyCore code;
+no Horizon source workspace or binary is bundled. See
+[the performance notes](docs/INVENTORY_PERFORMANCE.md).
 
 ## Bundled data
 

@@ -17,16 +17,19 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Area | Included |
 | --- | --- |
 | Dungeon navigation | Received-map HUD, room detection, secret waypoints, door and starred-mob highlights |
-| Dungeon puzzles | Blaze, Three Weirdos, Quiz, Boulder, Creeper Beams, Ice Fill, Water Board, Tic-Tac-Toe and teleport-maze helpers |
+| Dungeon puzzles | Blaze, Three Weirdos, Quiz, Boulder, Creeper Beams, Ice Fill, Water Board, Tic-Tac-Toe and Odin's packet-based Teleport Maze helper |
 | Dungeon assistance | Blood Camp markers and timer, Mage Beam particle restoration, manual class-ability trigger, M4 Thorn Mob Counter (25-ring F4 with Include F4) and F6/M6 Terracotta Timer |
 | F7/M7 terminals | Starts With, Select All Colors, Numbers, Panes, Rubix and Melody, with an optional Odin-style GUI; Custom Terminal Interface supports Maximum custom terminals and a 1–3× zoom factor, with hitboxes derived from the same grid as the drawing |
 | F7/M7 devices | Simon Says, Arrow Align and Arrows Device / I4 |
-| Run information | Dungeon splits, Noamm/Stella live score with 270/300 alerts, Thorn counter, F6/M6 Terracotta timers, and simultaneous M7 dragon outlines, health labels and spawn timers |
+| Run information | Dungeon splits, live score and alerts, Odin tick timers (Goldor and Storm PY on by default), Thorn counter, F6/M6 Terracotta timers and simultaneous M7 dragon overlays |
 | Inventory | Local Item List with search, Info / Recipes / Uses, favorites, slot protection and bindings |
 | Inventory usability | Scrollable text tooltips, enchantment tier/chroma colors, cached Ender Chest/backpack hover previews and manual BIN-price clipboard suggestions |
-| Spirit Leap | Skyblocker-style map and class menu with manual head/keyboard selection |
+| Spirit Leap | Skyblocker-style map and class menu with manual head/keyboard selection, plus class labels on the native menu when needed |
+| Dungeon map and doors | Room names and secret counts anchored to the room on the map; Blood Rush door outlines for the current room |
+| Custom Scoreboard | Custom Scoreboard 1.14.2 Prism sidebar layout, with island events, dungeon progress, currency, quiver, in-game time and mayor information |
 | Economy | Dungeon-chest and Croesus profit, Lowest BIN / estimated item value, selectable Bazaar price lines |
 | Croesus runs | Green/yellow/red opening states and a green used-Kismet checkmark |
+| Dungeon Run Tracker | F8 category and `/drt` for local Catacombs and Kuudra history, loot, profit and a movable session HUD |
 | Visual filtering | Configurable particles, lightning bolts and sky flashes, fire overlay, falling-block models and Detexturify item models |
 | F8 interface | Movable Stella-style category panels, live settings, HUD dragging, resizing and snapping |
 | Party Finder | Top-right join and listing summary, class highlights, and missing classes in tooltips |
@@ -36,22 +39,21 @@ That is a personal experience, **not a benchmark or a guaranteed FPS multiplier*
 | Profile Viewer | `/pv [username]` opens the NEU-themed viewer with clickable profiles and tabs, without a personal API key |
 | SkySoft HUD | Hotbar, armor, resource bars, movable HP text, server metrics and local clock, steady hearts and experimental pet rendering |
 | Chat | Ctrl+F search, 10,000-message session history by default, duplicate compaction, timestamps, copy, animations and channel tabs |
-| Experimental, pending live validation | Absorption HUD mirror, live dungeon score, Leap overlay, uncapped menus, Slime pivot fix, completed-arrow guard, Odin mask HUD, inventory-button editor, Party Finder stats, selected Noamm party/requeue actions |
+| Experimental, pending live validation | Absorption HUD mirror, live Skyblocker score, Leap overlay, uncapped menus, Slime pivot fix, completed-arrow guard, Odin mask HUD, inventory-button editor, Party Finder stats, selected Noamm party/requeue actions |
 
 These are ports/adaptations of selected behaviors, **not complete replacements for every feature of the original mods**. Terminal hints work on the real server slots; an optional Odin-style GUI and scale override are visual only, and a click is sent only for an explicit manual gesture. Sources and credits: [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Compatibility
 
-For native Horizon **26.3** with the recent SkyCore features, use the
-[`horizon-26.3` branch](https://github.com/1KuMo/SkyCore/tree/horizon-26.3)
-and its [installation guide](https://github.com/1KuMo/SkyCore/blob/horizon-26.3/docs/INSTALL.md).
-The table below applies to `main`.
+SkyCore targets native Horizon **26.3** on `main`. It does not need a lava patch
+or a forced server protocol. The previous Horizon 26.4.1 version is available
+on [`archive/horizon-26.4.1`](https://github.com/1KuMo/SkyCore/tree/archive/horizon-26.4.1).
 
 | Component | Pinned / tested |
 | --- | --- |
-| Minecraft | **26.4.1** |
-| Horizon engine / SDK | [`050b30414bdb49c022cc73e0bcdee6af25f6ea6a`](https://github.com/horizon-rust/horizon/commit/050b30414bdb49c022cc73e0bcdee6af25f6ea6a) |
-| Native internals catalog | `4b21053b491513f3991272cca1898e39889de06c` |
+| Minecraft | **26.3** |
+| Horizon engine / SDK | [`7ec3f5b46c2cd06bff377e8080bffef3e7edff19`](https://github.com/horizon-rust/horizon/commit/7ec3f5b46c2cd06bff377e8080bffef3e7edff19) |
+| Native internals catalog | `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` |
 | Development Rust | **1.99.1**, matching the tested native toolchain |
 | Runtime platform tested | Linux x86-64 |
 | Windows | Not validated; see [Windows portability](docs/WINDOWS_PORTABILITY.md) |
@@ -64,24 +66,23 @@ You need a legitimate Minecraft: Java Edition account, the **Horizon launcher**,
 
 ### 1. Prepare Horizon
 
-Install the current launcher from [Horizon](https://github.com/horizon-rust/horizon) (0.2.142 for this guide) and sign in.
+Install the launcher from [Horizon](https://github.com/horizon-rust/horizon), sign in, and prepare its Minecraft resources using its normal setup.
 
-Use the exact base **Nightly 2026-12-27 · 050b304**, then prepare its Minecraft 26.4.1 resources. If `skyblock` already exists, skip the `instance create` line:
+Check that **Nightly 2026-12-13 · 7ec3f5b** is installed:
 
 ```bash
-horizon-launcher install nightly-2026-12-27-050b304
-horizon-launcher prepare --version nightly-2026-12-27-050b304
 horizon-launcher versions --installed
-horizon-launcher instance create skyblock
-horizon-launcher instance version skyblock nightly-2026-12-27-050b304
 ```
 
-**`nightly` is a moving alias, not a reproducibility pin.** Verify that the installed base matches the full commit above. If it has moved, stop: obtain the matching official base/SDK or wait for a tested SkyCore compatibility update. Do not edit the manifest to a newer hash just to make a build start.
+Use your existing Horizon instance, or create one if needed. If the launcher
+no longer lists the pinned SDK for native builds, see the
+[local 26.3 build procedure](docs/INSTALL.md#when-the-launcher-no-longer-lists-the-263-sdk).
+`nightly` is a moving alias and does not reliably install this old revision.
 
 ### 2. Get the project
 
 ```bash
-git clone https://github.com/1KuMo/SkyCore.git
+git clone --branch horizon-26.3 https://github.com/1KuMo/SkyCore.git
 cd SkyCore
 ```
 
@@ -99,6 +100,8 @@ Python **3.11+** is required for the helper scripts. Install Horizon's own nativ
 
 ```bash
 horizon-launcher rust install
+horizon-launcher prepare --version nightly-2026-12-13-7ec3f5b
+horizon-launcher instance version skyblock nightly-2026-12-13-7ec3f5b
 python3 tools/build_native.py --instance skyblock --trust-native-code
 ```
 
@@ -111,12 +114,12 @@ If the launcher is not on your `PATH`, add `--launcher /path/to/horizon-launcher
 Use the **exact native version printed by your build**, for example:
 
 ```bash
-horizon-launcher play --instance skyblock --version native-050b304-YOUR_BUILD_ID
+horizon-launcher play --instance skyblock --version native-7ec3f5b-YOUR_BUILD_ID
 ```
 
 `YOUR_BUILD_ID` is a placeholder, not a downloadable release. Starting the base Nightly instead will not load the compiled mod.
 
-See the [installation and troubleshooting guide](docs/INSTALL.md) for Linux and Windows prerequisites, SDK problems, configuration, updates and uninstalling. For agent-assisted verification use [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md); [`docs/INSTALLATION.md`](docs/INSTALLATION.md) keeps the shorter historical notes.
+See the [installation and troubleshooting guide](docs/INSTALL.md) for Linux and Windows prerequisites, SDK problems, configuration, updates and uninstalling. For agent-assisted verification use [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md); [`docs/INSTALLATION.md`](docs/INSTALLATION.md) is the quick reference.
 
 ## Configuration & controls
 
@@ -147,6 +150,7 @@ Common default controls:
 | Inventory | `L` slot lock / `O` slot-binding interaction |
 | Class ability | `V` sends one manual class-ability request during an active dungeon run |
 | Terminal click | Drop or hotbar key while hovering a suggested slot; one manual click per press |
+| Arrow Align (F7/M7) | Hold your Sneak key and right-click to turn a protected arrow manually, even on a solved board |
 
 Key behavior is context-sensitive. Item List editing consumes typing before inventory shortcuts. Public defaults contain **no protected item UUIDs or preconfigured personal slot bindings**.
 
@@ -180,6 +184,24 @@ the terminal closes.
 
 Toggle or move the FPS, ping, TPS and local clock blocks under **F8 →
 HUD & Layout → SkySoft Server Info / SkySoft Local Clock**.
+
+Under **F8 → Boss Overlays**, every Odin tick timer has its own switch and
+**Move / Resize** button. Goldor Tick (60-tick cycle) and Storm PY (70 ticks)
+are on by default. Goldor starts at “Who dares trespass into my domain?”.
+**Goldor Tick → Advance Cue (ticks)** moves the cue earlier, including the
+first cycle. The default of 3 gives the first cue after 57 server tick
+signals; `0` keeps the nominal 60-tick timing. A barrier hit can resync later
+cycles. Mask procs do not resync the timer.
+
+**F8 → Dungeons → Devices → Block Completed Arrows** prevents extra turns
+on the Arrow Align board. Sneaking lets each manual right-click through.
+To leave a solved arrow one turn short, make seven manual turns; the
+Arrow Align solver shows one turn remaining when the server rotation arrives.
+
+**F8 → Dungeons → Puzzle Solvers → Draft Reminder** shows a clickable
+Architect’s First Draft reminder in every chat tab after a supported puzzle
+failure. Clicking it sends `/gfs ARCHITECT_FIRST_DRAFT 1` to withdraw a Draft
+from the Dungeon Sack.
 
 SkySoft settings also use `skyblock_core/skysoft_hud.json`. The experimental
 HUD and pet are enabled in the bundled preset. Existing instance overrides

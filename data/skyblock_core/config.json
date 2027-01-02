@@ -1,6 +1,20 @@
 {
   "visuals": {"lava_to_water": false, "prism_crosshair": true},
   "prism_hud": {"scoreboard": true, "tab": true},
+  "drt": {
+    "enabled": true,
+    "tracking": true,
+    "hud": true,
+    "hud_always": false,
+    "croesus": true,
+    "fancy": false,
+    "essence": true,
+    "bazaar_order": false,
+    "preset": "Modern",
+    "x": 10,
+    "y": 10,
+    "scale": 0.75
+  },
   "audio": {"mute_duplex": true},
   "ability_overlays": {
     "etherwarp": true,
@@ -223,6 +237,32 @@
     "thorn_counter": false,
     "thorn_include_f4": false,
     "terracotta_timer": true,
+    "livid_helper": {
+      "enabled": true,
+      "timer": false,
+      "color": "#ffff5555",
+      "x": 10,
+      "y": 10,
+      "scale": 2.0
+    },
+    "odin_tick_timers": {
+      "enabled": true,
+      "goldor": true,
+      "goldor_advance_ticks": 3,
+      "goldor_start": false,
+      "py": true,
+      "storm_pad": false,
+      "storm_lightning": false,
+      "storm_ticks": false,
+      "fire_freeze": false,
+      "server_lag": false,
+      "display_in_ticks": false,
+      "show_symbol": true,
+      "show_prefix": true,
+      "x": 12,
+      "y": 92,
+      "scale": 1.0
+    },
     "boxes": true,
     "titles": true,
     "health": true,

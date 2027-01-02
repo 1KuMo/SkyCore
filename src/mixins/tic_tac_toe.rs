@@ -17,8 +17,9 @@ fn observe(game: &Game<'_>) {
             let color = game
                 .maps
                 .data
-                .get(id)
-                .and_then(|map| map.colors.get(8256).copied());
+                .get(&id)
+                .and_then(|map| map.colors.get(8256))
+                .copied();
             map_frames.push((frame.pos, color));
         }
         if align

@@ -1,4 +1,4 @@
-fn restore(
+fn scale_heads(
     game: &Game<'_>,
     batch: &mut HudBatch,
     stack: &ItemStack,
@@ -16,17 +16,14 @@ fn restore(
     } else {
         1.0
     };
-    let visual = skycore_detexturify::visual_stack(game, stack);
-    if visual.is_none() && scale == 1.0 {
+    if scale == 1.0 {
         return ::core::ops::ControlFlow::Continue(());
     }
 
     let start = batch.vertices.len();
     REDRAWING.set(true);
-    game.draw_item_model(batch, visual.as_ref().unwrap_or(stack), x, y);
+    game.draw_item_model(batch, stack, x, y);
     REDRAWING.set(false);
-    if scale != 1.0 {
-        batch.scale_since(start, x + 8.0, y + 8.0, scale, scale);
-    }
+    batch.scale_since(start, x + 8.0, y + 8.0, scale, scale);
     ::core::ops::ControlFlow::Break(())
 }
